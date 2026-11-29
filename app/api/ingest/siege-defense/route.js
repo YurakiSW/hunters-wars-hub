@@ -5,7 +5,7 @@ import { safeJson } from "../../../../lib/apiUtils";
 import { importSiegeDefenseLog, listSieges, getGuildName, autoArchiveSeason, resumePendingSeasonWork, archiveStaleSieges } from "../../../../lib/guildDefenses";
 import { getRoster } from "../../../../lib/roster";
 import { applyRosterUpdate, sameRoster } from "../../../../lib/rosterSync";
-import { addRankingSnapshot, saveSeason, getCurrentSeasonInfo } from "../../../../lib/siegeForecast";
+import { addRankingSnapshot, saveSeason, getCurrentSeasonInfo, archiveStaleRanking } from "../../../../lib/siegeForecast";
 
 // Riceve i log delle difese di gilda DIRETTAMENTE dal plugin SWEX (16/10/2026,
 // Flora) — stesso import del caricamento a mano, quindi stessa deduplica: una
@@ -47,6 +47,8 @@ export async function POST(request) {
         const season = await getCurrentSeasonInfo();
         const stale = await archiveStaleSieges(season?.begin);
         if (stale) resumed = { ...(resumed || {}), staleArchived: stale };
+        const rk = await archiveStaleRanking();
+        if (rk) resumed = { ...(resumed || {}), rankingArchived: rk };
       } catch (e) { resumed = { ...(resumed || {}), staleError: String(e.message || e) }; }
     }
 
@@ -135,6 +137,8 @@ export async function POST(request) {
         const season = await getCurrentSeasonInfo();
         const stale = await archiveStaleSieges(season?.begin);
         if (stale) result.staleArchived = stale;
+        const rk = await archiveStaleRanking();
+        if (rk) result.rankingArchived = rk;
       } catch (e) { result.staleError = String(e.message || e); }
       return NextResponse.json({ ok: true, ...result });
     }

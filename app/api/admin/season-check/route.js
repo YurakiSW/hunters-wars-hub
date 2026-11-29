@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, isAdmin } from "../../../../lib/auth";
 import { listSieges, listSeasonArchives, getPendingSeasonState, resumePendingSeasonWork, archiveStaleSieges } from "../../../../lib/guildDefenses";
-import { getCurrentSeasonInfo } from "../../../../lib/siegeForecast";
+import { getCurrentSeasonInfo, getRankingStatus, archiveStaleRanking } from "../../../../lib/siegeForecast";
 
 export const maxDuration = 60;
 
@@ -15,8 +15,8 @@ export async function GET(request) {
   if (!user || !isAdmin(user)) return NextResponse.json({ error: "Solo Admin." }, { status: 403 });
   const run = new URL(request.url).searchParams.get("run") === "si";
 
-  const [season, sieges, archives, pending] = await Promise.all([
-    getCurrentSeasonInfo(), listSieges(), listSeasonArchives(), getPendingSeasonState(),
+  const [season, sieges, archives, pending, ranking] = await Promise.all([
+    getCurrentSeasonInfo(), listSieges(), listSeasonArchives(), getPendingSeasonState(), getRankingStatus(),
   ]);
   const begin = season?.begin ?? null;
   const stale = begin ? sieges.filter((s) => s.dateTo && s.dateTo < begin) : [];
@@ -32,6 +32,12 @@ export async function GET(request) {
       : null,
     siegeDellaStagioneCorrente: sieges.length - stale.length,
     inSospeso: pending,
+    paginaPrevisione: {
+      classificheSalvate: ranking.classificheSalvate,
+      ultimaClassifica: ranking.ultimaClassifica ? { data: iso(ranking.ultimaClassifica.t), stagioneNumero: ranking.ultimaClassifica.stagioneNumero, stagioneId: ranking.ultimaClassifica.stagioneId } : null,
+      stagioneCorrenteId: ranking.stagioneCorrenteId,
+      verrebbeAzzeratoSeRun: ranking.daArchiviare,
+    },
     archiviEsistenti: archives.map((a) => ({ nome: a.label, dal: iso(a.dateFrom), al: iso(a.dateTo), siege: a.siegeCount, difese: a.defenseCount })),
   };
 
@@ -39,6 +45,7 @@ export async function GET(request) {
     const out = {};
     try { out.ripresa = await resumePendingSeasonWork(); } catch (e) { out.ripresaErrore = String(e.message || e); }
     try { out.archiviazione = await archiveStaleSieges(begin); } catch (e) { out.archiviazioneErrore = String(e.message || e); }
+    try { out.previsioneArchiviata = await archiveStaleRanking(); } catch (e) { out.previsioneErrore = String(e.message || e); }
     report.ESEGUITO = out;
   } else {
     report.nota = "Solo anteprima: non è stato toccato niente. Per eseguire aggiungi ?run=si alla fine dell'indirizzo.";
