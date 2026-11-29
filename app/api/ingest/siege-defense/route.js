@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { redis } from "../../../../lib/redis";
 import { safeJson } from "../../../../lib/apiUtils";
-import { importSiegeDefenseLog, listSieges, getGuildName, archiveCurrentSeason } from "../../../../lib/guildDefenses";
+import { importSiegeDefenseLog, listSieges, getGuildName, autoArchiveSeason, resumePendingSeasonWork } from "../../../../lib/guildDefenses";
 import { getRoster } from "../../../../lib/roster";
 import { applyRosterUpdate, sameRoster } from "../../../../lib/rosterSync";
 import { addRankingSnapshot, saveSeason } from "../../../../lib/siegeForecast";
@@ -37,6 +37,13 @@ export async function POST(request) {
   if (parseError) return NextResponse.json({ error: parseError }, { status: 400 });
 
   try {
+    // Fine stagione rimasto a metà (archivio o svuotamento non finiti la volta
+    // prima): si riprende qui, a ogni "status" e "siegeRanking" del plugin.
+    let resumed = null;
+    if (data.action === "status" || data.action === "siegeRanking") {
+      try { resumed = await resumePendingSeasonWork(); } catch (e) { resumed = { error: String(e.message || e) }; }
+    }
+
     // 1) "status": il plugin chiede cosa c'è già, per non rimandare le siege
     //    già registrate. Restituisce il nome gilda e, per ogni siege salvata,
     //    quante battaglie ci sono DAVVERO nel database (conteggio reale
@@ -46,7 +53,7 @@ export async function POST(request) {
       const counts = await Promise.all(sieges.map((s) => redis.scard(`siegeDef:battles:bySiege:${s.siegeKey}`)));
       const known = {};
       sieges.forEach((s, i) => { known[`${s.siegeId}:${s.matchId}`] = counts[i]; });
-      return NextResponse.json({ ok: true, guildName, known });
+      return NextResponse.json({ ok: true, guildName, known, resumed });
     }
 
     // 2) "import": una risposta GetGuildSiegeBattleLog (già ridotta dal plugin).
@@ -105,18 +112,15 @@ export async function POST(request) {
       // l'archivio non si salva, non si cancella niente.
       if (result.archivedSeason) {
         try {
-          const all = (await listSieges()).map((s) => s.siegeKey);
-          if (all.length) {
-            const prev = result.archivedSeason.seasonNumber;
-            const label = prev ? `SEASON ${prev}` : undefined;
-            const d = await archiveCurrentSeason(all, { label });
-            result.archivedDefenses = { label: d.label, siegeCount: d.siegeCount, defenseCount: d.defenseCount };
-          }
+          const prev = result.archivedSeason.seasonNumber;
+          const label = prev ? `SEASON ${prev}` : undefined;
+          const d = await autoArchiveSeason(label);
+          result.archivedDefenses = d.skipped ? { skipped: true } : { label: d.label, siegeCount: d.siegeCount, defenseCount: d.defenseCount, wipePending: d.wipePending };
         } catch (e) {
           result.archivedDefensesError = String(e.message || e);
         }
       }
-      return NextResponse.json({ ok: true, ...result });
+      return NextResponse.json({ ok: true, ...result, resumed });
     }
     if (data.action === "siegeSeason") {
       const result = await saveSeason(data.season);
