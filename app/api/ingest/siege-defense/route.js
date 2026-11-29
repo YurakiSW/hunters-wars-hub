@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { redis } from "../../../../lib/redis";
 import { safeJson } from "../../../../lib/apiUtils";
-import { importSiegeDefenseLog, listSieges, getGuildName, autoArchiveSeason, resumePendingSeasonWork } from "../../../../lib/guildDefenses";
+import { importSiegeDefenseLog, listSieges, getGuildName, autoArchiveSeason, resumePendingSeasonWork, archiveStaleSieges } from "../../../../lib/guildDefenses";
 import { getRoster } from "../../../../lib/roster";
 import { applyRosterUpdate, sameRoster } from "../../../../lib/rosterSync";
-import { addRankingSnapshot, saveSeason } from "../../../../lib/siegeForecast";
+import { addRankingSnapshot, saveSeason, getCurrentSeasonInfo } from "../../../../lib/siegeForecast";
 
 // Riceve i log delle difese di gilda DIRETTAMENTE dal plugin SWEX (16/10/2026,
 // Flora) — stesso import del caricamento a mano, quindi stessa deduplica: una
@@ -42,6 +42,12 @@ export async function POST(request) {
     let resumed = null;
     if (data.action === "status" || data.action === "siegeRanking") {
       try { resumed = await resumePendingSeasonWork(); } catch (e) { resumed = { error: String(e.message || e) }; }
+      // Siege rimaste nel live da una stagione già chiusa: si archiviano qui.
+      try {
+        const season = await getCurrentSeasonInfo();
+        const stale = await archiveStaleSieges(season?.begin);
+        if (stale) resumed = { ...(resumed || {}), staleArchived: stale };
+      } catch (e) { resumed = { ...(resumed || {}), staleError: String(e.message || e) }; }
     }
 
     // 1) "status": il plugin chiede cosa c'è già, per non rimandare le siege
@@ -124,6 +130,12 @@ export async function POST(request) {
     }
     if (data.action === "siegeSeason") {
       const result = await saveSeason(data.season);
+      // Appena il plugin comunica la stagione corrente, si archivia ciò che è di quelle chiuse.
+      try {
+        const season = await getCurrentSeasonInfo();
+        const stale = await archiveStaleSieges(season?.begin);
+        if (stale) result.staleArchived = stale;
+      } catch (e) { result.staleError = String(e.message || e); }
       return NextResponse.json({ ok: true, ...result });
     }
 
