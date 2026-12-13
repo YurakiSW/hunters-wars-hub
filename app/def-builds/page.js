@@ -122,7 +122,7 @@ export default function DefBuildsPage() {
                 </div>
                 <div className="f-display" style={{ fontSize: 16, marginBottom: 6 }}>{c.monsters.join(" / ")}</div>
                 <div className="f-mono" style={{ fontSize: 12, color: "var(--text)", marginBottom: 6 }}>
-                  Respinge il {pct(c.w, c.total)} degli attacchi ({c.w} su {c.total})
+                  WR {pct(c.w, c.total)}
                   {c.few && <span style={{ color: "var(--ember)" }}> · poche battaglie</span>}
                 </div>
                 <div className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 8 }}>
@@ -164,7 +164,7 @@ export default function DefBuildsPage() {
       {open && (
         <Modal title={open.monsters.join(" / ")} onClose={() => setOpen(null)} wide>
           <div className="f-mono" style={{ fontSize: 12, color: "var(--text)", marginBottom: 4 }}>
-            Respinge il {pct(open.w, open.total)} degli attacchi ({open.w} su {open.total})
+            WR {pct(open.w, open.total)} · {open.w} vinte su {open.total}
             {open.few && <span style={{ color: "var(--ember)" }}> · poche battaglie</span>}
           </div>
           <div className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 12 }}>
