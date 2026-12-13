@@ -48,7 +48,7 @@ export default function DefBuildsPage() {
   }, []);
 
   if (!user || !data) return <LoadingScreen />;
-  const canManage = user.role === "admin" || user.role === "reviewer";
+  const canManage = ["admin", "reviewer", "siege_leader"].includes(user.role);
 
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (c) => tokens.every((t) => c.monsters.some((m) => m.toLowerCase().includes(t)) || (c.owner || "").toLowerCase().includes(t));

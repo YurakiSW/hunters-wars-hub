@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser, canManage } from "../../../../lib/auth";
+import { getCurrentUser } from "../../../../lib/auth";
 import { safeJson } from "../../../../lib/apiUtils";
-import { editCard, deleteCard } from "../../../../lib/defBuilds";
+import { editCard, deleteCard, canManageDefBuilds } from "../../../../lib/defBuilds";
 
 // Modifica ed eliminazione: solo Admin e Revisori, come per i Counter.
 export async function PATCH(request, { params }) {
   const user = await getCurrentUser();
-  if (!user || !canManage(user)) return NextResponse.json({ error: "Solo Admin e Revisori." }, { status: 403 });
+  if (!user || !canManageDefBuilds(user)) return NextResponse.json({ error: "Solo Admin, Revisori e Siege Leader." }, { status: 403 });
   const { data, error } = await safeJson(request);
   if (error) return NextResponse.json({ error }, { status: 400 });
   const card = await editCard(params.id, data, user.nickname);
@@ -16,7 +16,7 @@ export async function PATCH(request, { params }) {
 
 export async function DELETE(request, { params }) {
   const user = await getCurrentUser();
-  if (!user || !canManage(user)) return NextResponse.json({ error: "Solo Admin e Revisori." }, { status: 403 });
+  if (!user || !canManageDefBuilds(user)) return NextResponse.json({ error: "Solo Admin, Revisori e Siege Leader." }, { status: 403 });
   const ok = await deleteCard(params.id);
   if (!ok) return NextResponse.json({ error: "Scheda non trovata." }, { status: 404 });
   return NextResponse.json({ ok: true });
