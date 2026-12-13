@@ -109,10 +109,20 @@ export default function DefBuildsPage() {
                 key={c.id}
                 className="card"
                 onClick={() => setOpen(c)}
-                style={{ cursor: "pointer", borderTop: `1.5px solid ${accent}`, boxShadow: `0 0 22px -10px ${accent}`, transition: "transform .12s" }}
+                style={{ position: "relative", cursor: "pointer", borderTop: `1.5px solid ${accent}`, boxShadow: `0 0 22px -10px ${accent}`, transition: "transform .12s" }}
                 onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-2px)"; }}
                 onMouseLeave={(e) => { e.currentTarget.style.transform = "translateY(0)"; }}
               >
+                {canManage && (
+                  <button
+                    className="btn btn-ghost"
+                    title="Elimina questa scheda"
+                    style={{ position: "absolute", top: 10, right: 10, padding: "3px 8px", zIndex: 2 }}
+                    onClick={(e) => { e.stopPropagation(); setDeleting(c); }}
+                  >
+                    🗑
+                  </button>
+                )}
                 <div style={{ display: "flex", marginBottom: 8 }}>
                   {c.monsters.map((m, i) => (
                     <div key={i} style={{ marginLeft: i === 0 ? 0 : -10, zIndex: 10 - i }}>
