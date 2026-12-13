@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { redis } from "../../../../lib/redis";
 import { safeJson } from "../../../../lib/apiUtils";
+import { reevaluate } from "../../../../lib/defBuilds";
 import { importSiegeDefenseLog, listSieges, getGuildName, autoArchiveSeason, resumePendingSeasonWork, archiveStaleSieges } from "../../../../lib/guildDefenses";
 import { getRoster } from "../../../../lib/roster";
 import { applyRosterUpdate, sameRoster } from "../../../../lib/rosterSync";
@@ -74,6 +75,8 @@ export async function POST(request) {
       }
       const text = `Request:\n{"command":"GetGuildSiegeBattleLog"}\nResponse:\n${JSON.stringify(resp)}\n`;
       const result = await importSiegeDefenseLog(text);
+      // Nuove battaglie di difesa = win rate cambiati: si ricontrollano le schede DEF BUILDS.
+      if (result.imported > 0) { try { await reevaluate({ force: true }); } catch { /* le schede si riallineano al prossimo invio */ } }
       return NextResponse.json({ ok: true, ...result });
     }
 

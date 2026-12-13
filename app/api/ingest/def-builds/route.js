@@ -46,7 +46,7 @@ export async function POST(request) {
     } else {
       return NextResponse.json({ error: "Azione sconosciuta." }, { status: 400 });
     }
-    const result = await reevaluate();
+    const result = await reevaluate({ force: true });
     return NextResponse.json({ ok: true, saved, ...result });
   } catch (err) {
     return NextResponse.json({ error: `Salvataggio fallito: ${String(err.message || err)}` }, { status: 500 });

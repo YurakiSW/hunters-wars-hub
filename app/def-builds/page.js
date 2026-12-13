@@ -79,7 +79,7 @@ export default function DefBuildsPage() {
           <input placeholder="Cerca per mostro o giocatore..." value={query} onChange={(e) => setQuery(e.target.value)} style={{ maxWidth: 320 }} />
           <div style={{ flex: 1 }} />
           <span className="f-mono" style={{ fontSize: 11.5, color: "var(--text-faint)" }}>
-            {data.cards.filter((c) => !c.proposalFor).length} difese · ricontrollo ogni 3 siege
+            {data.cards.filter((c) => !c.proposalFor).length} difese · ricontrollo a ogni siege e a ogni invio di dati
           </span>
         </div>
         <p style={{ color: "var(--text-muted)", fontSize: 12.5, margin: "0 0 18px", maxWidth: 720 }}>
