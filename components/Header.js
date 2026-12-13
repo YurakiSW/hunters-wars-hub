@@ -133,6 +133,7 @@ export default function Header({ user }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <NavPill href="/defs" icon="⚔" accent="gold">Counters</NavPill>
           <NavPill href="/difese-gilda" icon="🛡" accent="blue">Difese Gilda</NavPill>
+          <NavPill href="/def-builds" icon="🧱" accent="ember">DEF BUILDS</NavPill>
           <NavPill href="/deck-build" icon="🗡" accent="violet">ATK Deck</NavPill>
           <NavPill href="/previsione-siege" icon="📈" accent="red">Previsione</NavPill>
           {canManage && (
