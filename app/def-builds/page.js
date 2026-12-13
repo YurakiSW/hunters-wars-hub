@@ -135,9 +135,19 @@ export default function DefBuildsPage() {
                   WR {pct(c.w, c.total)}
                   {c.few && <span style={{ color: "var(--ember)" }}> · poche battaglie</span>}
                 </div>
+                {c.buildLabel && c.buildLabel.replace(/[—/ ]/g, "") !== "" && (
+                  <div className="f-mono" style={{ fontSize: 11, color: "var(--text-dim, var(--text-faint))", marginBottom: 6 }}>
+                    set 4: {c.buildLabel}
+                  </div>
+                )}
                 <div className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 8 }}>
                   di {c.owner || "?"} · rune del {fmtDate(c.capturedAt)}
                 </div>
+                {c.sharedWR && (
+                  <div className="f-mono" style={{ fontSize: 10.5, color: "var(--ember)", marginBottom: 6 }}>
+                    WR condiviso con un'altra build dello stesso giocatore
+                  </div>
+                )}
                 {isProp && <span className="badge badge-pending">Proposta automatica</span>}
                 {!isProp && c.source === "manual" && <span className="badge badge-approved">Modificata a mano</span>}
               </div>
