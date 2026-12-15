@@ -30,8 +30,11 @@ export default function DefBuildsPage() {
   const [open, setOpen] = useState(null);       // scheda aperta in dettaglio
   const [editing, setEditing] = useState(null); // scheda in modifica
   const [deleting, setDeleting] = useState(null);
+  const [view, setView] = useState("live");   // "live" = difese attive, "archive" = eliminate in gioco
+  const [arch, setArch] = useState([]);
 
   function reload() {
+    fetch("/api/def-builds/archive").then((r) => r.json()).then((d) => setArch(d.cards || [])).catch(() => {});
     fetch("/api/def-builds").then((r) => r.json()).then((d) => {
       if (d.error) return setData({ cards: [], proposals: 0, missing: { open: [], touch: [] }, siegeCount: 0 });
       setData(d);
@@ -52,7 +55,8 @@ export default function DefBuildsPage() {
 
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (c) => tokens.every((t) => c.monsters.some((m) => m.toLowerCase().includes(t)) || (c.owner || "").toLowerCase().includes(t));
-  const cards = data.cards.filter(matches);
+  const archive = view === "archive";
+  const cards = (archive ? arch : data.cards).filter(matches);
   const proposals = cards.filter((c) => c.proposalFor);
   const normal = cards.filter((c) => !c.proposalFor);
   const manualById = new Map(data.cards.map((c) => [c.id, c]));
@@ -77,16 +81,23 @@ export default function DefBuildsPage() {
       <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px 20px 60px" }}>
         <div style={{ display: "flex", gap: 12, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
           <input placeholder="Cerca per mostro o giocatore..." value={query} onChange={(e) => setQuery(e.target.value)} style={{ maxWidth: 320 }} />
+          <button className={`btn ${archive ? "btn-ghost" : "btn-gold"}`} onClick={() => setView("live")}>Attive</button>
+          <button className={`btn ${archive ? "btn-gold" : "btn-ghost"}`} onClick={() => setView("archive")}>Archivio ({arch.length})</button>
           <div style={{ flex: 1 }} />
           <span className="f-mono" style={{ fontSize: 11.5, color: "var(--text-faint)" }}>
-            {data.cards.filter((c) => !c.proposalFor).length} difese · ricontrollo a ogni siege e a ogni invio di dati
+            {archive ? `${arch.length} difese eliminate in gioco` : `${data.cards.filter((c) => !c.proposalFor).length} difese · ricontrollo a ogni siege e a ogni invio di dati`}
           </span>
         </div>
-        <p style={{ color: "var(--text-muted)", fontSize: 12.5, margin: "0 0 18px", maxWidth: 720 }}>
+        {archive && (
+          <p style={{ color: "var(--text-muted)", fontSize: 12.5, margin: "0 0 18px", maxWidth: 720 }}>
+            Difese che i giocatori hanno eliminato in gioco, con le rune e il win rate che avevano. Restano qui per sempre (non dipendono dalla stagione): possono tornare utili.
+          </p>
+        )}
+        {!archive && <p style={{ color: "var(--text-muted)", fontSize: 12.5, margin: "0 0 18px", maxWidth: 720 }}>
           Per ogni squadra di difesa, la copia con il miglior win rate tra quelle della gilda e come è runata. Le varianti con un leader diverso, o con un set da 4 pezzi diverso su un mostro, sono schede diverse. Compaiono solo le difese con almeno il 20% di win rate (calcolato su tutte le battaglie raccolte nella stagione).
-        </p>
+        </p>}
 
-        {canManage && proposals.length > 0 && (
+        {!archive && canManage && proposals.length > 0 && (
           <div className="card" style={{ borderTop: "1.5px solid var(--gold)", marginBottom: 18 }}>
             <div className="f-display" style={{ fontSize: 15, marginBottom: 4 }}>{proposals.length} da decidere</div>
             <p style={{ color: "var(--text-muted)", fontSize: 12.5, margin: "0 0 10px" }}>
@@ -113,7 +124,7 @@ export default function DefBuildsPage() {
                 onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-2px)"; }}
                 onMouseLeave={(e) => { e.currentTarget.style.transform = "translateY(0)"; }}
               >
-                {canManage && (
+                {canManage && !archive && (
                   <button
                     className="btn btn-ghost"
                     title="Elimina questa scheda"
@@ -148,6 +159,7 @@ export default function DefBuildsPage() {
                     WR condiviso con un'altra build dello stesso giocatore
                   </div>
                 )}
+                {archive && <span className="badge badge-pending">Archiviata il {fmtDate(c.archivedAt).split(" ")[0]}</span>}
                 {isProp && <span className="badge badge-pending">Proposta automatica</span>}
                 {!isProp && c.source === "manual" && <span className="badge badge-approved">Modificata a mano</span>}
               </div>
@@ -158,11 +170,11 @@ export default function DefBuildsPage() {
         {normal.length + proposals.length === 0 && (
           <div style={{ textAlign: "center", marginTop: 30, color: "var(--text-faint)" }}>
             <Sticker name="depresso" revealOnClick="emozionato" size={190} />
-            <p>{data.cards.length ? "Nessuna scheda trovata." : "Ancora nessuna scheda: arrivano da sole quando in gioco apri i giocatori e le loro difese."}</p>
+            <p>{archive ? (arch.length ? "Nessuna scheda trovata." : "L'archivio è vuoto: ci finiscono le difese che i giocatori eliminano in gioco.") : data.cards.length ? "Nessuna scheda trovata." : "Ancora nessuna scheda: arrivano da sole quando in gioco apri i giocatori e le loro difese."}</p>
           </div>
         )}
 
-        {canManage && (data.missing.open.length > 0 || data.missing.touch.length > 0) && (
+        {!archive && canManage && (data.missing.open.length > 0 || data.missing.touch.length > 0) && (
           <div className="card" style={{ marginTop: 26 }}>
             <div className="f-display" style={{ fontSize: 15, marginBottom: 6 }}>Cosa manca per completare le schede</div>
             {data.missing.open.length > 0 && (
@@ -189,6 +201,7 @@ export default function DefBuildsPage() {
           </div>
           <div className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 12 }}>
             Difesa di {open.owner || "?"} · rune viste il {fmtDate(open.capturedAt)}
+            {open.archived && ` · archiviata il ${fmtDate(open.archivedAt)} (eliminata in gioco)`}
             {open.source === "manual" && ` · modificata a mano${open.editedBy ? ` da ${open.editedBy}` : ""}`}
           </div>
           {open.desc && <p style={{ color: "var(--text-muted)", fontSize: 13, margin: "0 0 12px" }}>{open.desc}</p>}
@@ -224,7 +237,7 @@ export default function DefBuildsPage() {
             ))}
           </div>
 
-          {canManage && (
+          {canManage && !open.archived && (
             <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
               <button className="btn btn-ghost" onClick={() => { setEditing(open); setOpen(null); }}>✎ Modifica</button>
               <button className="btn btn-ghost" onClick={() => setDeleting(open)}>🗑 Elimina</button>
