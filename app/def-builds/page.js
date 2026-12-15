@@ -83,7 +83,7 @@ export default function DefBuildsPage() {
           </span>
         </div>
         <p style={{ color: "var(--text-muted)", fontSize: 12.5, margin: "0 0 18px", maxWidth: 720 }}>
-          Per ogni squadra di difesa, la copia con il miglior win rate tra quelle della gilda e come è runata. Le varianti con un leader diverso sono schede diverse.
+          Per ogni squadra di difesa, la copia con il miglior win rate tra quelle della gilda e come è runata. Le varianti con un leader diverso, o con un set da 4 pezzi diverso su un mostro, sono schede diverse. Compaiono solo le difese con almeno il 50% di win rate.
         </p>
 
         {canManage && proposals.length > 0 && (
