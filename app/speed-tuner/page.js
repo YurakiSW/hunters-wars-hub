@@ -5,7 +5,7 @@ import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
 import {
   combatSpeed, speedBuffPct, liveSpeed, autoLead, leadFor, simulate, defIgnore,
-  isChilling, DEFAULT_TOWER,
+  isChilling, chillBuffsOf, modeFor, DEFAULT_TOWER_BY_MODE,
 } from "../../lib/speedTunerCalc";
 
 // SPEED TUNER (21/12/2026, Flora + Roberto). Impaginazione ispirata a SWCalc:
@@ -20,7 +20,7 @@ const TEAMS = [
 ];
 const BLUE = "#4d7ec2";
 const BLUE_SOFT = "rgba(77,126,194,.22)";
-const emptyTeam = () => ({ units: [], leadOverride: "", tower: DEFAULT_TOWER, buffGiver: "", atbGiver: "", atbPct: "" });
+const emptyTeam = () => ({ units: [], mode: "auto", leadOverride: "", tower: "", buffGiver: "", atbGiver: "", atbPct: "" });
 const num = (v) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : 0; };
 const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
 let keySeq = 1;
@@ -74,20 +74,22 @@ export default function SpeedTunerPage() {
     for (const t of TEAMS) {
       const team = state[t.id];
       const units = team.units.map((u) => enrich(u, team.units));
-      const auto = autoLead(units);
+      const mode = modeFor(units.length, team.mode);
+      const tower = team.tower === "" || team.tower == null ? DEFAULT_TOWER_BY_MODE[mode] : num(team.tower);
+      const auto = autoLead(units, mode);
       const override = team.leadOverride !== "" && team.leadOverride != null ? { amount: num(team.leadOverride), element: null } : null;
       const lead = override || auto;
       const hasBuffGiver = !!team.buffGiver && units.some((u) => u.key === team.buffGiver);
       for (const u of units) {
         u.lead = leadFor(u, lead);
-        u.total = combatSpeed({ base: u.base, plus: u.plus, swift: u.swift, lead: u.lead, tower: team.tower });
+        u.total = combatSpeed({ base: u.base, plus: u.plus, swift: u.swift, lead: u.lead, tower });
         u.receivesBuff = u.receivesBuff !== false;
         u.buffed = hasBuffGiver && u.receivesBuff ? liveSpeed(u, true) : null;
         u.start = liveSpeed(u, false);
       }
       const anySkillData = !!db?.hasSkills;
       out[t.id] = {
-        units, auto, lead, hasBuffGiver,
+        units, auto, lead, hasBuffGiver, mode, tower,
         buffGivers: units.filter((u) => (anySkillData ? u.canBuff : true)),
         atbGivers: units.filter((u) => (anySkillData ? u.atbBoost != null : true)),
       };
@@ -132,7 +134,7 @@ export default function SpeedTunerPage() {
   function addUnit(tid, name) {
     setState((s) => {
       const team = s[tid];
-      if (team.units.length >= 4) return s;
+      if (team.units.length >= 5) return s;
       const u = { key: newKey(), name, plus: "", eff: "", swift: false, receivesBuff: true, chillBuffs: 2, baseManual: "" };
       // Cambia la squadra: il lead scritto a mano si azzera e torna automatico.
       return { ...s, [tid]: { ...team, units: [...team.units, u], leadOverride: "" } };
@@ -187,14 +189,18 @@ export default function SpeedTunerPage() {
 }
 
 function TeamPanel({ t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
-  const siege = team.units.length <= 3;
   const showBuff = comp.buffGivers.length > 0;
   const showAtb = comp.atbGivers.length > 0;
   return (
     <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
         <strong style={{ color: t.color, fontSize: 14 }}>{t.label}</strong>
-        <span className="f-mono" style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{siege ? "Siege" : "Arena"}</span>
+        <select value={team.mode || "auto"} onChange={(e) => onTeam({ mode: e.target.value, tower: "" })} style={{ fontSize: 11, padding: "1px 4px", width: "auto" }} title="Decide quali leader skill valgono e la torre di partenza">
+          <option value="auto">Auto ({{ siege: "Siege", arena: "Arena", dungeon: "Dungeon" }[modeFor(team.units.length)]})</option>
+          <option value="siege">Siege</option>
+          <option value="arena">Arena</option>
+          <option value="dungeon">Dungeon</option>
+        </select>
         <div style={{ flex: 1 }} />
         <Field label="Lead %" w={58}>
           <input
@@ -205,7 +211,7 @@ function TeamPanel({ t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, on
           />
         </Field>
         <Field label="Torre %" w={52}>
-          <input type="number" min="0" value={team.tower} onChange={(e) => onTeam({ tower: Math.max(0, Number(e.target.value) || 0) })} />
+          <input type="number" min="0" value={team.tower === "" || team.tower == null ? "" : team.tower} placeholder={String(comp.tower)} onChange={(e) => onTeam({ tower: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)) })} />
         </Field>
       </div>
 
@@ -244,7 +250,7 @@ function TeamPanel({ t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, on
         {comp.units.map((u) => (
           <UnitCard key={u.key} u={u} t={t} hasBuffGiver={comp.hasBuffGiver} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
         ))}
-        {team.units.length < 4 && <AddMonster monsters={monsters} onAdd={onAdd} />}
+        {team.units.length < 5 && <AddMonster monsters={monsters} onAdd={onAdd} />}
       </div>
     </div>
   );
@@ -273,7 +279,7 @@ function Icon({ src, name, size = 34 }) {
 
 function UnitCard({ u, t, hasBuffGiver, enemies, onUnit, onRemove }) {
   const inputStyle = { width: "100%", padding: "3px 5px", fontSize: 12 };
-  const showBlue = (hasBuffGiver && u.receivesBuff) || u.chilling;
+  const showBlue = (hasBuffGiver && u.receivesBuff) || (u.chilling && chillBuffsOf(u) > 0);
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
   return (
     <div style={{ position: "relative", border: `1px solid ${t.color}`, borderRadius: 8, padding: 7, background: "var(--bg-soft)" }}>
@@ -312,9 +318,9 @@ function UnitCard({ u, t, hasBuffGiver, enemies, onUnit, onRemove }) {
       {u.chilling && (
         <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, marginBottom: 5, color: "var(--text-faint)" }}>
           Buff in testa
-          {[1, 2].map((n) => (
-            <button key={n} onClick={() => onUnit({ chillBuffs: n })} style={chipStyle((u.chillBuffs || 2) === n, BLUE)}>{n}</button>
-          ))}
+          <button onClick={() => onUnit({ chillBuffs: Math.max(0, chillBuffsOf(u) - 1) })} style={chipStyle(false, BLUE)}>−</button>
+          <strong style={{ color: BLUE, minWidth: 12, textAlign: "center" }}>{chillBuffsOf(u)}</strong>
+          <button onClick={() => onUnit({ chillBuffs: Math.min(10, chillBuffsOf(u) + 1) })} style={chipStyle(false, BLUE)}>+</button>
         </div>
       )}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, borderRadius: 6, padding: "3px 6px", background: showBlue ? BLUE_SOFT : "var(--surface)" }}>
@@ -411,7 +417,7 @@ function Timeline({ sim, ticks, onTicks }) {
               {sim.order.map((u) => {
                 const color = u.team === "green" ? "var(--green)" : "var(--red)";
                 const soft = u.team === "green" ? "var(--green-soft)" : "var(--red-soft)";
-                const blue = u.chilling; // parte già con i suoi buff in testa
+                const blue = u.chilling && chillBuffsOf(u) > 0; // parte già con i suoi buff in testa
                 return (
                   <tr key={u.key}>
                     <td style={{ whiteSpace: "nowrap", paddingRight: 6 }}>
@@ -419,7 +425,9 @@ function Timeline({ sim, ticks, onTicks }) {
                         <Icon src={u.icon} name={u.name} size={24} />
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE_SOFT : "var(--surface)", color: blue ? BLUE : "var(--text-muted)", border: `1px solid ${color}` }}>
                           {fmt(u.start)}
-                          {u.chilling && <><BuffDot l="W" title="Will (Immunità)" />{(u.chillBuffs || 2) >= 2 && <BuffDot l="S" title="Shield" />}</>}
+                          {u.chilling && chillBuffsOf(u) >= 1 && <BuffDot l="W" title="Will (Immunità)" />}
+                          {u.chilling && chillBuffsOf(u) >= 2 && <BuffDot l="S" title="Shield" />}
+                          {u.chilling && chillBuffsOf(u) > 2 && <BuffDot l={`+${chillBuffsOf(u) - 2}`} title="Altri buff in testa" />}
                         </span>
                       </span>
                     </td>
