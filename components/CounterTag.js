@@ -14,16 +14,16 @@ const chip = {
   border: "1px solid", lineHeight: 1.4, fontFamily: "var(--font-mono, monospace)",
 };
 
-// Per i giocatori: solo il tag attivo, in verde.
+// Per i giocatori: solo il tag attivo, in dorato.
 export function CounterTagBadge({ tag }) {
   return (
-    <span style={{ ...chip, background: "var(--green-soft)", color: "var(--green)", borderColor: "var(--green)" }}>
+    <span style={{ ...chip, background: "var(--gold-soft)", color: "var(--gold)", borderColor: "var(--gold)" }}>
       {tagLabel(tag)}
     </span>
   );
 }
 
-// Per admin e revisori sulla scheda counter: entrambi i tag. Verde = attivo
+// Per admin e revisori sulla scheda counter: entrambi i tag. Dorato = attivo
 // (quello che vedono tutti), rosso = non usato; un clic sul rosso lo attiva e
 // disattiva l'altro.
 export function CounterTagSwitch({ tag, onChange, busy }) {
@@ -41,9 +41,9 @@ export function CounterTagSwitch({ tag, onChange, busy }) {
             onClick={() => onChange(t.value)}
             style={{
               ...chip, cursor: on || busy ? "default" : "pointer",
-              background: on ? "var(--green-soft)" : "var(--red-soft)",
-              color: on ? "var(--green)" : "var(--red)",
-              borderColor: on ? "var(--green)" : "var(--red)",
+              background: on ? "var(--gold-soft)" : "var(--red-soft)",
+              color: on ? "var(--gold)" : "var(--red)",
+              borderColor: on ? "var(--gold)" : "var(--red)",
             }}
           >
             {t.label}
@@ -68,9 +68,9 @@ export function CounterTagPicker({ value, onChange }) {
             onClick={() => onChange(t.value)}
             style={{
               ...chip, fontSize: 11.5, padding: "5px 12px", cursor: "pointer",
-              background: on ? "var(--green-soft)" : "transparent",
-              color: on ? "var(--green)" : "var(--text-muted)",
-              borderColor: on ? "var(--green)" : "var(--border)",
+              background: on ? "var(--gold-soft)" : "transparent",
+              color: on ? "var(--gold)" : "var(--text-muted)",
+              borderColor: on ? "var(--gold)" : "var(--border)",
             }}
           >
             {t.label}
