@@ -154,7 +154,11 @@ export default function SpeedTunerPage() {
       let cd = {};
       let targets = {};
       for (const w of waveNums) {
-        const seg = segment([...green, ...all.filter((u) => u.team === "red" && u.wave === w)], { cd, targets });
+        // Ricariche NON portate avanti: quanto dura un'ondata dipende da quando
+        // muoiono i nemici, che qui non si simula. Da un taglio arbitrario della
+        // timeline uscivano ricariche finte (es. Konamiya ferma 2 turni). In
+        // pratica ogni ondata parte come la prima (Flora, 21/12/2026).
+        const seg = segment([...green, ...all.filter((u) => u.team === "red" && u.wave === w)], { cd: {}, targets });
         targets = seg.targets;
         segs.push({ ...seg, cdIn: Object.entries(cd).filter(([, v]) => v.buff > 0 || v.all > 0 || v.one > 0).map(([k, v]) => ({ name: green.find((u) => u.key === k)?.name || "?", turns: Math.max(v.buff, v.all, v.one) })), title: w === waveNums[waveNums.length - 1] && waveNums.length > 1 ? `Ondata ${w} (boss)` : `Ondata ${w}` });
         cd = seg.cd;
