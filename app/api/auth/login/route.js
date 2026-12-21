@@ -25,7 +25,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "Email o password non corretti." }, { status: 401 });
   }
 
-  const token = await createSessionToken(user.id, keepSignedIn);
+  const token = await createSessionToken(user.id, keepSignedIn, { academy: user.role === "academy" });
   // Tracciamento uso del sito (27/09/2026, Flora): solo login + apertura
   // schede Counter/Difesa, visibile agli Admin in "Utilizzo". Parte da
   // zero da oggi, nessun dato storico da recuperare.

@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { verifySessionToken, SESSION_COOKIE } from "./lib/session";
-import { redis } from "./lib/redis";
+import { readSessionToken, SESSION_COOKIE } from "./lib/session";
 
-// Rank "Accademia" (21/12/2026, Flora): vede SOLO lo Speed Tuner. Il blocco
-// sta qui, in un punto solo, e vale per ogni pagina e ogni chiamata ai dati:
-// non dipende dai controlli sparsi nelle singole route.
+// Rank "Accademia" (21/12/2026, Flora): vede SOLO lo Speed Tuner. Due blocchi,
+// nessuna lettura in più su Redis:
+//  - qui: il flag firmato nel token di login rimanda ogni pagina allo Speed Tuner;
+//  - in getCurrentUser (lib/auth.js): ogni API risponde "non autorizzato",
+//    con il ruolo letto fresco (vale anche se cambia a sessione aperta).
 const ACADEMY_PAGES = ["/speed-tuner"];
 const ACADEMY_API = ["/api/speed-tuner/", "/api/auth/"];
 function academyAllowed(pathname) {
@@ -27,7 +28,8 @@ export async function middleware(request) {
   }
 
   const token = request.cookies.get(SESSION_COOKIE.name)?.value;
-  const userId = token ? await verifySessionToken(token) : null;
+  const session = token ? await readSessionToken(token) : null;
+  const userId = session?.userId || null;
 
   if (!userId) {
     const url = request.nextUrl.clone();
@@ -35,9 +37,7 @@ export async function middleware(request) {
     return NextResponse.redirect(url);
   }
 
-  let role = null;
-  try { role = (await redis.get(`user:${userId}`))?.role || null; } catch { role = null; }
-  if (role === "academy" && !academyAllowed(pathname)) {
+  if (session.academy && !academyAllowed(pathname)) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Il rank Accademia ha accesso solo allo Speed Tuner." }, { status: 403 });
     }

@@ -6,7 +6,7 @@ import { getSyncedMonsters } from "../../../../lib/monsters";
 // anche il rank Accademia lo può leggere senza vedere altro del sito.
 // Arriva dalla sync dei mostri con SWARFARM (si aggiorna con le patch).
 export async function GET() {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser({ allowAcademy: true });
   if (!user || user.status !== "approved") {
     return NextResponse.json({ error: "Non autorizzato." }, { status: 401 });
   }

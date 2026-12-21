@@ -61,6 +61,11 @@ function NavPill({ href, icon, children, accent = "gold", external, onClick }) {
 export default function Header({ user }) {
   const router = useRouter();
   const academy = user?.role === "academy";
+  // Rank Accademia diventato tale a sessione già aperta (il token di login non
+  // lo sa ancora): si rimanda comunque allo Speed Tuner.
+  useEffect(() => {
+    if (academy && !window.location.pathname.startsWith("/speed-tuner")) router.replace("/speed-tuner");
+  }, [academy]);
   const canManage = user?.role === "admin" || user?.role === "reviewer" || user?.canUploadRoster;
   const [devilmonCount, setDevilmonCount] = useState(user?.devilmonCount || 0);
   const [streak, setStreak] = useState(user?.catchStreak || 0);
