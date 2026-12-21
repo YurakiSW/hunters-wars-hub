@@ -466,12 +466,15 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
   const r = target != null ? defIgnore(mySpeed, target) : null;
   return (
     <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)", lineHeight: 1.35 }}>
+      <div style={{ fontWeight: 700, marginBottom: 2 }} title="Più sei veloce del nemico, più DEF ignori. Scegli il nemico dal Red team oppure scrivi a mano la sua speed.">
+        DEF ignorata contro:
+      </div>
       <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
         <select value={u.defTarget || ""} onChange={(e) => onUnit({ defTarget: e.target.value, defTargetSpeed: "" })} style={{ flex: 1, fontSize: 10, padding: "1px 2px", minWidth: 0 }}>
-          <option value="">bersaglio…</option>
+          <option value="">nemico…</option>
           {enemies.units.map((e) => <option key={e.key} value={e.key}>{e.name}</option>)}
         </select>
-        <input type="number" min="0" value={u.defTargetSpeed ?? ""} placeholder={enemySpeed != null ? String(Math.round(enemySpeed)) : "speed"} onChange={(e) => onUnit({ defTargetSpeed: e.target.value })} style={{ width: 44, fontSize: 10, padding: "1px 3px" }} />
+        <input type="number" min="0" value={u.defTargetSpeed ?? ""} placeholder={enemySpeed != null ? String(Math.round(enemySpeed)) : "o speed"} title="Oppure scrivi la speed del nemico" onChange={(e) => onUnit({ defTargetSpeed: e.target.value })} style={{ width: 58, fontSize: 10, padding: "1px 3px" }} />
       </div>
       {r && <div>Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>}
       <div style={{ color: "var(--text-faint)", fontSize: 9 }}>stima: 1% per punto di speed</div>
