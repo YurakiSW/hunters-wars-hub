@@ -685,8 +685,15 @@ function EffToggle({ on, cond, color, onClick, children }) {
   return (
     <button type="button" onClick={onClick}
       title={(on ? "Attivo: clicca per spegnerlo" : "Spento: clicca per accenderlo") + (cond ? " · arriva solo a una condizione (es. Mihyang: solo se con la seconda skill toglie buff)" : "")}
-      style={{ all: "unset", cursor: "pointer", color: on ? color : "var(--text-faint)", textDecoration: on ? "none" : "line-through", borderBottom: `1px dashed ${on ? color : "var(--text-faint)"}` }}>
-      {children}{cond && <span style={{ fontSize: 10, marginLeft: 3, textDecoration: "none" }}>{on ? "(condizione: sì)" : "(solo a condizione)"}</span>}
+      style={{
+        cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4,
+        padding: "3px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, fontFamily: "inherit",
+        background: on ? color : "transparent", color: on ? "#fff" : "var(--text-muted)",
+        border: `1px solid ${on ? color : "var(--border)"}`,
+      }}>
+      <span style={{ fontSize: 10 }}>{on ? "✓" : "✕"}</span>
+      <span style={{ textDecoration: on ? "none" : "line-through" }}>{children}</span>
+      {cond && <span style={{ fontSize: 10, fontWeight: 500, opacity: 0.85 }}>{on ? "· condizione sì" : "· solo a condizione"}</span>}
     </button>
   );
 }
