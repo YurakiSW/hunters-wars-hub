@@ -124,7 +124,9 @@ export default function SpeedTunerPage() {
 
   const sim = useMemo(() => {
     const all = [];
-    TEAMS.forEach((t) => computed[t.id].units.forEach((u, i) => all.push({ ...u, team: t.id, order: i })));
+    // In Siege/Arena l'avversario è facoltativo: chiuso = non entra nella timeline.
+    const redOn = state.mode === "dungeon" || !!state.redOpen;
+    TEAMS.forEach((t) => { if (t.id === "red" && !redOn) return; computed[t.id].units.forEach((u, i) => all.push({ ...u, team: t.id, order: i })); });
     const teams = {};
     // Tick: a mano se scritti, altrimenti automatici = finché TUTTI i mostri
     // hanno fatto 2 turni (primo giro + inizio del secondo), niente di più.
@@ -251,7 +253,18 @@ export default function SpeedTunerPage() {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12 /* verde sopra, rosso sotto (Flora) */ }}>
-          {TEAMS.map((t) => (
+          {TEAMS.map((t) => (t.id === "red" && state.mode !== "dungeon" && !state.redOpen) ? (
+            <button key="red" className="btn btn-ghost" style={{ justifySelf: "start", color: "var(--red)", borderColor: "var(--red)" }}
+              onClick={() => setState((s) => ({ ...s, redOpen: true }))}
+              title="Serve solo per vedere se un nemico ti cutta o per la DEF di Ciri/Rigna">
+              ＋ Avversario (facoltativo){state.red.units.length ? ` · ${state.red.units.length} mostri salvati` : ""}
+            </button>
+          ) : (
+            <div key={t.id} style={{ position: "relative" }}>
+            {t.id === "red" && state.mode !== "dungeon" && (
+              <button className="btn btn-ghost" style={{ position: "absolute", top: 8, right: 170, zIndex: 2, padding: "2px 8px", fontSize: 11 }}
+                onClick={() => setState((s) => ({ ...s, redOpen: false }))} title="Chiudi: la timeline torna solo al tuo team">Chiudi avversario</button>
+            )}
             <TeamPanel
               key={t.id} max={maxFor(state.mode)}
               onLeader={(k) => setState((s) => { const us = s[t.id].units; const u = us.find((x) => x.key === k); return { ...s, [t.id]: { ...s[t.id], leadOverride: "", units: [u, ...us.filter((x) => x.key !== k)] } }; })}
@@ -260,6 +273,7 @@ export default function SpeedTunerPage() {
               onTeam={(p) => setTeam(t.id, p)} onUnit={(k, p) => setUnit(t.id, k, p)}
               onAdd={(n) => addUnit(t.id, n)} onRemove={(k) => removeUnit(t.id, k)}
             />
+            </div>
           ))}
         </div>
 
