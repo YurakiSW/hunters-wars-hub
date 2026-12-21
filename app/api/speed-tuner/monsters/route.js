@@ -4,9 +4,16 @@ import { getSyncedMonsters } from "../../../../lib/monsters";
 // Dati per lo speed tuner (21/12/2026): solo quello che serve al tool, così
 // anche il rank Accademia lo può leggere senza vedere altro del sito.
 // Arriva dalla sync dei mostri con SWARFARM (si aggiorna con le patch).
-export async function GET() {
+export async function GET(request) {
   // Pubblico (Speed Tuner aperto a tutti): sono solo dati di gioco da SWARFARM.
   const synced = await getSyncedMonsters();
+  // ?selfspeed=1 -> elenco dei mostri la cui speed cambia da sola in battaglia,
+  // con la frase della skill (per decidere le regole del tool).
+  if (new URL(request.url).searchParams.get("selfspeed")) {
+    const list = synced.filter((m) => m.selfSpd?.length).map((m) => ({ nome: m.name, speedBase: m.baseSpeed ?? null, skill: m.selfSpd }));
+    list.sort((a, b) => a.nome.localeCompare(b.nome));
+    return NextResponse.json({ totale: list.length, mostri: list });
+  }
   const monsters = [];
   let withSkills = 0;
   for (const m of synced) {
