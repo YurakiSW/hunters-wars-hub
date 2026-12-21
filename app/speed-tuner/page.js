@@ -386,7 +386,7 @@ function UnitCard({ u, t, hasBuffGiver, enemies, onUnit, onRemove }) {
         </label>
       ) : (<>
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
-        <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }}>Speed +
+        <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }} title="Il numero VERDE accanto alla SPD nella scheda del mostro (es. 114 +76 → scrivi 76)">+SPD verde
           <input type="number" min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </label>
         <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }}>SPD eff %

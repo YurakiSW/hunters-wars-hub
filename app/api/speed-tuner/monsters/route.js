@@ -18,7 +18,7 @@ export async function GET(request) {
   let withSkills = 0;
   for (const m of synced) {
     if (m.spdBuff != null) withSkills++;
-    const ls = m.leaderSkill?.attribute === "Attack Speed" ? m.leaderSkill : null;
+    const ls = /attack\s*speed|^spd$/i.test(String(m.leaderSkill?.attribute || "")) ? m.leaderSkill : null;
     monsters.push({
       n: m.name, c: m.com2usId ?? null, e: m.element || null, s: m.baseSpeed ?? null, i: m.iconUrl || null,
       l: ls ? { amount: ls.amount, area: ls.area, element: ls.element || null } : null,
