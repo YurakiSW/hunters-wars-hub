@@ -88,10 +88,12 @@ export default function SpeedTunerPage() {
       // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
       support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0)
         ? {
-          buff: !!m.b, buffCd: m.bc ?? null,
+          // Ogni effetto si può spegnere/accendere a mano (Roberto, 21/12/2026);
+          // quelli condizionali (Mihyang) partono spenti.
+          buff: !!m.b && u.buffOn !== false, buffCd: m.bc ?? null, buffHas: !!m.b,
           // Barra solo a condizione (es. Mihyang: se toglie buff): spenta finché non la accendi.
-          atbAll: m.a > 0 && (!m.ax || u.atbAllOn) ? m.a : null, atbAllCd: m.ac ?? null,
-          atbOne: m.o > 0 && (!m.ox || u.atbOneOn) ? m.o : null, atbOneCd: m.oc ?? null,
+          atbAll: m.a > 0 && (u.atbAllOn ?? !m.ax) ? m.a : null, atbAllCd: m.ac ?? null,
+          atbOne: m.o > 0 && (u.atbOneOn ?? !m.ox) ? m.o : null, atbOneCd: m.oc ?? null,
           atbAllPct: m.a > 0 ? m.a : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
           oneTarget: u.oneTarget || null,
         }
@@ -356,33 +358,25 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
               {[
                 u.selfBuff && <span key="s" style={{ color: BLUE }}>⏩ speed buff a sé{u.selfBuff.cd > 1 ? ` (ricarica ${u.selfBuff.cd})` : " ogni turno"}</span>,
                 u.stack && <span key="k" style={{ color: "var(--violet)" }}>↑ +{u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} {u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max {u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})</span>,
-                u.support?.buff && <span key="b" style={{ color: BLUE }}>⏩ speed buff</span>,
+                u.support?.buffHas && (
+                  <EffToggle key="b" on={u.support.buff} color={BLUE} onClick={() => onUnit(u.key, { buffOn: !u.support.buff })}>⏩ speed buff</EffToggle>
+                ),
                 u.support?.atbAllPct != null && (
-                  <span key="a" style={{ color: u.support.atbAll != null ? "var(--gold)" : "var(--text-faint)", textDecoration: u.support.atbAll != null ? "none" : "line-through" }}>
+                  <EffToggle key="a" on={u.support.atbAll != null} cond={u.support.atbAllCond} color="var(--gold)" onClick={() => onUnit(u.key, { atbAllOn: u.support.atbAll == null })}>
                     ⤴ barra +{u.support.atbAllPct}% a tutti
-                    {u.support.atbAllCond && (
-                      <button type="button" className="btn btn-ghost" onClick={() => onUnit(u.key, { atbAllOn: !u.atbAllOn })}
-                        title="Questa barra arriva solo a una condizione (es. Mihyang: solo se con la seconda skill toglie buff). Accendila solo se succede."
-                        style={{ marginLeft: 4, padding: "0 6px", fontSize: 10.5, textDecoration: "none", color: u.atbAllOn ? "var(--gold)" : "var(--text-muted)" }}>
-                        {u.atbAllOn ? "condizione: sì" : "solo se toglie buff: no"}
-                      </button>
+                  </EffToggle>
+                ),
+                u.support?.atbOnePct != null && (
+                  <span key="o">
+                    <EffToggle on={u.support.atbOne != null} cond={u.support.atbOneCond} color="var(--gold)" onClick={() => onUnit(u.key, { atbOneOn: u.support.atbOne == null })}>
+                      ⤴ barra {u.support.atbOnePct >= 100 ? "piena" : `+${u.support.atbOnePct}%`} a
+                    </EffToggle>{" "}
+                    {u.support.atbOne != null && (
+                      <select value={u.oneTarget || ""} onChange={(e) => onUnit(u.key, { oneTarget: e.target.value })} style={{ fontSize: 11, padding: "0 3px", width: "auto" }} title="Auto = all'alleato con la barra più bassa in quel momento">
+                        <option value="">auto</option>
+                        {comp.units.filter((x) => x.key !== u.key).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
+                      </select>
                     )}
-                  </span>
-                ),
-                u.support?.atbOnePct != null && u.support.atbOne == null && (
-                  <span key="o0" style={{ color: "var(--text-faint)" }}>
-                    <span style={{ textDecoration: "line-through" }}>⤴ barra a un alleato</span>
-                    <button type="button" className="btn btn-ghost" onClick={() => onUnit(u.key, { atbOneOn: true })} title="Questa barra arriva solo a una condizione. Accendila solo se succede." style={{ marginLeft: 4, padding: "0 6px", fontSize: 10.5 }}>condizione: no</button>
-                  </span>
-                ),
-                u.support?.atbOne != null && (
-                  <span key="o" style={{ color: "var(--gold)" }}>
-                    ⤴ barra {u.support.atbOne >= 100 ? "piena" : `+${u.support.atbOne}%`} a{" "}
-                    <select value={u.oneTarget || ""} onChange={(e) => onUnit(u.key, { oneTarget: e.target.value })} style={{ fontSize: 11, padding: "0 3px", width: "auto" }} title="Auto = all'alleato con la barra più bassa in quel momento">
-                      <option value="">auto</option>
-                      {comp.units.filter((x) => x.key !== u.key).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
-                    </select>
-                    {u.support.atbOneCond && <button type="button" className="btn btn-ghost" onClick={() => onUnit(u.key, { atbOneOn: false })} style={{ marginLeft: 4, padding: "0 6px", fontSize: 10.5 }}>condizione: sì</button>}
                   </span>
                 ),
               ].filter(Boolean).reduce((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
@@ -683,6 +677,18 @@ function cellTitle(c, u) {
   if (c.buffIn) t.push("Riceve lo speed buff");
   if (c.boosted) t.push("Turno preso grazie alla barra di un alleato");
   return t.length ? t.join(" · ") : undefined;
+}
+
+// Effetto di supporto cliccabile: acceso (colorato) / spento (barrato).
+// `cond` = arriva solo a una condizione (es. Mihyang): parte spento.
+function EffToggle({ on, cond, color, onClick, children }) {
+  return (
+    <button type="button" onClick={onClick}
+      title={(on ? "Attivo: clicca per spegnerlo" : "Spento: clicca per accenderlo") + (cond ? " · arriva solo a una condizione (es. Mihyang: solo se con la seconda skill toglie buff)" : "")}
+      style={{ all: "unset", cursor: "pointer", color: on ? color : "var(--text-faint)", textDecoration: on ? "none" : "line-through", borderBottom: `1px dashed ${on ? color : "var(--text-faint)"}` }}>
+      {children}{cond && <span style={{ fontSize: 10, marginLeft: 3, textDecoration: "none" }}>{on ? "(condizione: sì)" : "(solo a condizione)"}</span>}
+    </button>
+  );
 }
 
 function BuffDot({ l, title }) {
