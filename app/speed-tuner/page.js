@@ -42,11 +42,8 @@ export default function SpeedTunerPage() {
   const loaded = useRef(false);
 
   useEffect(() => {
-    fetch("/api/me").then((r) => r.json()).then((d) => {
-      if (!d.user) return router.push("/login");
-      if (d.user.status !== "approved") return router.push("/pending");
-      setUser(d.user);
-    });
+    // Pagina pubblica: chi non ha un account la usa lo stesso (senza menu del sito).
+    fetch("/api/me").then((r) => r.json()).then((d) => setUser(d.user && d.user.status === "approved" ? d.user : false)).catch(() => setUser(false));
     fetch("/api/speed-tuner/monsters").then((r) => r.json()).then((d) => setDb(d.monsters ? d : { monsters: [], hasSkills: false }));
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -202,12 +199,19 @@ export default function SpeedTunerPage() {
     });
   }
 
-  if (!user || !db) return <LoadingScreen />;
+  if (user === null || !db) return <LoadingScreen />;
   const enemyOf = (tid) => (tid === "green" ? "red" : "green");
 
   return (
     <div>
-      <Header user={user} />
+      {user ? <Header user={user} /> : (
+        <div style={{ borderBottom: "1px solid var(--border-soft)", background: "var(--bg-soft)", padding: "10px 20px", display: "flex", alignItems: "center", gap: 10 }}>
+          <img src="/logo.jpg" alt="" style={{ width: 30, height: 30, borderRadius: 999, border: "1px solid var(--gold)" }} />
+          <span className="f-display" style={{ color: "var(--gold)" }}>Hunters Wars</span>
+          <div style={{ flex: 1 }} />
+          <a href="/login" className="f-mono" style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Membri della gilda: accedi</a>
+        </div>
+      )}
       <div style={{ maxWidth: 1280, margin: "0 auto", padding: "14px 16px 40px" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 10, flexWrap: "wrap" }}>
           <h1 className="f-display" style={{ margin: 0, fontSize: 22 }}>⏱ Speed Tuner</h1>

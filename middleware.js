@@ -19,6 +19,8 @@ const PUBLIC_PATHS = [
   "/forgot-password", "/reset-password",
   "/api/auth/login", "/api/auth/register",
   "/api/auth/forgot-password", "/api/auth/reset-password",
+  // Speed Tuner pubblico (21/12/2026, Flora): si apre col link, senza account.
+  "/speed-tuner", "/api/speed-tuner/",
 ];
 
 export async function middleware(request) {

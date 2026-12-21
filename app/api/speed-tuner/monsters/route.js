@@ -1,15 +1,11 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "../../../../lib/auth";
 import { getSyncedMonsters } from "../../../../lib/monsters";
 
 // Dati per lo speed tuner (21/12/2026): solo quello che serve al tool, così
 // anche il rank Accademia lo può leggere senza vedere altro del sito.
 // Arriva dalla sync dei mostri con SWARFARM (si aggiorna con le patch).
 export async function GET() {
-  const user = await getCurrentUser({ allowAcademy: true });
-  if (!user || user.status !== "approved") {
-    return NextResponse.json({ error: "Non autorizzato." }, { status: 401 });
-  }
+  // Pubblico (Speed Tuner aperto a tutti): sono solo dati di gioco da SWARFARM.
   const synced = await getSyncedMonsters();
   const monsters = [];
   let withSkills = 0;
@@ -25,6 +21,6 @@ export async function GET() {
   monsters.sort((a, b) => a.n.localeCompare(b.n));
   return NextResponse.json(
     { monsters, hasSpeed: monsters.some((m) => m.s != null), hasSkills: withSkills > 0 },
-    { headers: { "Cache-Control": "private, max-age=300" } },
+    { headers: { "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=86400" } },
   );
 }
