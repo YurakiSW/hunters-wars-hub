@@ -31,7 +31,7 @@ export async function GET(request) {
   if (new URL(request.url).searchParams.get("supports")) {
     const list = synced.filter((m) => m.spdBuff || m.atbBoost > 0 || m.atbOne > 0).map((m) => ({
       nome: m.name,
-      speedBuff: m.spdBuff ? { ricarica: m.spdBuffCd ?? null } : null,
+      speedBuff: m.spdBuff ? { ricarica: m.spdBuffCd ?? null, turni: m.spdBuffTurns ?? null } : null,
       barraATutti: m.atbBoost > 0 ? { percento: m.atbBoost, ricarica: m.atbBoostCd ?? null, soloSeCondizione: !!condOf(m).ax } : null,
       barraAUno: m.atbOne > 0 ? { percento: m.atbOne, ricarica: m.atbOneCd ?? null, soloSeCondizione: !!condOf(m).ox } : null,
       skill: m.supText || null,
@@ -52,7 +52,7 @@ export async function GET(request) {
     monsters.push({
       n: m.name, c: m.com2usId ?? null, e: m.element || null, s: m.baseSpeed ?? null, i: m.iconUrl || null,
       l: ls ? { amount: ls.amount, area: ls.area, element: ls.element || null } : null,
-      b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, ...condOf(m),
+      b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, bt: m.spdBuffTurns ?? null, ...condOf(m),
     });
   }
   monsters.sort((a, b) => a.n.localeCompare(b.n));

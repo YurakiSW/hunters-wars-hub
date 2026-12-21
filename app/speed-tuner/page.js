@@ -90,7 +90,7 @@ export default function SpeedTunerPage() {
         ? {
           // Ogni effetto si può spegnere/accendere a mano (Roberto, 21/12/2026);
           // quelli condizionali (Mihyang) partono spenti.
-          buff: !!m.b && u.buffOn !== false, buffCd: m.bc ?? null, buffHas: !!m.b,
+          buff: !!m.b && u.buffOn !== false, buffCd: m.bc ?? null, buffHas: !!m.b, buffTurns: m.bt || 2,
           // Barra solo a condizione (es. Mihyang: se toglie buff): spenta finché non la accendi.
           atbAll: m.a > 0 && (u.atbAllOn ?? !m.ax) ? m.a : null, atbAllCd: m.ac ?? null,
           atbOne: m.o > 0 && (u.atbOneOn ?? !m.ox) ? m.o : null, atbOneCd: m.oc ?? null,
@@ -664,7 +664,7 @@ function Specs({ seg }) {
       {list.map((u) => {
         const sp = u.support || {};
         const bits = [
-          sp.buffHas && `⏩ speed buff alla squadra${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
+          sp.buffHas && `⏩ speed buff alla squadra per ${sp.buffTurns || 2} turni${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
           sp.atbAllPct != null && `⤴ barra ${pct(sp.atbAllPct)} a tutti${sp.atbAllCd ? ` · ricarica ${sp.atbAllCd}` : ""}${sp.atbAllCond ? " · solo a condizione" : ""}${sp.atbAll != null ? "" : " (spento)"}`,
           sp.atbOnePct != null && `➚ barra ${pct(sp.atbOnePct)} a un alleato${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
           u.selfBuff && `⏩ speed buff a sé${u.selfBuff.cd > 1 ? ` · ricarica ${u.selfBuff.cd}` : " ogni turno"}`,
