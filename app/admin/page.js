@@ -7,7 +7,7 @@ import ConfirmModal from "../../components/ConfirmModal";
 import Modal from "../../components/Modal";
 import DefForm from "../../components/DefForm";
 import CounterForm from "../../components/CounterForm";
-import { CounterTagPicker } from "../../components/CounterTag";
+import { CounterTagPicker, CounterTagSwitch } from "../../components/CounterTag";
 import CounterTemplatePicker from "../../components/CounterTemplatePicker";
 import MonsterCrest, { invalidateTwinCache, invalidateMonsterCache } from "../../components/MonsterCrest";
 import MonsterPicker from "../../components/MonsterPicker";
@@ -2515,6 +2515,7 @@ function PendingApprovalsSection() {
   const [expanded, setExpanded] = useState(new Set());
   const [editingDef, setEditingDef] = useState(null);
   const [editingCounter, setEditingCounter] = useState(null);
+  const [tagBusyId, setTagBusyId] = useState(null); // counter il cui tag è in aggiornamento
   const [addingCounterToDef, setAddingCounterToDef] = useState(null);
   const [counterTemplate, setCounterTemplate] = useState(null);
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
@@ -2561,6 +2562,13 @@ function PendingApprovalsSection() {
 
   async function approveCounter(id) {
     await fetch(`/api/counters/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "approved" }) });
+    load();
+  }
+  // Cambio rapido del tag MAIN COUNTER / ALTERNATIVA direttamente dall'elenco.
+  async function changeCounterTag(id, tag) {
+    setTagBusyId(id);
+    await fetch(`/api/counters/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tag }) });
+    setTagBusyId(null);
     load();
   }
   async function rejectCounter(defId, id) {
@@ -2664,6 +2672,7 @@ function PendingApprovalsSection() {
                 {!c.units?.some((u) => u.runes || u.artifactLeft?.length || u.artifactRight?.length) && (
                   <span className="badge" style={{ color: "var(--gold)", border: "1px solid var(--gold)" }}>⚠️ Rune mancanti</span>
                 )}
+                <CounterTagSwitch tag={c.tag} onChange={(t) => changeCounterTag(c.id, t)} busy={tagBusyId === c.id} />
                 <span className="f-mono" style={{ fontSize: 10, color: "var(--text-faint)" }}>{formatNickname(counterAuthorLabel(c), managerNicknames.includes(c.authorNickname))}</span>
                 {c.status === "approved" && c.approvedByNickname && c.approvedByNickname !== c.authorNickname && (
                   <span className="f-mono" style={{ fontSize: 10, color: "var(--green)" }}>
