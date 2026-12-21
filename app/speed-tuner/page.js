@@ -5,7 +5,7 @@ import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
 import {
   combatSpeed, speedBuffPct, liveSpeed, autoLead, leadFor, simulate, defIgnore,
-  isChilling, chillBuffsOf, modeFor, DEFAULT_TOWER_BY_MODE,
+  isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE,
 } from "../../lib/speedTunerCalc";
 
 // SPEED TUNER (21/12/2026, Flora + Roberto). Impaginazione ispirata a SWCalc:
@@ -20,7 +20,15 @@ const TEAMS = [
 ];
 const BLUE = "#4d7ec2";
 const BLUE_SOFT = "rgba(77,126,194,.22)";
-const emptyTeam = () => ({ units: [], mode: "auto", leadOverride: "", tower: "", buffGiver: "", atbGiver: "", atbPct: "" });
+// Contenuto UNICO per tutta la pagina (le due squadre giocano la stessa
+// cosa): Siege 3 mostri, Arena 4, Dungeon 5. Cambiarlo svuota tutto.
+const MODES = [
+  { id: "siege", label: "Siege", max: 3 },
+  { id: "arena", label: "Arena", max: 4 },
+  { id: "dungeon", label: "Dungeon", max: 5 },
+];
+const maxFor = (mode) => MODES.find((m) => m.id === mode)?.max ?? 3;
+const emptyTeam = () => ({ units: [], leadOverride: "", tower: "", buffGiver: "", atbGiver: "", atbPct: "" });
 const num = (v) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : 0; };
 const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
 let keySeq = 1;
@@ -30,7 +38,7 @@ export default function SpeedTunerPage() {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [db, setDb] = useState(null);
-  const [state, setState] = useState(() => ({ green: emptyTeam(), red: emptyTeam(), ticks: "" }));
+  const [state, setState] = useState(() => ({ mode: "siege", green: emptyTeam(), red: emptyTeam(), ticks: "" }));
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -42,7 +50,7 @@ export default function SpeedTunerPage() {
     fetch("/api/speed-tuner/monsters").then((r) => r.json()).then((d) => setDb(d.monsters ? d : { monsters: [], hasSkills: false }));
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-      if (saved?.green && saved?.red) setState({ ...saved, ticks: saved.ticks === 40 ? "" : saved.ticks ?? "" }); // 40 era il vecchio fisso: ora automatico
+      if (saved?.green && saved?.red) setState({ ...saved, mode: saved.mode || (() => { const n = Math.max(saved.green.units?.length || 0, saved.red.units?.length || 0); return n >= 5 ? "dungeon" : n === 4 ? "arena" : "siege"; })(), ticks: saved.ticks === 40 ? "" : saved.ticks ?? "" }); // 40 era il vecchio fisso: ora automatico
     } catch { /* storage non disponibile: si parte vuoti */ }
     loaded.current = true;
   }, []);
@@ -74,7 +82,7 @@ export default function SpeedTunerPage() {
     for (const t of TEAMS) {
       const team = state[t.id];
       const units = team.units.map((u) => enrich(u, team.units));
-      const mode = modeFor(units.length, team.mode);
+      const mode = state.mode || "siege";
       const tower = team.tower === "" || team.tower == null ? DEFAULT_TOWER_BY_MODE[mode] : num(team.tower);
       const auto = autoLead(units, mode);
       const override = team.leadOverride !== "" && team.leadOverride != null ? { amount: num(team.leadOverride), element: null } : null;
@@ -146,7 +154,7 @@ export default function SpeedTunerPage() {
   function addUnit(tid, name) {
     setState((s) => {
       const team = s[tid];
-      if (team.units.length >= 5) return s;
+      if (team.units.length >= maxFor(s.mode)) return s;
       const u = { key: newKey(), name, plus: "", eff: "", swift: false, receivesBuff: true, chillBuffs: 2, baseManual: "" };
       // Cambia la squadra: il lead scritto a mano si azzera e torna automatico.
       return { ...s, [tid]: { ...team, units: [...team.units, u], leadOverride: "" } };
@@ -179,14 +187,29 @@ export default function SpeedTunerPage() {
               Le speed base non sono ancora sincronizzate: un Admin deve rilanciare la sincronizzazione dei mostri. Intanto puoi scrivere la base a mano.
             </span>
           )}
+          <div style={{ display: "flex", gap: 4 }}>
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                className={`btn ${state.mode === m.id ? "btn-gold" : "btn-ghost"}`}
+                style={{ padding: "4px 12px", fontSize: 12.5 }}
+                onClick={() => {
+                  if (state.mode === m.id) return;
+                  const full = state.green.units.length || state.red.units.length;
+                  if (full && !confirm(`Passare a ${m.label}? Le squadre si svuotano.`)) return;
+                  setState({ mode: m.id, green: emptyTeam(), red: emptyTeam(), ticks: "" });
+                }}
+              >{m.label} ({m.max})</button>
+            ))}
+          </div>
           <div style={{ flex: 1 }} />
-          <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ green: emptyTeam(), red: emptyTeam(), ticks: state.ticks }); }}>Azzera</button>
+          <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ mode: state.mode, green: emptyTeam(), red: emptyTeam(), ticks: state.ticks }); }}>Azzera</button>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(520px, 1fr))", gap: 12 }}>
           {TEAMS.map((t) => (
             <TeamPanel
-              key={t.id} t={t} team={state[t.id]} comp={computed[t.id]} monsters={db.monsters}
+              key={t.id} max={maxFor(state.mode)} t={t} team={state[t.id]} comp={computed[t.id]} monsters={db.monsters}
               enemies={computed[enemyOf(t.id)]}
               onTeam={(p) => setTeam(t.id, p)} onUnit={(k, p) => setUnit(t.id, k, p)}
               onAdd={(n) => addUnit(t.id, n)} onRemove={(k) => removeUnit(t.id, k)}
@@ -200,19 +223,13 @@ export default function SpeedTunerPage() {
   );
 }
 
-function TeamPanel({ t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
+function TeamPanel({ max, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
   const showBuff = comp.buffGivers.length > 0;
   const showAtb = comp.atbGivers.length > 0;
   return (
     <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
         <strong style={{ color: t.color, fontSize: 14 }}>{t.label}</strong>
-        <select value={team.mode || "auto"} onChange={(e) => onTeam({ mode: e.target.value, tower: "" })} style={{ fontSize: 11, padding: "1px 4px", width: "auto" }} title="Decide quali leader skill valgono e la torre di partenza">
-          <option value="auto">Auto ({{ siege: "Siege", arena: "Arena", dungeon: "Dungeon" }[modeFor(team.units.length)]})</option>
-          <option value="siege">Siege</option>
-          <option value="arena">Arena</option>
-          <option value="dungeon">Dungeon</option>
-        </select>
         <div style={{ flex: 1 }} />
         <Field label="Lead %" w={58}>
           <input
@@ -262,7 +279,7 @@ function TeamPanel({ t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, on
         {comp.units.map((u) => (
           <UnitCard key={u.key} u={u} t={t} hasBuffGiver={comp.hasBuffGiver} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
         ))}
-        {team.units.length < 5 && <AddMonster monsters={monsters} onAdd={onAdd} />}
+        {team.units.length < max && <AddMonster monsters={monsters} onAdd={onAdd} />}
       </div>
     </div>
   );
