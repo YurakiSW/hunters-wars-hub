@@ -60,6 +60,7 @@ function NavPill({ href, icon, children, accent = "gold", external, onClick }) {
 
 export default function Header({ user }) {
   const router = useRouter();
+  const academy = user?.role === "academy";
   const canManage = user?.role === "admin" || user?.role === "reviewer" || user?.canUploadRoster;
   const [devilmonCount, setDevilmonCount] = useState(user?.devilmonCount || 0);
   const [streak, setStreak] = useState(user?.catchStreak || 0);
@@ -95,7 +96,7 @@ export default function Header({ user }) {
     }
     logoTimerRef.current = setTimeout(() => {
       logoClicksRef.current = 0;
-      router.push("/defs");
+      router.push(academy ? "/speed-tuner" : "/defs");
     }, LOGO_WINDOW_MS);
   }
 
@@ -119,7 +120,7 @@ export default function Header({ user }) {
     <>
     <div style={{ borderBottom: "1px solid var(--border-soft)", background: "var(--bg-soft)" }}>
       <div style={{ maxWidth: 1040, margin: "0 auto", padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-        <a href="/defs" onClick={handleLogoClick} style={{ display: "flex", alignItems: "center", gap: 12, textDecoration: "none", color: "inherit" }}>
+        <a href={academy ? "/speed-tuner" : "/defs"} onClick={handleLogoClick} style={{ display: "flex", alignItems: "center", gap: 12, textDecoration: "none", color: "inherit" }}>
           <img
             src="/logo.jpg"
             alt="Hunters Nux"
@@ -131,15 +132,17 @@ export default function Header({ user }) {
           </div>
         </a>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <NavPill href="/defs" icon="⚔" accent="gold">Counters</NavPill>
-          <NavPill href="/difese-gilda" icon="🛡" accent="blue">Difese Gilda</NavPill>
-          <NavPill href="/def-builds" icon="🧱" accent="ember">DEF BUILDS</NavPill>
-          <NavPill href="/deck-build" icon="🗡" accent="violet">ATK Deck</NavPill>
-          <NavPill href="/previsione-siege" icon="📈" accent="red">Previsione</NavPill>
-          {canManage && (
+          {/* Rank Accademia (21/12/2026): solo lo Speed Tuner. */}
+          {!academy && <NavPill href="/defs" icon="⚔" accent="gold">Counters</NavPill>}
+          {!academy && <NavPill href="/difese-gilda" icon="🛡" accent="blue">Difese Gilda</NavPill>}
+          {!academy && <NavPill href="/def-builds" icon="🧱" accent="ember">DEF BUILDS</NavPill>}
+          {!academy && <NavPill href="/deck-build" icon="🗡" accent="violet">ATK Deck</NavPill>}
+          {!academy && <NavPill href="/previsione-siege" icon="📈" accent="red">Previsione</NavPill>}
+          <NavPill href="/speed-tuner" icon="⏱" accent="blue">Speed Tuner</NavPill>
+          {canManage && !academy && (
             <NavPill href="/admin" icon="⚙" accent="ember">{user.role === "admin" ? "Admin" : "Gestione"}</NavPill>
           )}
-          <NavPill href="https://sw-guild-site.vercel.app" icon="🎁" accent="gold" external>Redeem codici</NavPill>
+          {!academy && <NavPill href="https://sw-guild-site.vercel.app" icon="🎁" accent="gold" external>Redeem codici</NavPill>}
           <span className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", marginLeft: 4 }}><NicknameHeart isOwn>{user?.nickname}</NicknameHeart></span>
           <span className="f-mono" title={devilmonRank || "Devilmon catturati"} style={{ fontSize: 11, color: devilmonColor, display: "inline-flex", alignItems: "center", gap: 3 }}>
             <Sticker name="saltella" size={32} alt="" />

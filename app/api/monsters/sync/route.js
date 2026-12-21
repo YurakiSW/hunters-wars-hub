@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { flagsFromSkill, mergeFlags } from "../../../../lib/skillFlags";
 import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds } from "../../../../lib/monsters";
 
 // Chiamata da cron-job.org (stesso meccanismo usato per SW Auto Redeemer):
@@ -160,6 +161,9 @@ async function fetchBaseStatsAndLeaderSkills() {
         baseCritRate: typeof m.crit_rate === "number" ? m.crit_rate : null,
         baseCritDamage: typeof m.crit_damage === "number" ? m.crit_damage : null,
         element: m.element || null,
+        // Speed tuner (21/12/2026): speed base e id delle skill.
+        baseSpeed: typeof m.speed === "number" ? m.speed : null,
+        skillIds: Array.isArray(m.skills) ? m.skills.map((x) => (typeof x === "object" ? x?.id : x)).filter((x) => x != null) : [],
         leaderSkill: ls
           ? { attribute: ls.attribute ?? null, amount: ls.amount ?? null, area: ls.area ?? null, element: ls.element ?? null }
           : null,
@@ -169,6 +173,26 @@ async function fetchBaseStatsAndLeaderSkills() {
     pagine++;
   }
   return byComId;
+}
+
+// Speed tuner (21/12/2026): effetti di tutte le skill (speed buff agli
+// alleati, avanzamento barra, ignora DEF per differenza di speed). Lista
+// paginata, poche chiamate, MAI una per mostro (lezione 05/08/2026). Se
+// fallisce la mappa resta vuota e si tengono i valori della sync precedente.
+async function fetchSkillFlags() {
+  const bySkillId = new Map();
+  let url = `${SWARFARM_BASE}/api/v2/skills/?format=json&page_size=500`;
+  let pagine = 0;
+  while (url && pagine < 60) {
+    let res;
+    try { res = await fetch(url, { headers: { Accept: "application/json" } }); } catch { break; }
+    if (!res.ok) break;
+    const data = await res.json();
+    for (const sk of data?.results || []) if (sk?.id != null) bySkillId.set(sk.id, flagsFromSkill(sk));
+    url = data?.next || null;
+    pagine++;
+  }
+  return bySkillId;
 }
 
 // link con il segreto (per il cron) sia il pulsante in Diagnostica, così
@@ -184,14 +208,16 @@ export async function syncMonstersFromSwarfarm() {
   // Stat base + leader skill dalla v2 (poche chiamate, vedi sopra). Se la
   // chiamata fallisce la mappa resta vuota e si ricade sui valori vecchi,
   // esattamente come prima: mai peggio di adesso.
-  const extraByComId = await fetchBaseStatsAndLeaderSkills();
+  const [extraByComId, skillFlags] = await Promise.all([fetchBaseStatsAndLeaderSkills(), fetchSkillFlags()]);
 
   // Valori già salvati da una sincronizzazione precedente: si usano come
   // ripiego per i mostri che la v2 non dovesse restituire.
   const oldByComId = new Map();
   const oldIds = new Set();
+  const oldTuner = new Map(); // dati speed tuner della sync precedente (ripiego)
   for (const m of await getSyncedMonsters()) {
     oldIds.add(m.com2usId);
+    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null });
     if (m.com2usId != null && m.baseAccuracy != null) oldByComId.set(m.com2usId, m.baseAccuracy);
   }
 
@@ -207,8 +233,23 @@ export async function syncMonstersFromSwarfarm() {
       // mostri Acqua"): senza, non si potrebbe sapere a chi applicarle.
       element: e?.element ?? null,
       leaderSkill: e?.leaderSkill ?? null,
+      ...tunerFields(comId, e),
     };
   };
+
+  // Speed tuner: speed base + chi dà speed buff / avanzamento barra / ignora
+  // DEF per speed. Dati freschi se ci sono, altrimenti quelli della sync prima.
+  function tunerFields(comId, e) {
+    const old = oldTuner.get(comId) || {};
+    const haveSkills = skillFlags.size > 0 && e?.skillIds?.length;
+    const f = haveSkills ? mergeFlags(e.skillIds.map((id) => skillFlags.get(id))) : null;
+    return {
+      baseSpeed: e?.baseSpeed ?? old.baseSpeed ?? null,
+      spdBuff: f ? f.spdBuff : old.spdBuff ?? null,
+      atbBoost: f ? f.atbBoost : old.atbBoost ?? null,
+      defIgnoreSpd: f ? f.defIgnoreSpd : old.defIgnoreSpd ?? null,
+    };
+  }
 
   const byBareName = new Map();
   for (const m of raws) {

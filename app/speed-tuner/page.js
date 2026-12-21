@@ -1,0 +1,448 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Header from "../../components/Header";
+import LoadingScreen from "../../components/LoadingScreen";
+import {
+  combatSpeed, speedBuffPct, liveSpeed, autoLead, leadFor, simulate, defIgnore,
+  isChilling, DEFAULT_TOWER,
+} from "../../lib/speedTunerCalc";
+
+// SPEED TUNER (21/12/2026, Flora + Roberto). Impaginazione ispirata a SWCalc:
+// due squadre (verde = noi, rossa = nemico), schede mostro, timeline a tick.
+// Le formule e le loro fonti sono in lib/speedTunerCalc.js.
+// Visibile a tutti i membri e al rank Accademia (che vede SOLO questo).
+
+const STORE_KEY = "hwh_speed_tuner_v1";
+const TEAMS = [
+  { id: "green", label: "Green team", color: "var(--green)", soft: "var(--green-soft)" },
+  { id: "red", label: "Red team", color: "var(--red)", soft: "var(--red-soft)" },
+];
+const BLUE = "#4d7ec2";
+const BLUE_SOFT = "rgba(77,126,194,.22)";
+const emptyTeam = () => ({ units: [], leadOverride: "", tower: DEFAULT_TOWER, buffGiver: "", atbGiver: "", atbPct: "" });
+const num = (v) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : 0; };
+const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+let keySeq = 1;
+const newKey = () => `u${Date.now().toString(36)}${keySeq++}`;
+
+export default function SpeedTunerPage() {
+  const router = useRouter();
+  const [user, setUser] = useState(null);
+  const [db, setDb] = useState(null);
+  const [state, setState] = useState(() => ({ green: emptyTeam(), red: emptyTeam(), ticks: 40 }));
+  const loaded = useRef(false);
+
+  useEffect(() => {
+    fetch("/api/me").then((r) => r.json()).then((d) => {
+      if (!d.user) return router.push("/login");
+      if (d.user.status !== "approved") return router.push("/pending");
+      setUser(d.user);
+    });
+    fetch("/api/speed-tuner/monsters").then((r) => r.json()).then((d) => setDb(d.monsters ? d : { monsters: [], hasSkills: false }));
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (saved?.green && saved?.red) setState(saved);
+    } catch { /* storage non disponibile: si parte vuoti */ }
+    loaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!loaded.current) return;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* niente */ }
+  }, [state]);
+
+  const byName = useMemo(() => new Map((db?.monsters || []).map((m) => [m.n, m])), [db]);
+
+  // Dati del mostro dalla sync (aggiornati con le patch) + campi della scheda.
+  function enrich(u, teamUnits) {
+    const m = byName.get(u.name) || {};
+    return {
+      ...u,
+      element: m.e || null,
+      base: u.baseManual != null && u.baseManual !== "" ? num(u.baseManual) : m.s ?? 0,
+      baseKnown: m.s != null,
+      icon: m.i || null,
+      leaderSkill: m.l ? { attribute: "Attack Speed", ...m.l } : null,
+      canBuff: !!m.b, atbBoost: m.a, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
+      chilling: isChilling(u.name),
+      teamSize: teamUnits.length,
+    };
+  }
+
+  const computed = useMemo(() => {
+    const out = {};
+    for (const t of TEAMS) {
+      const team = state[t.id];
+      const units = team.units.map((u) => enrich(u, team.units));
+      const auto = autoLead(units);
+      const override = team.leadOverride !== "" && team.leadOverride != null ? { amount: num(team.leadOverride), element: null } : null;
+      const lead = override || auto;
+      const hasBuffGiver = !!team.buffGiver && units.some((u) => u.key === team.buffGiver);
+      for (const u of units) {
+        u.lead = leadFor(u, lead);
+        u.total = combatSpeed({ base: u.base, plus: u.plus, swift: u.swift, lead: u.lead, tower: team.tower });
+        u.receivesBuff = u.receivesBuff !== false;
+        u.buffed = hasBuffGiver && u.receivesBuff ? liveSpeed(u, true) : null;
+        u.start = liveSpeed(u, false);
+      }
+      const anySkillData = !!db?.hasSkills;
+      out[t.id] = {
+        units, auto, lead, hasBuffGiver,
+        buffGivers: units.filter((u) => (anySkillData ? u.canBuff : true)),
+        atbGivers: units.filter((u) => (anySkillData ? u.atbBoost != null : true)),
+      };
+    }
+    return out;
+  }, [state, byName, db]);
+
+  const sim = useMemo(() => {
+    const all = [];
+    TEAMS.forEach((t) => computed[t.id].units.forEach((u, i) => all.push({ ...u, team: t.id, order: i })));
+    const teams = {};
+    for (const t of TEAMS) {
+      const tm = state[t.id];
+      const giver = computed[t.id].units.find((u) => u.key === tm.atbGiver);
+      teams[t.id] = {
+        buffGiver: tm.buffGiver || null,
+        atbGiver: tm.atbGiver || null,
+        atbPct: tm.atbPct !== "" && tm.atbPct != null ? num(tm.atbPct) : giver?.atbBoost ?? 0,
+      };
+    }
+    const rows = simulate(all, teams, Math.min(120, Math.max(10, num(state.ticks) || 40)));
+    const order = [...all].sort((a, b) => b.start - a.start || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1));
+    // Momenti in cui scattano buff e barra (primo turno di chi li dà).
+    const events = [];
+    for (const t of TEAMS) {
+      for (const [kind, giverKey] of [["buff", teams[t.id].buffGiver], ["atb", teams[t.id].atbGiver]]) {
+        if (!giverKey) continue;
+        const r = rows.get(giverKey);
+        const tick = r ? r.findIndex((c) => c.acted) + 1 : 0;
+        const g = all.find((u) => u.key === giverKey);
+        if (g) events.push({ team: t.id, kind, tick, name: g.name, pct: teams[t.id].atbPct });
+      }
+    }
+    return { rows, order, events };
+  }, [computed, state]);
+
+  // ----- modifiche allo stato -----
+  const setTeam = (tid, patch) => setState((s) => ({ ...s, [tid]: { ...s[tid], ...patch } }));
+  const setUnit = (tid, key, patch) => setState((s) => ({
+    ...s, [tid]: { ...s[tid], units: s[tid].units.map((u) => (u.key === key ? { ...u, ...patch } : u)) },
+  }));
+  function addUnit(tid, name) {
+    setState((s) => {
+      const team = s[tid];
+      if (team.units.length >= 4) return s;
+      const u = { key: newKey(), name, plus: "", eff: "", swift: false, receivesBuff: true, chillBuffs: 2, baseManual: "" };
+      // Cambia la squadra: il lead scritto a mano si azzera e torna automatico.
+      return { ...s, [tid]: { ...team, units: [...team.units, u], leadOverride: "" } };
+    });
+  }
+  function removeUnit(tid, key) {
+    setState((s) => {
+      const team = s[tid];
+      return {
+        ...s, [tid]: {
+          ...team, units: team.units.filter((u) => u.key !== key), leadOverride: "",
+          buffGiver: team.buffGiver === key ? "" : team.buffGiver,
+          atbGiver: team.atbGiver === key ? "" : team.atbGiver,
+        },
+      };
+    });
+  }
+
+  if (!user || !db) return <LoadingScreen />;
+  const enemyOf = (tid) => (tid === "green" ? "red" : "green");
+
+  return (
+    <div>
+      <Header user={user} />
+      <div style={{ maxWidth: 1280, margin: "0 auto", padding: "14px 16px 40px" }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 10, flexWrap: "wrap" }}>
+          <h1 className="f-display" style={{ margin: 0, fontSize: 22 }}>⏱ Speed Tuner</h1>
+          {!db.hasSpeed && (
+            <span style={{ fontSize: 12, color: "var(--ember)" }}>
+              Le speed base non sono ancora sincronizzate: un Admin deve rilanciare la sincronizzazione dei mostri. Intanto puoi scrivere la base a mano.
+            </span>
+          )}
+          <div style={{ flex: 1 }} />
+          <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ green: emptyTeam(), red: emptyTeam(), ticks: state.ticks }); }}>Azzera</button>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(520px, 1fr))", gap: 12 }}>
+          {TEAMS.map((t) => (
+            <TeamPanel
+              key={t.id} t={t} team={state[t.id]} comp={computed[t.id]} monsters={db.monsters}
+              enemies={computed[enemyOf(t.id)]}
+              onTeam={(p) => setTeam(t.id, p)} onUnit={(k, p) => setUnit(t.id, k, p)}
+              onAdd={(n) => addUnit(t.id, n)} onRemove={(k) => removeUnit(t.id, k)}
+            />
+          ))}
+        </div>
+
+        <Timeline sim={sim} ticks={state.ticks} onTicks={(v) => setState((s) => ({ ...s, ticks: v }))} />
+      </div>
+    </div>
+  );
+}
+
+function TeamPanel({ t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
+  const siege = team.units.length <= 3;
+  const showBuff = comp.buffGivers.length > 0;
+  const showAtb = comp.atbGivers.length > 0;
+  return (
+    <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+        <strong style={{ color: t.color, fontSize: 14 }}>{t.label}</strong>
+        <span className="f-mono" style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{siege ? "Siege" : "Arena"}</span>
+        <div style={{ flex: 1 }} />
+        <Field label="Lead %" w={58}>
+          <input
+            type="number" min="0" value={team.leadOverride}
+            placeholder={comp.auto ? String(comp.auto.amount) : "0"}
+            title={comp.auto ? `Automatico: ${comp.auto.amount}% da ${comp.auto.from}${comp.auto.element ? ` (solo ${comp.auto.element})` : ""}` : "Nessun lead di speed in squadra"}
+            onChange={(e) => onTeam({ leadOverride: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })}
+          />
+        </Field>
+        <Field label="Torre %" w={52}>
+          <input type="number" min="0" value={team.tower} onChange={(e) => onTeam({ tower: Math.max(0, Number(e.target.value) || 0) })} />
+        </Field>
+      </div>
+
+      {(showBuff || showAtb) && (
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 8, fontSize: 12 }}>
+          {showBuff && (
+            <label style={{ display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+              <span style={{ color: BLUE, fontWeight: 700 }}>⏩ Speed buff da</span>
+              <select value={team.buffGiver} onChange={(e) => onTeam({ buffGiver: e.target.value })}>
+                <option value="">nessuno</option>
+                {comp.buffGivers.map((u) => <option key={u.key} value={u.key}>{u.name}</option>)}
+              </select>
+            </label>
+          )}
+          {showAtb && (
+            <label style={{ display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+              <span style={{ color: "var(--gold)", fontWeight: 700 }}>⤴ Barra da</span>
+              <select value={team.atbGiver} onChange={(e) => onTeam({ atbGiver: e.target.value, atbPct: "" })}>
+                <option value="">nessuno</option>
+                {comp.atbGivers.map((u) => <option key={u.key} value={u.key}>{u.name}</option>)}
+              </select>
+              {team.atbGiver && (
+                <input
+                  type="number" min="0" style={{ width: 56 }} value={team.atbPct}
+                  placeholder={String(comp.units.find((u) => u.key === team.atbGiver)?.atbBoost ?? 0)}
+                  onChange={(e) => onTeam({ atbPct: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })}
+                />
+              )}
+              {team.atbGiver && <span style={{ color: "var(--text-faint)" }}>%</span>}
+            </label>
+          )}
+        </div>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(118px, 1fr))", gap: 8 }}>
+        {comp.units.map((u) => (
+          <UnitCard key={u.key} u={u} t={t} hasBuffGiver={comp.hasBuffGiver} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
+        ))}
+        {team.units.length < 4 && <AddMonster monsters={monsters} onAdd={onAdd} />}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, w, children }) {
+  return (
+    <label style={{ display: "flex", flexDirection: "column", fontSize: 10, color: "var(--text-faint)", width: w }}>
+      {label}
+      <span style={{ fontSize: 12 }}>{children}</span>
+    </label>
+  );
+}
+
+function Icon({ src, name, size = 34 }) {
+  const [bad, setBad] = useState(false);
+  if (!src || bad) {
+    return (
+      <span style={{ width: size, height: size, borderRadius: 6, background: "var(--surface-hover)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
+        {String(name || "?").slice(0, 2)}
+      </span>
+    );
+  }
+  return <img src={src} alt={name} width={size} height={size} onError={() => setBad(true)} style={{ borderRadius: 6, flexShrink: 0 }} />;
+}
+
+function UnitCard({ u, t, hasBuffGiver, enemies, onUnit, onRemove }) {
+  const inputStyle = { width: "100%", padding: "3px 5px", fontSize: 12 };
+  const showBlue = (hasBuffGiver && u.receivesBuff) || u.chilling;
+  const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
+  return (
+    <div style={{ position: "relative", border: `1px solid ${t.color}`, borderRadius: 8, padding: 7, background: "var(--bg-soft)" }}>
+      <button onClick={onRemove} title="Togli" style={{ position: "absolute", top: 2, right: 4, background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", fontSize: 13 }}>×</button>
+      <div style={{ display: "flex", gap: 6, alignItems: "flex-start", marginBottom: 5, paddingRight: 10 }}>
+        <Icon src={u.icon} name={u.name} />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={u.name}>{u.name}</div>
+          <div style={{ fontSize: 10, color: "var(--text-faint)" }}>{u.element || "—"}</div>
+          <div style={{ fontSize: 10, color: "var(--text-faint)" }}>
+            S. base{" "}
+            {u.baseKnown ? u.base : (
+              <input type="number" min="0" value={u.baseManual} onChange={(e) => onUnit({ baseManual: e.target.value })} style={{ width: 42, padding: "0 3px", fontSize: 10 }} />
+            )}
+          </div>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
+        <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }}>Speed +
+          <input type="number" min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+        </label>
+        <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }}>SPD eff %
+          <input type="number" min="0" value={u.eff} onChange={(e) => onUnit({ eff: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+        </label>
+      </div>
+      <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
+        <button
+          onClick={() => onUnit({ swift: !u.swift })}
+          title="Il +speed scritto in gioco contiene già Swift: il tool lo ricalcola con un solo arrotondamento, come il gioco"
+          style={chipStyle(u.swift, "var(--ember)")}
+        >Swift</button>
+        {hasBuffGiver && (
+          <button onClick={() => onUnit({ receivesBuff: !u.receivesBuff })} style={{ ...chipStyle(u.receivesBuff, BLUE), flex: 1, whiteSpace: "nowrap" }}>⏩ Speed buff</button>
+        )}
+      </div>
+      {u.chilling && (
+        <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, marginBottom: 5, color: "var(--text-faint)" }}>
+          Buff in testa
+          {[1, 2].map((n) => (
+            <button key={n} onClick={() => onUnit({ chillBuffs: n })} style={chipStyle((u.chillBuffs || 2) === n, BLUE)}>{n}</button>
+          ))}
+        </div>
+      )}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, borderRadius: 6, padding: "3px 6px", background: showBlue ? BLUE_SOFT : "var(--surface)" }}>
+        <span style={{ fontSize: 10, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{u.total} in gioco</span>
+        {showBlue && <strong style={{ color: BLUE, fontSize: 13 }}>{fmt(nowSpeed)}</strong>}
+      </div>
+      {u.defIgnoreSpd && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
+    </div>
+  );
+}
+
+function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
+  const pick = enemies.units.find((e) => e.key === u.defTarget);
+  const enemySpeed = pick ? (enemies.hasBuffGiver && pick.receivesBuff ? pick.buffed : pick.start) : null;
+  const target = u.defTargetSpeed !== "" && u.defTargetSpeed != null ? num(u.defTargetSpeed) : enemySpeed;
+  const r = target != null ? defIgnore(mySpeed, target) : null;
+  return (
+    <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)", lineHeight: 1.35 }}>
+      <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
+        <select value={u.defTarget || ""} onChange={(e) => onUnit({ defTarget: e.target.value, defTargetSpeed: "" })} style={{ flex: 1, fontSize: 10, padding: "1px 2px", minWidth: 0 }}>
+          <option value="">bersaglio…</option>
+          {enemies.units.map((e) => <option key={e.key} value={e.key}>{e.name}</option>)}
+        </select>
+        <input type="number" min="0" value={u.defTargetSpeed ?? ""} placeholder={enemySpeed != null ? String(Math.round(enemySpeed)) : "speed"} onChange={(e) => onUnit({ defTargetSpeed: e.target.value })} style={{ width: 44, fontSize: 10, padding: "1px 3px" }} />
+      </div>
+      {r && <div>Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>}
+      <div style={{ color: "var(--text-faint)", fontSize: 9 }}>stima: 1% per punto di speed</div>
+    </div>
+  );
+}
+
+function chipStyle(on, color) {
+  return {
+    fontSize: 10.5, fontWeight: 700, padding: "3px 7px", borderRadius: 6, cursor: "pointer",
+    border: `1px solid ${on ? color : "var(--border)"}`, background: on ? color : "transparent",
+    color: on ? "#fff" : "var(--text-muted)",
+  };
+}
+
+function AddMonster({ monsters, onAdd }) {
+  const [q, setQ] = useState("");
+  const list = q.trim().length >= 2
+    ? monsters.filter((m) => m.n.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 12)
+    : [];
+  return (
+    <div style={{ position: "relative", border: "1px dashed var(--border)", borderRadius: 8, padding: 7, minHeight: 60 }}>
+      <input placeholder="+ mostro (in inglese)" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", fontSize: 12 }} />
+      {list.length > 0 && (
+        <div style={{ position: "absolute", zIndex: 20, left: 0, top: "100%", width: 240, maxHeight: 300, overflowY: "auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8 }}>
+          {list.map((m) => (
+            <button key={m.n} onClick={() => { onAdd(m.n); setQ(""); }}
+              style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "5px 8px", background: "none", border: "none", color: "var(--text)", cursor: "pointer", textAlign: "left", fontSize: 12 }}>
+              <Icon src={m.i} name={m.n} size={26} />
+              <span style={{ flex: 1 }}>{m.n}</span>
+              <span className="f-mono" style={{ fontSize: 10, color: "var(--text-faint)" }}>{m.s ?? "?"}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Timeline({ sim, ticks, onTicks }) {
+  const n = sim.order.length ? sim.rows.get(sim.order[0].key).length : 0;
+  return (
+    <div className="card" style={{ marginTop: 12, padding: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
+        <strong style={{ fontSize: 13 }}>Timeline</strong>
+        {sim.events.map((e, i) => (
+          <span key={i} style={{ fontSize: 11.5, color: e.kind === "buff" ? BLUE : "var(--gold)" }}>
+            {e.tick > 0
+              ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff (dal tick dopo)" : `avanza la barra di +${e.pct}%`}`
+              : `${e.name} non agisce nei tick mostrati`}
+          </span>
+        ))}
+        <div style={{ flex: 1 }} />
+        <label style={{ fontSize: 11, color: "var(--text-faint)" }}>Tick{" "}
+          <input type="number" min="10" max="120" value={ticks} onChange={(e) => onTicks(Number(e.target.value) || 40)} style={{ width: 54, fontSize: 11 }} />
+        </label>
+      </div>
+      {!sim.order.length ? (
+        <p style={{ fontSize: 12, color: "var(--text-faint)", margin: 0 }}>Aggiungi i mostri alle squadre.</p>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "separate", borderSpacing: 2, fontSize: 10.5 }}>
+            <thead>
+              <tr>
+                <th />
+                {Array.from({ length: n }, (_, i) => <th key={i} className="f-mono" style={{ color: "var(--text-faint)", fontWeight: 400, minWidth: 34 }}>{i + 1}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {sim.order.map((u) => {
+                const color = u.team === "green" ? "var(--green)" : "var(--red)";
+                const soft = u.team === "green" ? "var(--green-soft)" : "var(--red-soft)";
+                const blue = u.chilling; // parte già con i suoi buff in testa
+                return (
+                  <tr key={u.key}>
+                    <td style={{ whiteSpace: "nowrap", paddingRight: 6 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        <Icon src={u.icon} name={u.name} size={24} />
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE_SOFT : "var(--surface)", color: blue ? BLUE : "var(--text-muted)", border: `1px solid ${color}` }}>
+                          {fmt(u.start)}
+                          {u.chilling && <><BuffDot l="W" title="Will (Immunità)" />{(u.chillBuffs || 2) >= 2 && <BuffDot l="S" title="Shield" />}</>}
+                        </span>
+                      </span>
+                    </td>
+                    {sim.rows.get(u.key).map((c, i) => (
+                      <td key={i} className="f-mono" style={{
+                        textAlign: "center", padding: "2px 3px", borderRadius: 4,
+                        background: c.acted ? color : soft, color: c.acted ? "#fff" : "var(--text-muted)",
+                        fontWeight: c.acted ? 700 : 400, borderBottom: c.buffed ? `3px solid ${BLUE}` : "3px solid transparent",
+                      }}>
+                        {c.acted ? `#${c.acted}` : Math.round(c.atb)}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BuffDot({ l, title }) {
+  return <span title={title} style={{ fontSize: 8.5, fontWeight: 800, background: BLUE, color: "#fff", borderRadius: 3, padding: "0 3px" }}>{l}</span>;
+}

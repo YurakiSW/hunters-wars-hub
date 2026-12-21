@@ -20,6 +20,9 @@ export async function PATCH(request, { params }) {
   if (parseError) return NextResponse.json({ error: parseError }, { status: 400 });
   const { role, canUploadRoster, isDeckBuilder, status } = data;
   const patch = {};
+  if (role && !["pending", "member", "reviewer", "siege_leader", "admin", "academy"].includes(role)) {
+    return NextResponse.json({ error: "Ruolo non valido." }, { status: 400 });
+  }
   if (role) {
     patch.role = role;
     patch.manualRole = true; // da qui in poi i futuri caricamenti roster non lo sovrascrivono più

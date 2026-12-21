@@ -382,6 +382,7 @@ function UsersTab() {
                   <option value="member">Membro</option>
                   <option value="reviewer">Revisore Counters</option>
                   <option value="siege_leader">Siege Leader</option>
+                  <option value="academy">Accademia</option>
                   <option value="admin">Admin</option>
                 </select>
               </td>

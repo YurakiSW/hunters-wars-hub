@@ -1,5 +1,17 @@
 import { NextResponse } from "next/server";
 import { verifySessionToken, SESSION_COOKIE } from "./lib/session";
+import { redis } from "./lib/redis";
+
+// Rank "Accademia" (21/12/2026, Flora): vede SOLO lo Speed Tuner. Il blocco
+// sta qui, in un punto solo, e vale per ogni pagina e ogni chiamata ai dati:
+// non dipende dai controlli sparsi nelle singole route.
+const ACADEMY_PAGES = ["/speed-tuner"];
+const ACADEMY_API = ["/api/speed-tuner/", "/api/auth/"];
+function academyAllowed(pathname) {
+  if (pathname === "/api/me") return true;
+  if (ACADEMY_API.some((p) => pathname.startsWith(p))) return true;
+  return ACADEMY_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
 
 const PUBLIC_PATHS = [
   "/login", "/register",
@@ -20,6 +32,18 @@ export async function middleware(request) {
   if (!userId) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    return NextResponse.redirect(url);
+  }
+
+  let role = null;
+  try { role = (await redis.get(`user:${userId}`))?.role || null; } catch { role = null; }
+  if (role === "academy" && !academyAllowed(pathname)) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Il rank Accademia ha accesso solo allo Speed Tuner." }, { status: 403 });
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = "/speed-tuner";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 
