@@ -273,7 +273,10 @@ export default function SpeedTunerPage() {
           <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ mode: state.mode, green: emptyTeam(), red: emptyTeam(), ticks: state.ticks }); }}>Azzera</button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12 /* verde sopra, rosso sotto (Flora) */ }}>
+        <div style={{ display: "grid", gap: 12, alignItems: "start",
+          // Verde e rosso affiancati (Flora, 21/12/2026); su schermi stretti uno sotto l'altro.
+          // Avversario chiuso in Siege/Arena: il verde prende tutta la riga.
+          gridTemplateColumns: (state.mode !== "dungeon" && !state.redOpen) ? "1fr" : "repeat(auto-fit, minmax(min(100%, 520px), 1fr))" }}>
           {TEAMS.map((t) => (t.id === "red" && state.mode !== "dungeon" && !state.redOpen) ? (
             <button key="red" className="btn btn-ghost" style={{ justifySelf: "start", color: "var(--red)", borderColor: "var(--red)" }}
               onClick={() => setState((s) => ({ ...s, redOpen: true }))}
