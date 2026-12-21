@@ -274,7 +274,7 @@ export async function syncMonstersFromSwarfarm() {
   const oldTuner = new Map(); // dati speed tuner della sync precedente (ripiego)
   for (const m of await getSyncedMonsters()) {
     oldIds.add(m.com2usId);
-    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null });
+    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null });
     if (m.com2usId != null && m.baseAccuracy != null) oldByComId.set(m.com2usId, m.baseAccuracy);
   }
 
@@ -306,6 +306,7 @@ export async function syncMonstersFromSwarfarm() {
       atbBoost: f ? f.atbBoost : old.atbBoost ?? null,
       defIgnoreSpd: f ? f.defIgnoreSpd : old.defIgnoreSpd ?? null,
       selfSpd: f ? f.selfSpd || null : old.selfSpd ?? null,
+      supText: f ? f.supText || null : old.supText ?? null,
       atbOne: f ? f.atbOne : old.atbOne ?? null,
       atbOneCd: f ? f.atbOneCd : old.atbOneCd ?? null,
       spdBuffCd: f ? f.spdBuffCd : old.spdBuffCd ?? null,

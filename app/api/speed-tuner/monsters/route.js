@@ -9,6 +9,19 @@ export async function GET(request) {
   const synced = await getSyncedMonsters();
   // ?selfspeed=1 -> elenco dei mostri la cui speed cambia da sola in battaglia,
   // con la frase della skill (per decidere le regole del tool).
+  // ?supports=1 -> tutti i mostri che il tool tratta come supporti (speed buff,
+  // barra a tutti, barra a un alleato), con ricarica e frase della skill.
+  if (new URL(request.url).searchParams.get("supports")) {
+    const list = synced.filter((m) => m.spdBuff || m.atbBoost > 0 || m.atbOne > 0).map((m) => ({
+      nome: m.name,
+      speedBuff: m.spdBuff ? { ricarica: m.spdBuffCd ?? null } : null,
+      barraATutti: m.atbBoost > 0 ? { percento: m.atbBoost, ricarica: m.atbBoostCd ?? null } : null,
+      barraAUno: m.atbOne > 0 ? { percento: m.atbOne, ricarica: m.atbOneCd ?? null } : null,
+      skill: m.supText || null,
+    }));
+    list.sort((a, b) => a.nome.localeCompare(b.nome));
+    return NextResponse.json({ totale: list.length, mostri: list });
+  }
   if (new URL(request.url).searchParams.get("selfspeed")) {
     const list = synced.filter((m) => m.selfSpd?.length).map((m) => ({ nome: m.name, speedBase: m.baseSpeed ?? null, skill: m.selfSpd }));
     list.sort((a, b) => a.nome.localeCompare(b.nome));

@@ -300,7 +300,7 @@ function TeamPanel({ max, dungeonPicker, onLeader, t, team, comp, monsters, enem
                 u.support.atbOne != null && (
                   <span key="o" style={{ color: "var(--gold)" }}>
                     ⤴ barra {u.support.atbOne >= 100 ? "piena" : `+${u.support.atbOne}%`} a{" "}
-                    <select value={u.oneTarget || ""} onChange={(e) => onUnit(u.key, { oneTarget: e.target.value })} style={{ fontSize: 11, padding: "0 3px", width: "auto" }} title="Auto = come l'autoplay: chi ha agito subito prima, poi sempre lui">
+                    <select value={u.oneTarget || ""} onChange={(e) => onUnit(u.key, { oneTarget: e.target.value })} style={{ fontSize: 11, padding: "0 3px", width: "auto" }} title="Auto = all'alleato con la barra più bassa in quel momento">
                       <option value="">auto</option>
                       {comp.units.filter((x) => x.key !== u.key).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
                     </select>
