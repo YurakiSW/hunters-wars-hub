@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { flagsFromSkill, mergeFlags } from "../../../../lib/skillFlags";
+import { setDungeonsForSpeedTuner } from "../../../../lib/speedTunerData";
 import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds } from "../../../../lib/monsters";
 
 // Chiamata da cron-job.org (stesso meccanismo usato per SW Auto Redeemer):
@@ -145,6 +146,10 @@ async function isConfirmedSecondAwakening(pk, ownName) {
 // Si usa l'API v2 perché la lista v1 (quella già scaricata sopra) espone
 // solo nome/icona/elemento/stelle. La v2 è paginata ma con page_size alto
 // bastano poche chiamate — MAI una richiesta per mostro (lezione 05/08/2026).
+// id interno di swarfarm -> com2us_id: i nemici dei dungeon puntano all'id interno.
+const pkToComId = new Map();
+const comInfo = new Map(); // com2us_id -> { n, e, i } di TUTTI i mostri v2, boss compresi
+
 async function fetchBaseStatsAndLeaderSkills() {
   const byComId = new Map();
   let url = `${SWARFARM_BASE}/api/v2/monsters/?format=json&page_size=500`;
@@ -155,6 +160,10 @@ async function fetchBaseStatsAndLeaderSkills() {
     const data = await res.json();
     for (const m of data?.results || []) {
       if (m?.com2us_id == null) continue;
+      if (m.id != null) pkToComId.set(m.id, m.com2us_id); // serve ai nemici dei dungeon (Speed Tuner)
+      // Nome e icona anche dei mostri NON giocabili (boss dei dungeon), che la
+      // lista del bestiario scarta: servono solo allo Speed Tuner.
+      comInfo.set(m.com2us_id, { n: fixMojibake(m.name || ""), e: m.element || null, i: m.image_filename ? `${ICON_BASE}${m.image_filename}` : null });
       const ls = m.leader_skill;
       byComId.set(m.com2us_id, {
         baseAccuracy: typeof m.accuracy === "number" ? m.accuracy : null,
@@ -193,6 +202,54 @@ async function fetchSkillFlags() {
     pagine++;
   }
   return bySkillId;
+}
+
+// Speed Tuner (21/12/2026): nemici fissi dei dungeon, con la loro speed, da
+// /api/v2/dungeons e /api/v2/levels (ondate -> nemici). Salvati a parte:
+// se qualcosa va storto qui, i mostri sono già salvati e non si toccano.
+async function syncDungeonsForSpeedTuner(knownComIds) {
+  const getAll = async (first, max) => {
+    const out = [];
+    let url = first; let pagine = 0;
+    while (url && pagine < max) {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) return null;
+      const data = await res.json();
+      out.push(...(data?.results || []));
+      url = data?.next || null; pagine++;
+    }
+    return out;
+  };
+  const [dungeons, levels] = await Promise.all([
+    getAll(`${SWARFARM_BASE}/api/v2/dungeons/?format=json&page_size=500`, 10),
+    getAll(`${SWARFARM_BASE}/api/v2/levels/?format=json&page_size=200`, 30),
+  ]);
+  if (!dungeons || !levels) return { ok: false };
+  const levelById = new Map(levels.map((l) => [l.id, l]));
+  const out = [];
+  const extra = {}; // nemici che non sono nel bestiario giocabile (boss): nome + icona
+  for (const d of dungeons) {
+    // Lo scenario (storia) non serve a nessuno per il tuning.
+    if (!d?.enabled || d.category === "Scenario") continue;
+    const lv = [];
+    for (const id of d.levels || []) {
+      const l = levelById.get(id);
+      const waves = (l?.waves || [])
+        .map((w) => (w?.enemies || []).map((e) => {
+          const com = pkToComId.get(e.monster) ?? null;
+          if (com != null && !knownComIds.has(com) && !extra[com] && comInfo.has(com)) {
+            const ci = comInfo.get(com);
+            extra[com] = [ci.e && ci.n ? `${ci.e} ${ci.n}` : ci.n, ci.i];
+          }
+          return [com, typeof e.speed === "number" ? e.speed : null];
+        }))
+        .filter((w) => w.length);
+      if (waves.length) lv.push({ f: l.floor, d: l.difficulty || null, w: waves });
+    }
+    if (lv.length) out.push({ id: d.id, n: d.name, c: d.category || "", l: lv });
+  }
+  await setDungeonsForSpeedTuner({ list: out, extra });
+  return { ok: true, dungeons: out.length };
 }
 
 // link con il segreto (per il cron) sia il pulsante in Diagnostica, così
@@ -315,9 +372,11 @@ export async function syncMonstersFromSwarfarm() {
   }
 
   await setSyncedMonsters(finalList);
+  let dungeonsResult = { ok: false };
+  try { dungeonsResult = await syncDungeonsForSpeedTuner(new Set(finalList.map((m) => m.com2usId))); } catch { /* i mostri sono già salvati */ }
   const newSinceLastSync = finalList.filter((m) => !oldIds.has(m.com2usId)).map((m) => ({ name: m.name, com2usId: m.com2usId }));
   await setNewMonstersSinceLastSync(newSinceLastSync);
-  return { count: finalList.length, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, newSinceLastSync };
+  return { count: finalList.length, dungeonsForSpeedTuner: dungeonsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, newSinceLastSync };
 }
 
 export async function GET(request) {

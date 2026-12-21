@@ -60,6 +60,20 @@ export default function SpeedTunerPage() {
   }, [state]);
 
   const byName = useMemo(() => new Map((db?.monsters || []).map((m) => [m.n, m])), [db]);
+  const byCom = useMemo(() => new Map((db?.monsters || []).filter((m) => m.c != null).map((m) => [m.c, m])), [db]);
+  const [dungeons, setDungeons] = useState(null);
+  const [extra, setExtra] = useState({}); // boss non giocabili: com2usId -> [nome, icona]
+  // Nome + icona di un nemico: dal bestiario, altrimenti dai boss salvati a parte.
+  const enemyInfo = (com) => {
+    const m = byCom.get(com);
+    if (m) return { n: m.n, i: m.i };
+    const x = extra[com];
+    return x ? { n: x[0], i: x[1] } : { n: `Nemico ${com ?? "?"}`, i: null };
+  };
+  useEffect(() => {
+    if (state.mode !== "dungeon" || dungeons) return;
+    fetch("/api/speed-tuner/dungeons").then((r) => r.json()).then((d) => { setDungeons(d.dungeons || []); setExtra(d.extra || {}); }).catch(() => setDungeons([]));
+  }, [state.mode]);
 
   // Dati del mostro dalla sync (aggiornati con le patch) + campi della scheda.
   function enrich(u, teamUnits) {
@@ -69,10 +83,11 @@ export default function SpeedTunerPage() {
       element: m.e || null,
       base: u.baseManual != null && u.baseManual !== "" ? num(u.baseManual) : m.s ?? 0,
       baseKnown: m.s != null,
-      icon: m.i || null,
+      icon: m.i || u.icon || null,
       leaderSkill: m.l ? { attribute: "Attack Speed", ...m.l } : null,
       canBuff: !!m.b, atbBoost: m.a, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
       chilling: isChilling(u.name),
+      fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
       teamSize: teamUnits.length,
     };
   }
@@ -90,7 +105,7 @@ export default function SpeedTunerPage() {
       const hasBuffGiver = !!team.buffGiver && units.some((u) => u.key === team.buffGiver);
       for (const u of units) {
         u.lead = leadFor(u, lead);
-        u.total = combatSpeed({ base: u.base, plus: u.plus, swift: u.swift, lead: u.lead, tower });
+        u.total = u.fixed != null ? u.fixed : combatSpeed({ base: u.base, plus: u.plus, swift: u.swift, lead: u.lead, tower });
         u.receivesBuff = u.receivesBuff !== false;
         u.buffed = hasBuffGiver && u.receivesBuff ? liveSpeed(u, true) : null;
         u.start = liveSpeed(u, false);
@@ -160,6 +175,20 @@ export default function SpeedTunerPage() {
       return { ...s, [tid]: { ...team, units: [...team.units, u], leadOverride: "" } };
     });
   }
+  // Modalità Dungeon: il Red team si riempie con un'ondata vera del piano.
+  function loadWave(enemies) {
+    setState((s) => ({
+      ...s,
+      red: {
+        ...emptyTeam(),
+        units: enemies.map(([com, spd]) => {
+          const m = enemyInfo(com);
+          return { key: newKey(), name: m.n, icon: m.i, fixedSpeed: spd ?? "", receivesBuff: true, plus: "", eff: "", swift: false, baseManual: "" };
+        }),
+      },
+    }));
+  }
+
   function removeUnit(tid, key) {
     setState((s) => {
       const team = s[tid];
@@ -209,7 +238,8 @@ export default function SpeedTunerPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(520px, 1fr))", gap: 12 }}>
           {TEAMS.map((t) => (
             <TeamPanel
-              key={t.id} max={maxFor(state.mode)} t={t} team={state[t.id]} comp={computed[t.id]} monsters={db.monsters}
+              key={t.id} max={maxFor(state.mode)}
+              dungeonPicker={state.mode === "dungeon" && t.id === "red" ? <DungeonPicker dungeons={dungeons} enemyInfo={enemyInfo} onLoad={loadWave} /> : null} t={t} team={state[t.id]} comp={computed[t.id]} monsters={db.monsters}
               enemies={computed[enemyOf(t.id)]}
               onTeam={(p) => setTeam(t.id, p)} onUnit={(k, p) => setUnit(t.id, k, p)}
               onAdd={(n) => addUnit(t.id, n)} onRemove={(k) => removeUnit(t.id, k)}
@@ -223,9 +253,11 @@ export default function SpeedTunerPage() {
   );
 }
 
-function TeamPanel({ max, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
-  const showBuff = comp.buffGivers.length > 0;
-  const showAtb = comp.atbGivers.length > 0;
+function TeamPanel({ max, dungeonPicker, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
+  // Nemici di un piano (speed fissa): niente buff/barra da impostare.
+  const allFixed = comp.units.length > 0 && comp.units.every((u) => u.fixed != null);
+  const showBuff = !allFixed && comp.buffGivers.length > 0;
+  const showAtb = !allFixed && comp.atbGivers.length > 0;
   return (
     <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
@@ -244,6 +276,7 @@ function TeamPanel({ max, t, team, comp, monsters, enemies, onTeam, onUnit, onAd
         </Field>
       </div>
 
+      {dungeonPicker}
       {(showBuff || showAtb) && (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 8, fontSize: 12 }}>
           {showBuff && (
@@ -317,15 +350,20 @@ function UnitCard({ u, t, hasBuffGiver, enemies, onUnit, onRemove }) {
         <Icon src={u.icon} name={u.name} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={u.name}>{u.name}</div>
-          <div style={{ fontSize: 10, color: "var(--text-faint)" }}>{u.element || "—"}</div>
-          <div style={{ fontSize: 10, color: "var(--text-faint)" }}>
+          <div style={{ fontSize: 10, color: "var(--text-faint)" }}>{u.fixed != null ? "Nemico del piano" : u.element || "—"}</div>
+          {u.fixed == null && <div style={{ fontSize: 10, color: "var(--text-faint)" }}>
             S. base{" "}
             {u.baseKnown ? u.base : (
               <input type="number" min="0" value={u.baseManual} onChange={(e) => onUnit({ baseManual: e.target.value })} style={{ width: 42, padding: "0 3px", fontSize: 10 }} />
             )}
-          </div>
+          </div>}
         </div>
       </div>
+      {u.fixed != null ? (
+        <label style={{ display: "block", fontSize: 9.5, color: "var(--text-faint)", marginBottom: 5 }}>Speed del piano (fissa)
+          <input type="number" min="0" value={u.fixedSpeed} onChange={(e) => onUnit({ fixedSpeed: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+        </label>
+      ) : (<>
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
         <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }}>Speed +
           <input type="number" min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
@@ -340,6 +378,9 @@ function UnitCard({ u, t, hasBuffGiver, enemies, onUnit, onRemove }) {
           title="Il +speed scritto in gioco contiene già Swift: il tool lo ricalcola con un solo arrotondamento, come il gioco"
           style={chipStyle(u.swift, "var(--ember)")}
         >Swift</button>
+      </div>
+      </>)}
+      <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
         {hasBuffGiver && (
           <button onClick={() => onUnit({ receivesBuff: !u.receivesBuff })} style={{ ...chipStyle(u.receivesBuff, BLUE), flex: 1, whiteSpace: "nowrap" }}>⏩ Speed buff</button>
         )}
@@ -482,4 +523,54 @@ function Timeline({ sim, ticks, onTicks }) {
 
 function BuffDot({ l, title }) {
   return <span title={title} style={{ fontSize: 8.5, fontWeight: 800, background: BLUE, color: "#fff", borderRadius: 3, padding: "0 3px" }}>{l}</span>;
+}
+
+// Modalità Dungeon: scegli dungeon -> piano -> ondata, e il Red team si
+// riempie con i nemici veri e la loro speed (dati SWARFARM, sync dei mostri).
+function DungeonPicker({ dungeons, enemyInfo, onLoad }) {
+  const [dId, setDId] = useState("");
+  const [li, setLi] = useState("");
+  const [wi, setWi] = useState("0");
+  if (dungeons == null) return <div style={{ fontSize: 11.5, color: "var(--text-faint)", marginBottom: 8 }}>Carico i dungeon…</div>;
+  if (!dungeons.length) {
+    return <div style={{ fontSize: 11.5, color: "var(--ember)", marginBottom: 8 }}>Nemici dei dungeon non ancora sincronizzati: un Admin deve rilanciare la sincronizzazione dei mostri.</div>;
+  }
+  const d = dungeons.find((x) => String(x.id) === dId);
+  const lv = d && li !== "" ? d.l[Number(li)] : null;
+  const wave = lv ? lv.w[Number(wi)] || lv.w[0] : null;
+  const sel = { fontSize: 11.5, padding: "2px 4px", width: "auto", maxWidth: 220 };
+  return (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 8, fontSize: 12 }}>
+      <span style={{ color: "var(--red)", fontWeight: 700 }}>Nemici</span>
+      <select value={dId} onChange={(e) => { setDId(e.target.value); setLi(""); setWi("0"); }} style={sel}>
+        <option value="">dungeon…</option>
+        {dungeons.map((x) => <option key={x.id} value={x.id}>{x.n}</option>)}
+      </select>
+      {d && (
+        <select value={li} onChange={(e) => { setLi(e.target.value); setWi("0"); }} style={sel}>
+          <option value="">piano…</option>
+          {d.l.map((l, i) => <option key={i} value={i}>{`B${l.f}${l.d && l.d !== "Normal" ? ` ${l.d}` : ""}`}</option>)}
+        </select>
+      )}
+      {lv && lv.w.length > 1 && (
+        <select value={wi} onChange={(e) => setWi(e.target.value)} style={sel}>
+          {lv.w.map((_, i) => <option key={i} value={i}>{i === lv.w.length - 1 ? `Ondata ${i + 1} (boss)` : `Ondata ${i + 1}`}</option>)}
+        </select>
+      )}
+      {wave && (
+        <button className="btn btn-ghost" style={{ padding: "3px 8px", fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => onLoad(wave)}>
+          Carica
+          {wave.map(([c, s], i) => {
+            const m = enemyInfo(c);
+            return (
+              <span key={i} title={m.n} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+                <Icon src={m.i} name={m.n} size={22} />
+                <span className="f-mono" style={{ fontSize: 10 }}>{s ?? "?"}</span>
+              </span>
+            );
+          })}
+        </button>
+      )}
+    </div>
+  );
 }

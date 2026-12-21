@@ -17,7 +17,7 @@ export async function GET() {
     if (m.spdBuff != null) withSkills++;
     const ls = m.leaderSkill?.attribute === "Attack Speed" ? m.leaderSkill : null;
     monsters.push({
-      n: m.name, e: m.element || null, s: m.baseSpeed ?? null, i: m.iconUrl || null,
+      n: m.name, c: m.com2usId ?? null, e: m.element || null, s: m.baseSpeed ?? null, i: m.iconUrl || null,
       l: ls ? { amount: ls.amount, area: ls.area, element: ls.element || null } : null,
       b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0,
     });
