@@ -82,7 +82,7 @@ export default function SpeedTunerPage() {
       baseKnown: m.s != null,
       icon: m.i || u.icon || null,
       leaderSkill: m.l ? { attribute: "Attack Speed", ...m.l } : null,
-      canBuff: !!m.b, atbBoost: m.a, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
+      canBuff: !!m.b, atbBoost: m.a, buffCd: m.bc ?? null, atbCd: m.ac ?? null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
       chilling: isChilling(u.name),
       fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
       teamSize: teamUnits.length,
@@ -124,9 +124,13 @@ export default function SpeedTunerPage() {
     for (const t of TEAMS) {
       const tm = state[t.id];
       const giver = computed[t.id].units.find((u) => u.key === tm.atbGiver);
+      const bGiver = computed[t.id].units.find((u) => u.key === tm.buffGiver);
+      const cdOf = (v, auto) => (v !== "" && v != null ? num(v) || null : auto ?? null);
       teams[t.id] = {
         buffGiver: tm.buffGiver || null,
+        buffCd: cdOf(tm.buffCd, bGiver?.buffCd),
         atbGiver: tm.atbGiver || null,
+        atbCd: cdOf(tm.atbCd, giver?.atbCd),
         atbPct: tm.atbPct !== "" && tm.atbPct != null ? num(tm.atbPct) : giver?.atbBoost ?? 0,
       };
     }
@@ -145,31 +149,24 @@ export default function SpeedTunerPage() {
       }
       const rows = new Map([...full].map(([k, r]) => [k, r.slice(0, cut)]));
       const order = [...units].sort((a, b) => b.start - a.start || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1));
-      // Momenti in cui scattano buff e barra (primo turno di chi li dà).
-      const events = [];
-      for (const t of TEAMS) {
-        for (const [kind, giverKey] of [["buff", teams[t.id].buffGiver], ["atb", teams[t.id].atbGiver]]) {
-          if (!giverKey || (kind === "buff" && init?.buffOn?.[t.id])) continue;
-          const r = rows.get(giverKey);
-          const g = units.find((u) => u.key === giverKey);
-          if (g && r) events.push({ team: t.id, kind, tick: r.findIndex((c) => c.acted) + 1, name: g.name, pct: teams[t.id].atbPct });
-        }
-      }
-      return { rows, order, events, buffOn: full.buffOn, startBuffed: { ...(init?.buffOn || {}) } };
+      // Momenti in cui chi li dà usa speed buff e barra (anche più volte, con la ricarica).
+      const events = full.uses
+        .filter((x) => x.tick <= cut)
+        .map((x) => ({ team: x.team, kind: x.kind, tick: x.tick, name: units.find((u) => u.key === x.key)?.name || "?", pct: teams[x.team].atbPct }));
+      return { rows, order, events, cd: full.cd };
     }
-    // Dungeon: il piano si gioca ondata per ondata con LO STESSO team. Ogni
-    // ondata è una battaglia a sé (barre da 0); lo speed buff dato in
-    // un'ondata resta nelle successive; l'avanzamento barra si ridà al primo
-    // turno di chi lo dà in ogni ondata.
+    // Dungeon: il piano si gioca ondata per ondata con LO STESSO team. A ogni
+    // ondata barre da 0 e buff cancellati (Flora, 21/12/2026), ma le ricariche
+    // delle skill continuano dall'ondata prima.
     const waveNums = [...new Set(all.filter((u) => u.team === "red" && u.wave != null).map((u) => u.wave))].sort((x, y) => x - y);
     if (state.mode === "dungeon" && waveNums.length) {
       const green = all.filter((u) => u.team === "green");
       const segs = [];
-      let buffOn = {};
+      let cd = {};
       for (const w of waveNums) {
-        const seg = segment([...green, ...all.filter((u) => u.team === "red" && u.wave === w)], { buffOn });
-        segs.push({ ...seg, title: w === waveNums[waveNums.length - 1] && waveNums.length > 1 ? `Ondata ${w} (boss)` : `Ondata ${w}` });
-        buffOn = { green: seg.buffOn.green };
+        const seg = segment([...green, ...all.filter((u) => u.team === "red" && u.wave === w)], { cd });
+        segs.push({ ...seg, cdIn: cd.green, title: w === waveNums[waveNums.length - 1] && waveNums.length > 1 ? `Ondata ${w} (boss)` : `Ondata ${w}` });
+        cd = seg.cd;
       }
       return { segments: segs };
     }
@@ -304,16 +301,17 @@ function TeamPanel({ max, dungeonPicker, t, team, comp, monsters, enemies, onTea
           {showBuff && (
             <label style={{ display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
               <span style={{ color: BLUE, fontWeight: 700 }}>⏩ Speed buff da</span>
-              <select value={team.buffGiver} onChange={(e) => onTeam({ buffGiver: e.target.value })}>
+              <select value={team.buffGiver} onChange={(e) => onTeam({ buffGiver: e.target.value, buffCd: "" })}>
                 <option value="">nessuno</option>
                 {comp.buffGivers.map((u) => <option key={u.key} value={u.key}>{u.name}</option>)}
               </select>
+              {team.buffGiver && <CdInput value={team.buffCd} auto={comp.units.find((u) => u.key === team.buffGiver)?.buffCd} onChange={(v) => onTeam({ buffCd: v })} />}
             </label>
           )}
           {showAtb && (
             <label style={{ display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
               <span style={{ color: "var(--gold)", fontWeight: 700 }}>⤴ Barra da</span>
-              <select value={team.atbGiver} onChange={(e) => onTeam({ atbGiver: e.target.value, atbPct: "" })}>
+              <select value={team.atbGiver} onChange={(e) => onTeam({ atbGiver: e.target.value, atbPct: "", atbCd: "" })}>
                 <option value="">nessuno</option>
                 {comp.atbGivers.map((u) => <option key={u.key} value={u.key}>{u.name}</option>)}
               </select>
@@ -325,6 +323,7 @@ function TeamPanel({ max, dungeonPicker, t, team, comp, monsters, enemies, onTea
                 />
               )}
               {team.atbGiver && <span style={{ color: "var(--text-faint)" }}>%</span>}
+              {team.atbGiver && team.atbGiver !== team.buffGiver && <CdInput value={team.atbCd} auto={comp.units.find((u) => u.key === team.atbGiver)?.atbCd} onChange={(v) => onTeam({ atbCd: v })} />}
             </label>
           )}
         </div>
@@ -497,7 +496,11 @@ function Timeline({ sim, ticks, onTicks }) {
           {segs.length > 1 && (
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 4 }}>
               <strong style={{ fontSize: 12, color: "var(--red)" }}>{seg.title}</strong>
-              {seg.startBuffed?.green && <span style={{ fontSize: 11, color: BLUE }}>speed buff già attivo dall'ondata prima</span>}
+              {(seg.cdIn?.buff > 0 || seg.cdIn?.atb > 0) && (
+                <span style={{ fontSize: 11, color: "var(--text-faint)" }}>
+                  in ricarica dall'ondata prima: {[seg.cdIn.buff > 0 && `speed buff ${seg.cdIn.buff} turni`, seg.cdIn.atb > 0 && `barra ${seg.cdIn.atb} turni`].filter(Boolean).join(", ")}
+                </span>
+              )}
               <Events events={seg.events} />
             </div>
           )}
@@ -512,7 +515,7 @@ function Events({ events }) {
   return events.map((e, i) => (
     <span key={i} style={{ fontSize: 11.5, color: e.kind === "buff" ? BLUE : "var(--gold)" }}>
       {e.tick > 0
-        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff (dal tick dopo)" : `avanza la barra di +${e.pct}%`}`
+        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : `barra +${e.pct}%`}`
         : `${e.name} non agisce nei tick mostrati`}
     </span>
   ));
@@ -534,7 +537,7 @@ function TickTable({ seg }) {
             const color = u.team === "green" ? "var(--green)" : "var(--red)";
             const soft = u.team === "green" ? "var(--green-soft)" : "var(--red-soft)";
             // Parte già buffato (speed buff da un'ondata prima) o Chilling coi suoi buff.
-            const preBuffed = !!seg.startBuffed?.[u.team] && u.receivesBuff !== false && u.fixed == null;
+            const preBuffed = false; // i buff non passano da un'ondata all'altra
             const blue = preBuffed || (u.chilling && chillBuffsOf(u) > 0);
             const shown = preBuffed ? liveSpeed(u, true) : u.start;
             return (
@@ -635,5 +638,15 @@ function DungeonPicker({ dungeons, enemyInfo, onLoad }) {
         </button>
       )}
     </div>
+  );
+}
+
+// Ricarica della skill (turni). Vuoto = quella di SWARFARM; se non c'è, una volta per battaglia.
+function CdInput({ value, auto, onChange }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--text-faint)", fontSize: 11 }} title="Ricarica della skill in turni. Vuoto = dato SWARFARM; senza dato si usa una volta sola per battaglia.">
+      ricarica
+      <input type="number" min="0" value={value ?? ""} placeholder={auto != null ? String(auto) : "—"} onChange={(e) => onChange(e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)))} style={{ width: 44, fontSize: 11, padding: "1px 3px" }} />
+    </span>
   );
 }
