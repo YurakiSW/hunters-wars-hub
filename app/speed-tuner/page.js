@@ -639,8 +639,9 @@ function TickTable({ seg }) {
                     background: c.acted ? color : soft, color: c.acted ? "#fff" : "var(--text-muted)",
                     fontWeight: c.acted ? 700 : 400, borderBottom: c.buffed ? `3px solid ${BLUE}` : "3px solid transparent",
                     boxShadow: c.boosted ? "inset 0 0 0 2px #fff" : undefined,
-                  }} title={c.boosted ? "Turno preso grazie alla barra di un alleato" : undefined}>
+                  }} title={cellTitle(c, u)}>
                     {c.acted ? `#${c.acted}` : Math.round(c.atb)}
+                    {cellNote(c)}
                   </td>
                 ))}
               </tr>
@@ -648,8 +649,40 @@ function TickTable({ seg }) {
           })}
         </tbody>
       </table>
+      <div style={{ fontSize: 10.5, color: "var(--text-faint)", marginTop: 6, display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <span><b style={{ color: BLUE }}>⏩</b> sotto #: dà lo speed buff · in una cella: lo riceve</span>
+        <span><b style={{ color: "var(--gold)" }}>⤴</b> dà barra a tutti · <b style={{ color: "var(--gold)" }}>➚</b> a un alleato</span>
+        <span><b style={{ color: "#fff" }}>+30</b> barra ricevuta</span>
+        <span><b>cd2</b> skill di supporto in ricarica (pronta tra 2 turni)</span>
+        <span>bordo bianco: turno preso grazie alla barra</span>
+        <span>riga blu sotto: speed buff attivo</span>
+      </div>
     </div>
   );
+}
+
+// Cosa succede in una cella della timeline (Flora, 21/12/2026: buff e barre
+// vanno sempre mostrati, quando si attivano e quando si possono attivare).
+const USED_ICON = { buff: "⏩", all: "⤴", one: "➚" };
+function cellNote(c) {
+  const bits = [];
+  if (c.used) bits.push(<span key="u">{c.used.map((k) => USED_ICON[k]).join("")}</span>);
+  if (c.cdLeft) bits.push(<span key="c" style={{ opacity: 0.8 }}>cd{c.cdLeft}</span>);
+  if (c.barIn) bits.push(<span key="b" style={{ color: "#fff" }}>+{Math.round(c.barIn)}</span>);
+  if (c.buffIn) bits.push(<span key="f" style={{ color: "#8fb8ff" }}>⏩</span>);
+  if (!bits.length) return null;
+  return <div style={{ fontSize: 8.5, lineHeight: 1, marginTop: 1, display: "flex", gap: 2, justifyContent: "center", whiteSpace: "nowrap" }}>{bits}</div>;
+}
+function cellTitle(c, u) {
+  const t = [];
+  if (c.used?.includes("buff")) t.push(`${u.name} dà lo speed buff alla squadra`);
+  if (c.used?.includes("all")) t.push(`${u.name} dà barra a tutti gli alleati`);
+  if (c.used?.includes("one")) t.push(`${u.name} dà barra a un alleato`);
+  if (c.cdLeft) t.push(`Skill di supporto in ricarica: pronta tra ${c.cdLeft} turn${c.cdLeft === 1 ? "o" : "i"}`);
+  if (c.barIn) t.push(`Riceve +${Math.round(c.barIn)}% di barra`);
+  if (c.buffIn) t.push("Riceve lo speed buff");
+  if (c.boosted) t.push("Turno preso grazie alla barra di un alleato");
+  return t.length ? t.join(" · ") : undefined;
 }
 
 function BuffDot({ l, title }) {
