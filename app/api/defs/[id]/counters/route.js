@@ -43,6 +43,7 @@ export async function POST(request, { params }) {
       focus: payload.focus,
       strategy: payload.strategy,
       warning: payload.warning,
+      tag: payload.tag === "alternative" ? "alternative" : "main",
       video: payload.video,
       images: payload.images,
     },

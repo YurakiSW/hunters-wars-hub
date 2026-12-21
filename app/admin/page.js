@@ -7,6 +7,7 @@ import ConfirmModal from "../../components/ConfirmModal";
 import Modal from "../../components/Modal";
 import DefForm from "../../components/DefForm";
 import CounterForm from "../../components/CounterForm";
+import { CounterTagPicker } from "../../components/CounterTag";
 import CounterTemplatePicker from "../../components/CounterTemplatePicker";
 import MonsterCrest, { invalidateTwinCache, invalidateMonsterCache } from "../../components/MonsterCrest";
 import MonsterPicker from "../../components/MonsterPicker";
@@ -1895,6 +1896,7 @@ function SiegeStatsProposalsTab({ isAdmin }) {
   const [proposals, setProposals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState(null);
+  const [tagByKey, setTagByKey] = useState({}); // scelta MAIN COUNTER / ALTERNATIVA per proposta, prima di approvarla
   const [seasonId, setSeasonId] = useState("");
   const [confirmSeasonEnd, setConfirmSeasonEnd] = useState(false);
   const [seasonMsg, setSeasonMsg] = useState("");
@@ -1985,7 +1987,7 @@ function SiegeStatsProposalsTab({ isAdmin }) {
       const [defK, counterK] = key.split("::");
       return fetch("/api/admin/siege-stats/proposals", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ defK, counterK, action }),
+        body: JSON.stringify({ defK, counterK, action, ...(action === "approve" && tagByKey[key] ? { tag: tagByKey[key] } : {}) }),
       });
     }));
     setBulkApproving(false);
@@ -1998,7 +2000,10 @@ function SiegeStatsProposalsTab({ isAdmin }) {
     setBusyKey(`${p.defK}::${p.counterK}`);
     await fetch("/api/admin/siege-stats/proposals", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ defK: p.defK, counterK: p.counterK, action }),
+      body: JSON.stringify({
+        defK: p.defK, counterK: p.counterK, action,
+        ...(action === "approve" ? { tag: tagByKey[`${p.defK}::${p.counterK}`] ?? p.counterTag ?? "main" } : {}),
+      }),
     });
     setBusyKey(null);
     load();
@@ -2254,6 +2259,15 @@ function SiegeStatsProposalsTab({ isAdmin }) {
                   )}
                 </div>
               )}
+              {(subTab === "pending" || subTab === "update_available" || subTab === "rejected") && (
+                <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Tag:</span>
+                  <CounterTagPicker
+                    value={tagByKey[`${p.defK}::${p.counterK}`] ?? p.counterTag ?? "main"}
+                    onChange={(t) => setTagByKey((m) => ({ ...m, [`${p.defK}::${p.counterK}`]: t }))}
+                  />
+                </div>
+              )}
               {(subTab === "pending" || subTab === "update_available") && (
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                   <button className="btn btn-gold" disabled={busyKey === `${p.defK}::${p.counterK}`} onClick={() => act(p, "approve")}>
@@ -2369,6 +2383,7 @@ function SiegeStatsProposalsTab({ isAdmin }) {
               }}
               onSubmit={approveWithOverride}
               onCancel={() => setEditingProposal(null)}
+              initialTag={tagByKey[`${editingProposal.defK}::${editingProposal.counterK}`] ?? editingProposal.counterTag ?? "main"}
             />
           </Modal>
         );

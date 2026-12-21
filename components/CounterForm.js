@@ -5,6 +5,7 @@ import { RUNE_SETS, SLOT2_OPTIONS, SLOT4_OPTIONS, SLOT6_OPTIONS, ARTIFACT_LEFT_O
 
 import VideoPreview from "./VideoPreview";
 import Sticker from "./Sticker";
+import { CounterTagPicker, normalizeTag } from "./CounterTag";
 
 function emptyUnit() {
   return {
@@ -115,12 +116,13 @@ function ArtifactPicker({ value, onChange, options }) {
   );
 }
 
-export default function CounterForm({ defMonsters = [], initial, isEdit, onSubmit, onCancel, noApprovalFlow = false, submitLabel }) {
+export default function CounterForm({ defMonsters = [], initial, isEdit, onSubmit, onCancel, noApprovalFlow = false, submitLabel, initialTag }) {
   const [units, setUnits] = useState(initial?.units?.map((u) => ({ ...u })) || [emptyUnit(), emptyUnit(), emptyUnit()]);
   const [turnOrder, setTurnOrder] = useState(initial?.turnOrder || []);
   const [focus, setFocus] = useState(initial?.focus || []);
   const [strategy, setStrategy] = useState(initial?.strategy || "");
   const [warning, setWarning] = useState(initial?.warning || "");
+  const [tag, setTag] = useState(initialTag ? normalizeTag(initialTag) : isEdit ? normalizeTag(initial?.tag) : "main"); // nuovo counter (anche da modello): MAIN COUNTER di default
   const [video, setVideo] = useState(initial?.video || "");
   const [images, setImages] = useState(initial?.images || []);
   const [compressing, setCompressing] = useState(false);
@@ -180,7 +182,7 @@ export default function CounterForm({ defMonsters = [], initial, isEdit, onSubmi
       }
       return { ...u, combatStats: anyFilled ? cs : null };
     });
-    const payload = { units: cleanedUnits, turnOrder, focus, strategy, warning, video, images };
+    const payload = { units: cleanedUnits, turnOrder, focus, strategy, warning, video, images, tag };
     const res = await onSubmit(payload);
     setLoading(false);
     if (res?.error) setError(res.error);
@@ -357,6 +359,13 @@ export default function CounterForm({ defMonsters = [], initial, isEdit, onSubmi
         <div style={{ fontSize: 12.5, marginBottom: 5, fontWeight: 600 }}>Strategia</div>
         <textarea rows={4} value={strategy} onChange={(e) => setStrategy(e.target.value)} />
       </label>
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 12.5, marginBottom: 5, fontWeight: 600 }}>Tipo di counter</div>
+        <CounterTagPicker value={tag} onChange={setTag} />
+        <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 4 }}>
+          Se non scegli niente è un MAIN COUNTER. Si può cambiare anche dopo.
+        </div>
+      </div>
       <label style={{ display: "block", marginBottom: 12 }}>
         <div style={{ fontSize: 12.5, marginBottom: 5, fontWeight: 600 }}>Avvertenze (facoltativo)</div>
         <input value={warning} onChange={(e) => setWarning(e.target.value)} />

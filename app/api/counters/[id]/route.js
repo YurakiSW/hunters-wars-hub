@@ -39,6 +39,11 @@ export async function PATCH(request, { params }) {
 
   if (!canEdit(user, counter)) return NextResponse.json({ error: "Non puoi modificare questo counter." }, { status: 403 });
 
+  // Tag MAIN COUNTER / ALTERNATIVA: solo due valori ammessi (21/12/2026).
+  if (payload.tag !== undefined && payload.tag !== "main" && payload.tag !== "alternative") {
+    return NextResponse.json({ error: "Tag non valido." }, { status: 400 });
+  }
+
   // Solo Admin/Revisore possono cambiare lo stato (approva/rifiuta) tramite questo campo;
   // qualsiasi altra modifica riporta comunque il counter in "pending".
   if (payload.status && !canManage(user)) {

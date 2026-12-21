@@ -5,6 +5,7 @@ import Header from "../../../components/Header";
 import Modal from "../../../components/Modal";
 import ConfirmModal from "../../../components/ConfirmModal";
 import CounterForm from "../../../components/CounterForm";
+import { CounterTagBadge, CounterTagSwitch } from "../../../components/CounterTag";
 import CounterTemplatePicker from "../../../components/CounterTemplatePicker";
 import DefForm from "../../../components/DefForm";
 import MonsterCrest from "../../../components/MonsterCrest";
@@ -16,6 +17,7 @@ import WhatsAppIcon from "../../../components/WhatsAppIcon";
 
 export default function DefDetailPage({ params }) {
   const [managerNicknames, setManagerNicknames] = useState([]);
+  const [tagBusyId, setTagBusyId] = useState(null); // counter il cui tag è in aggiornamento
   const [user, setUser] = useState(null);
   const [def, setDef] = useState(null);
   const [overallWinRate, setOverallWinRate] = useState(null); // { wins, total, winRate } | null
@@ -107,6 +109,15 @@ export default function DefDetailPage({ params }) {
   async function approveCounter(id, status) {
     const patch = status === "pending" ? { status, approvedById: null, approvedByNickname: null } : { status };
     await fetch(`/api/counters/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+    load();
+  }
+
+  // Cambio rapido del tag MAIN COUNTER / ALTERNATIVA (solo Admin e Revisori):
+  // niente da aprire, un clic sul tag rosso lo attiva e spegne l'altro.
+  async function changeCounterTag(id, tag) {
+    setTagBusyId(id);
+    await fetch(`/api/counters/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tag }) });
+    setTagBusyId(null);
     load();
   }
 
@@ -204,6 +215,8 @@ export default function DefDetailPage({ params }) {
             isFavorite={favoriteCounterIds.has(c.id)}
             onToggleFavorite={() => toggleFavoriteCounter(c.id)}
             onCopyDiscord={() => copyCounterToDiscord(c)}
+            onChangeTag={(t) => changeCounterTag(c.id, t)}
+            tagBusy={tagBusyId === c.id}
           />
         ))}
         {def.counters.length === 0 && <p style={{ color: "var(--text-faint)" }}>Nessun counter ancora per questa difesa.</p>}
@@ -342,7 +355,7 @@ function UnitBuildDetails({ u }) {
   );
 }
 
-function CounterCard({ counter: c, user, canManage, managerNicknames, onEdit, onDelete, onApprove, onReject, onUnapprove, canManageDecks, onCopyToDeck, isFavorite, onToggleFavorite, onCopyDiscord }) {
+function CounterCard({ counter: c, user, canManage, managerNicknames, onEdit, onDelete, onApprove, onReject, onUnapprove, canManageDecks, onCopyToDeck, isFavorite, onToggleFavorite, onCopyDiscord, onChangeTag, tagBusy }) {
   const [open, setOpen] = useState(false);
   const canEdit = canManage || (c.authorId === user.id && c.status === "pending");
 
@@ -365,6 +378,7 @@ function CounterCard({ counter: c, user, canManage, managerNicknames, onEdit, on
           <span className={`badge ${c.status === "approved" ? "badge-approved" : "badge-pending"}`}>
             {c.status === "approved" ? "Approvato" : "In attesa"}
           </span>
+          {canManage ? <CounterTagSwitch tag={c.tag} onChange={onChangeTag} busy={tagBusy} /> : <CounterTagBadge tag={c.tag} />}
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)" }}><NicknameHeart isOwn={c.authorId === user.id}>{formatNickname(counterAuthorLabel(c), managerNicknames.includes(c.authorNickname))}</NicknameHeart></span>

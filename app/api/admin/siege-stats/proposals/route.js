@@ -54,7 +54,7 @@ export async function POST(request) {
 
   try {
     if (action === "approve") {
-      const { def, counter } = await approveProposal(defK, counterK, { authorId: user.id, authorNickname: user.nickname }, override);
+      const { def, counter } = await approveProposal(defK, counterK, { authorId: user.id, authorNickname: user.nickname }, override, data.tag);
       return NextResponse.json({ ok: true, defId: def.id, counterId: counter.id });
     } else if (action === "reject") {
       await rejectProposal(defK, counterK);
