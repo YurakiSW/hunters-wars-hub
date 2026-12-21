@@ -282,7 +282,7 @@ export default function SpeedTunerPage() {
             ))}
           </div>
           <div style={{ flex: 1 }} />
-          <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ mode: state.mode, green: emptyTeam(), red: emptyTeam(), ticks: state.ticks }); }}>Azzera</button>
+          <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ mode: state.mode, green: emptyTeam(), red: emptyTeam(), ticks: state.ticks }); }}>Azzera tutto</button>
         </div>
 
         <div style={{ display: "grid", gap: 12, alignItems: "start",
@@ -299,6 +299,11 @@ export default function SpeedTunerPage() {
             <div key={t.id}>
             <TeamPanel
               actions={<>
+                {state[t.id].units.length > 0 && (
+                  <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }}
+                    onClick={() => { if (confirm(`Svuotare solo il ${t.label}?`)) setState((s) => ({ ...s, [t.id]: emptyTeam() })); }}
+                    title="Toglie tutti i mostri solo da questo team">Svuota</button>
+                )}
                 {state.mode !== "dungeon" && state[t.id].units.length > 0 && (
                   <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }}
                     onClick={() => copyTeam(t.id, enemyOf(t.id))}
