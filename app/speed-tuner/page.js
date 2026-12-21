@@ -251,6 +251,7 @@ export default function SpeedTunerPage() {
           {TEAMS.map((t) => (
             <TeamPanel
               key={t.id} max={maxFor(state.mode)}
+              onLeader={(k) => setState((s) => { const us = s[t.id].units; const u = us.find((x) => x.key === k); return { ...s, [t.id]: { ...s[t.id], leadOverride: "", units: [u, ...us.filter((x) => x.key !== k)] } }; })}
               dungeonPicker={state.mode === "dungeon" && t.id === "red" ? <DungeonPicker dungeons={dungeons} enemyInfo={enemyInfo} onLoad={loadWave} /> : null} t={t} team={state[t.id]} comp={computed[t.id]} monsters={db.monsters}
               enemies={computed[enemyOf(t.id)]}
               onTeam={(p) => setTeam(t.id, p)} onUnit={(k, p) => setUnit(t.id, k, p)}
@@ -265,7 +266,7 @@ export default function SpeedTunerPage() {
   );
 }
 
-function TeamPanel({ max, dungeonPicker, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
+function TeamPanel({ max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
   // Nemici di un piano (speed fissa): niente buff/barra da impostare.
   const allFixed = comp.units.length > 0 && comp.units.every((u) => u.fixed != null);
   return (
@@ -277,7 +278,7 @@ function TeamPanel({ max, dungeonPicker, t, team, comp, monsters, enemies, onTea
           <input
             type="number" min="0" value={team.leadOverride}
             placeholder={comp.auto ? String(comp.auto.amount) : "0"}
-            title={comp.auto ? `Automatico: ${comp.auto.amount}% da ${comp.auto.from}${comp.auto.element ? ` (solo ${comp.auto.element})` : ""}` : "Nessun lead di speed in squadra"}
+            title={comp.auto ? `Leader (primo mostro): ${comp.auto.from}, +${comp.auto.amount}%${comp.auto.element ? ` solo ${comp.auto.element}` : ""}` : comp.units[0] ? `Leader (primo mostro): ${comp.units[0].name}, nessun lead di speed` : "Il leader è il primo mostro"}
             onChange={(e) => onTeam({ leadOverride: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })}
           />
         </Field>
@@ -312,8 +313,8 @@ function TeamPanel({ max, dungeonPicker, t, team, comp, monsters, enemies, onTea
         </div>
       )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(118px, 1fr))", gap: 8 }}>
-        {comp.units.map((u) => (
-          <UnitCard key={u.key} u={u} t={t} hasBuffGiver={comp.hasBuffGiver} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
+        {comp.units.map((u, i) => (
+          <UnitCard key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
         ))}
         {team.units.length < max && <AddMonster monsters={monsters} onAdd={onAdd} />}
       </div>
@@ -342,7 +343,7 @@ function Icon({ src, name, size = 34 }) {
   return <img src={src} alt={name} width={size} height={size} onError={() => setBad(true)} style={{ borderRadius: 6, flexShrink: 0 }} />;
 }
 
-function UnitCard({ u, t, hasBuffGiver, enemies, onUnit, onRemove }) {
+function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, enemies, onUnit, onRemove }) {
   const inputStyle = { width: "100%", padding: "3px 5px", fontSize: 12 };
   const showBlue = (hasBuffGiver && u.receivesBuff) || (u.chilling && chillBuffsOf(u) > 0);
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
@@ -352,7 +353,12 @@ function UnitCard({ u, t, hasBuffGiver, enemies, onUnit, onRemove }) {
       <div style={{ display: "flex", gap: 6, alignItems: "flex-start", marginBottom: 5, paddingRight: 10 }}>
         <Icon src={u.icon} name={u.name} />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={u.name}>{u.name}</div>
+          <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={u.name}>
+            {isLeader
+              ? <span title="Leader: il primo mostro, come in gioco" style={{ color: "var(--gold)" }}>♛ </span>
+              : u.fixed == null && <button onClick={onLeader} title="Rendi leader (diventa il primo mostro)" style={{ background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", padding: 0, fontSize: 11 }}>♛ </button>}
+            {u.name}
+          </div>
           <div style={{ fontSize: 10, color: "var(--text-faint)" }}>{u.fixed != null ? (u.wave ? `Ondata ${u.wave}` : "Nemico del piano") : u.element || "—"}</div>
           {u.fixed == null && <div style={{ fontSize: 10, color: "var(--text-faint)" }}>
             S. base{" "}
