@@ -406,14 +406,16 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
               <input type="number" min="0" value={u.baseManual} onChange={(e) => onUnit({ baseManual: e.target.value })} style={{ width: 42, padding: "0 3px", fontSize: 10 }} />
             )}
           </div>}
-          {/* Leader = primo mostro (come in gioco): acceso sul leader, clic su
-              uno spento per farlo diventare leader. */}
-          {u.fixed == null && (
-            <button onClick={isLeader ? undefined : onLeader} style={{ ...chipStyle(isLeader, "var(--gold)"), marginTop: 3, padding: "1px 7px", cursor: isLeader ? "default" : "pointer" }}
-              title={isLeader ? "È il leader: vale la sua leader skill" : "Clic per farlo leader"}>LEAD</button>
-          )}
         </div>
       </div>
+      {/* Leader = primo mostro (come in gioco): acceso sul leader, clic su
+          uno spento per farlo diventare leader. Centrato nella carta. */}
+      {u.fixed == null && (
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 5 }}>
+          <button onClick={isLeader ? undefined : onLeader} style={{ ...chipStyle(isLeader, "var(--gold)"), padding: "0 7px", fontSize: 9, borderRadius: 5, lineHeight: "15px", cursor: isLeader ? "default" : "pointer" }}
+            title={isLeader ? "È il leader: vale la sua leader skill" : "Clic per farlo leader"}>LEAD</button>
+        </div>
+      )}
       {u.fixed != null ? (
         <label style={{ display: "block", fontSize: 9.5, color: "var(--text-faint)", marginBottom: 5 }}>Speed del piano (fissa)
           <input type="number" min="0" value={u.fixedSpeed} onChange={(e) => onUnit({ fixedSpeed: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
