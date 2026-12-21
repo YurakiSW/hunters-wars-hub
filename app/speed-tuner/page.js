@@ -30,7 +30,7 @@ export default function SpeedTunerPage() {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [db, setDb] = useState(null);
-  const [state, setState] = useState(() => ({ green: emptyTeam(), red: emptyTeam(), ticks: 40 }));
+  const [state, setState] = useState(() => ({ green: emptyTeam(), red: emptyTeam(), ticks: "" }));
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export default function SpeedTunerPage() {
     fetch("/api/speed-tuner/monsters").then((r) => r.json()).then((d) => setDb(d.monsters ? d : { monsters: [], hasSkills: false }));
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-      if (saved?.green && saved?.red) setState(saved);
+      if (saved?.green && saved?.red) setState({ ...saved, ticks: saved.ticks === 40 ? "" : saved.ticks ?? "" }); // 40 era il vecchio fisso: ora automatico
     } catch { /* storage non disponibile: si parte vuoti */ }
     loaded.current = true;
   }, []);
@@ -110,7 +110,19 @@ export default function SpeedTunerPage() {
         atbPct: tm.atbPct !== "" && tm.atbPct != null ? num(tm.atbPct) : giver?.atbBoost ?? 0,
       };
     }
-    const rows = simulate(all, teams, Math.min(120, Math.max(10, num(state.ticks) || 40)));
+    // Tick: a mano se scritti, altrimenti automatici = finché TUTTI i mostri
+    // hanno fatto 2 turni (primo giro + inizio del secondo), niente di più.
+    const manual = num(state.ticks) ? Math.min(120, Math.max(5, num(state.ticks))) : null;
+    const full = simulate(all, teams, manual ?? 120);
+    let cut = manual ?? 120;
+    if (!manual && all.length) {
+      const counts = new Map(all.map((u) => [u.key, 0]));
+      for (let t = 0; t < 120; t++) {
+        for (const u of all) if (full.get(u.key)[t].acted) counts.set(u.key, counts.get(u.key) + 1);
+        if ([...counts.values()].every((c) => c >= 2)) { cut = t + 1; break; }
+      }
+    }
+    const rows = new Map([...full].map(([k, r]) => [k, r.slice(0, cut)]));
     const order = [...all].sort((a, b) => b.start - a.start || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1));
     // Momenti in cui scattano buff e barra (primo turno di chi li dà).
     const events = [];
@@ -399,7 +411,7 @@ function Timeline({ sim, ticks, onTicks }) {
         ))}
         <div style={{ flex: 1 }} />
         <label style={{ fontSize: 11, color: "var(--text-faint)" }}>Tick{" "}
-          <input type="number" min="10" max="120" value={ticks} onChange={(e) => onTicks(Number(e.target.value) || 40)} style={{ width: 54, fontSize: 11 }} />
+          <input type="number" min="5" max="120" value={ticks} placeholder={`auto ${n}`} title="Vuoto = automatico: finché tutti hanno fatto 2 turni" onChange={(e) => onTicks(e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)))} style={{ width: 84, fontSize: 11 }} />
         </label>
       </div>
       {!sim.order.length ? (
