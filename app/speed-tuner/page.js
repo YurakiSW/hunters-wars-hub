@@ -82,6 +82,9 @@ export default function SpeedTunerPage() {
       baseKnown: m.s != null,
       icon: m.i || u.icon || null,
       leaderSkill: m.l ? { attribute: "Attack Speed", ...m.l } : null,
+      // Speed buff a sé stesso e speed che si accumula in battaglia (da SWARFARM).
+      selfBuff: u.fixedSpeed ? null : m.sb || null,
+      stack: u.fixedSpeed ? null : m.st || null,
       // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
       support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0)
         ? { buff: !!m.b, buffCd: m.bc ?? null, atbAll: m.a > 0 ? m.a : null, atbAllCd: m.ac ?? null, atbOne: m.o > 0 ? m.o : null, atbOneCd: m.oc ?? null, oneTarget: u.oneTarget || null }
@@ -113,7 +116,7 @@ export default function SpeedTunerPage() {
       const anySkillData = !!db?.hasSkills;
       out[t.id] = {
         units, auto, lead, hasBuffGiver, mode, tower,
-        supports: units.filter((u) => u.support),
+        supports: units.filter((u) => u.support || u.selfBuff || u.stack),
       };
     }
     return out;
@@ -295,9 +298,11 @@ function TeamPanel({ max, dungeonPicker, onLeader, t, team, comp, monsters, enem
             <span key={u.key}>
               <strong>{u.name}</strong>{" "}
               {[
-                u.support.buff && <span key="b" style={{ color: BLUE }}>⏩ speed buff</span>,
-                u.support.atbAll != null && <span key="a" style={{ color: "var(--gold)" }}>⤴ barra +{u.support.atbAll}% a tutti</span>,
-                u.support.atbOne != null && (
+                u.selfBuff && <span key="s" style={{ color: BLUE }}>⏩ speed buff a sé{u.selfBuff.cd > 1 ? ` (ricarica ${u.selfBuff.cd})` : " ogni turno"}</span>,
+                u.stack && <span key="k" style={{ color: "var(--violet)" }}>↑ +{u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} {u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max {u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})</span>,
+                u.support?.buff && <span key="b" style={{ color: BLUE }}>⏩ speed buff</span>,
+                u.support?.atbAll != null && <span key="a" style={{ color: "var(--gold)" }}>⤴ barra +{u.support.atbAll}% a tutti</span>,
+                u.support?.atbOne != null && (
                   <span key="o" style={{ color: "var(--gold)" }}>
                     ⤴ barra {u.support.atbOne >= 100 ? "piena" : `+${u.support.atbOne}%`} a{" "}
                     <select value={u.oneTarget || ""} onChange={(e) => onUnit(u.key, { oneTarget: e.target.value })} style={{ fontSize: 11, padding: "0 3px", width: "auto" }} title="Auto = all'alleato con la barra più bassa in quel momento">
@@ -307,7 +312,7 @@ function TeamPanel({ max, dungeonPicker, onLeader, t, team, comp, monsters, enem
                   </span>
                 ),
               ].filter(Boolean).reduce((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
-              <span style={{ color: "var(--text-faint)" }}>{` (ricarica ${(u.support.buffCd ?? u.support.atbAllCd ?? u.support.atbOneCd) ?? "—"})`}</span>
+              {u.support && <span style={{ color: "var(--text-faint)" }}>{` (ricarica ${(u.support.buffCd ?? u.support.atbAllCd ?? u.support.atbOneCd) ?? "—"})`}</span>}
             </span>
           ))}
         </div>
