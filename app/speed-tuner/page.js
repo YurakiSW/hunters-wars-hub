@@ -529,42 +529,65 @@ function BuffDot({ l, title }) {
   return <span title={title} style={{ fontSize: 8.5, fontWeight: 800, background: BLUE, color: "#fff", borderRadius: 3, padding: "0 3px" }}>{l}</span>;
 }
 
-// Modalità Dungeon: scegli dungeon -> piano -> ondata, e il Red team si
-// riempie con i nemici veri e la loro speed (dati SWARFARM, sync dei mostri).
+// Modalità Dungeon: cerchi il dungeon per nome, scegli il piano e il Red team
+// si riempie con TUTTI i nemici del piano (tutte le ondate insieme, doppioni
+// tolti): il team non si cambia tra un'ondata e l'altra, quindi il tuning va
+// fatto contro tutto il piano. Dati SWARFARM dalla sync dei mostri.
 function DungeonPicker({ dungeons, enemyInfo, onLoad }) {
+  const [q, setQ] = useState("");
   const [dId, setDId] = useState("");
   const [li, setLi] = useState("");
-  const [wi, setWi] = useState("0");
   if (dungeons == null) return <div style={{ fontSize: 11.5, color: "var(--text-faint)", marginBottom: 8 }}>Carico i dungeon…</div>;
   if (!dungeons.length) {
     return <div style={{ fontSize: 11.5, color: "var(--ember)", marginBottom: 8 }}>Nemici dei dungeon non ancora sincronizzati: un Admin deve rilanciare la sincronizzazione dei mostri.</div>;
   }
   const d = dungeons.find((x) => String(x.id) === dId);
+  const matches = !d && q.trim().length >= 2
+    ? dungeons.filter((x) => x.n.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 12)
+    : [];
   const lv = d && li !== "" ? d.l[Number(li)] : null;
-  const wave = lv ? lv.w[Number(wi)] || lv.w[0] : null;
+  // Tutti i nemici del piano, senza doppioni (stesso mostro con la stessa speed).
+  const enemies = [];
+  if (lv) {
+    const seen = new Set();
+    for (const w of lv.w) for (const e of w) {
+      const k = `${e[0]}|${e[1]}`;
+      if (!seen.has(k)) { seen.add(k); enemies.push(e); }
+    }
+  }
   const sel = { fontSize: 11.5, padding: "2px 4px", width: "auto", maxWidth: 220 };
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 8, fontSize: 12 }}>
       <span style={{ color: "var(--red)", fontWeight: 700 }}>Nemici</span>
-      <select value={dId} onChange={(e) => { setDId(e.target.value); setLi(""); setWi("0"); }} style={sel}>
-        <option value="">dungeon…</option>
-        {dungeons.map((x) => <option key={x.id} value={x.id}>{x.n}</option>)}
-      </select>
+      {d ? (
+        <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11.5 }} title="Cambia dungeon" onClick={() => { setDId(""); setLi(""); setQ(""); }}>
+          {d.n} ✕
+        </button>
+      ) : (
+        <span style={{ position: "relative" }}>
+          <input placeholder="cerca dungeon…" value={q} onChange={(e) => setQ(e.target.value)} style={{ fontSize: 11.5, padding: "2px 6px", width: 170 }} />
+          {matches.length > 0 && (
+            <div style={{ position: "absolute", zIndex: 20, left: 0, top: "100%", width: 260, maxHeight: 280, overflowY: "auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8 }}>
+              {matches.map((x) => (
+                <button key={x.id} onClick={() => { setDId(String(x.id)); setLi(""); }}
+                  style={{ display: "block", width: "100%", padding: "5px 8px", background: "none", border: "none", color: "var(--text)", cursor: "pointer", textAlign: "left", fontSize: 12 }}>
+                  {x.n} <span style={{ color: "var(--text-faint)", fontSize: 10 }}>{x.c}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </span>
+      )}
       {d && (
-        <select value={li} onChange={(e) => { setLi(e.target.value); setWi("0"); }} style={sel}>
+        <select value={li} onChange={(e) => setLi(e.target.value)} style={sel}>
           <option value="">piano…</option>
           {d.l.map((l, i) => <option key={i} value={i}>{`B${l.f}${l.d && l.d !== "Normal" ? ` ${l.d}` : ""}`}</option>)}
         </select>
       )}
-      {lv && lv.w.length > 1 && (
-        <select value={wi} onChange={(e) => setWi(e.target.value)} style={sel}>
-          {lv.w.map((_, i) => <option key={i} value={i}>{i === lv.w.length - 1 ? `Ondata ${i + 1} (boss)` : `Ondata ${i + 1}`}</option>)}
-        </select>
-      )}
-      {wave && (
-        <button className="btn btn-ghost" style={{ padding: "3px 8px", fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => onLoad(wave)}>
-          Carica
-          {wave.map(([c, s], i) => {
+      {enemies.length > 0 && (
+        <button className="btn btn-ghost" style={{ padding: "3px 8px", fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }} onClick={() => onLoad(enemies)}>
+          Carica tutto il piano
+          {enemies.map(([c, s], i) => {
             const m = enemyInfo(c);
             return (
               <span key={i} title={m.n} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
