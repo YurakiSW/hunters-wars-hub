@@ -142,7 +142,12 @@ export default function SpeedTunerPage() {
         }
       }
       const rows = new Map([...full].map(([k, r]) => [k, r.slice(0, cut)]));
-      const order = [...units].sort((a, b) => b.start - a.start || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1));
+      // Scaletta nell'ordine VERO dei turni (Roberto, 21/12/2026): in cima chi
+      // fa #1, poi #2... così se lo speed buff o una barra fanno passare
+      // qualcuno davanti, le righe si riordinano da sole. Chi non agisce nei
+      // tick mostrati va in fondo, per speed.
+      const firstTurn = (u) => { const r = rows.get(u.key); const c = r.find((x) => x.acted); return c ? c.acted : Infinity; };
+      const order = [...units].sort((a, b) => firstTurn(a) - firstTurn(b) || b.start - a.start || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1));
       // Momenti in cui chi li dà usa speed buff e barra (anche più volte, con la ricarica).
       const events = full.uses
         .filter((x) => x.tick <= cut)
@@ -197,6 +202,22 @@ export default function SpeedTunerPage() {
           const m = enemyInfo(com);
           return { key: newKey(), name: m.n, icon: m.i, wave, fixedSpeed: spd ?? "", receivesBuff: true, plus: "", eff: "", swift: false, baseManual: "" };
         }),
+      },
+    }));
+  }
+
+  // Copia un team nell'altro (Flora, 21/12/2026): stessi mostri, +SPD, Swift,
+  // SPD eff, buff, lead e torre, così non si riscrive niente. Chiavi nuove.
+  function copyTeam(from, to) {
+    const src = state[from];
+    if (!src.units.length) return;
+    if (state[to].units.length && !confirm(`Sostituire il ${to === "red" ? "Red" : "Green"} team con una copia del ${from === "red" ? "Red" : "Green"} team?`)) return;
+    setState((s) => ({
+      ...s,
+      ...(to === "red" ? { redOpen: true } : {}),
+      [to]: {
+        ...s[from],
+        units: s[from].units.slice(0, maxFor(s.mode)).map((u) => ({ ...u, key: newKey(), wave: undefined, fixedSpeed: "" })),
       },
     }));
   }
@@ -260,12 +281,19 @@ export default function SpeedTunerPage() {
               ＋ Avversario (facoltativo){state.red.units.length ? ` · ${state.red.units.length} mostri salvati` : ""}
             </button>
           ) : (
-            <div key={t.id} style={{ position: "relative" }}>
-            {t.id === "red" && state.mode !== "dungeon" && (
-              <button className="btn btn-ghost" style={{ position: "absolute", top: 8, right: 170, zIndex: 2, padding: "2px 8px", fontSize: 11 }}
-                onClick={() => setState((s) => ({ ...s, redOpen: false }))} title="Chiudi: la timeline torna solo al tuo team">Chiudi avversario</button>
-            )}
+            <div key={t.id}>
             <TeamPanel
+              actions={<>
+                {state.mode !== "dungeon" && state[t.id].units.length > 0 && (
+                  <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }}
+                    onClick={() => copyTeam(t.id, enemyOf(t.id))}
+                    title="Copia mostri e impostazioni nell'altro team">⧉ Copia nel {t.id === "green" ? "Red" : "Green"}</button>
+                )}
+                {t.id === "red" && state.mode !== "dungeon" && (
+                  <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }}
+                    onClick={() => setState((s) => ({ ...s, redOpen: false }))} title="Chiudi: la timeline torna solo al tuo team">Chiudi avversario</button>
+                )}
+              </>}
               key={t.id} max={maxFor(state.mode)}
               onLeader={(k) => setState((s) => { const us = s[t.id].units; const u = us.find((x) => x.key === k); return { ...s, [t.id]: { ...s[t.id], leadOverride: "", units: [u, ...us.filter((x) => x.key !== k)] } }; })}
               dungeonPicker={state.mode === "dungeon" && t.id === "red" ? <DungeonPicker dungeons={dungeons} enemyInfo={enemyInfo} onLoad={loadWave} /> : null} t={t} team={state[t.id]} comp={computed[t.id]} monsters={db.monsters}
@@ -283,13 +311,14 @@ export default function SpeedTunerPage() {
   );
 }
 
-function TeamPanel({ max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
+function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
   // Nemici di un piano (speed fissa): niente buff/barra da impostare.
   const allFixed = comp.units.length > 0 && comp.units.every((u) => u.fixed != null);
   return (
     <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
         <strong style={{ color: t.color, fontSize: 14 }}>{t.label}</strong>
+        {actions}
         <div style={{ flex: 1 }} />
         {!allFixed && <><Field label="Lead %" w={58}>
           <input
@@ -544,16 +573,25 @@ function TickTable({ seg }) {
             const color = u.team === "green" ? "var(--green)" : "var(--red)";
             const soft = u.team === "green" ? "var(--green-soft)" : "var(--red-soft)";
             // Parte già buffato (speed buff da un'ondata prima) o Chilling coi suoi buff.
-            const preBuffed = false; // i buff non passano da un'ondata all'altra
-            const blue = preBuffed || (u.chilling && chillBuffsOf(u) > 0);
-            const shown = preBuffed ? liveSpeed(u, true) : u.start;
+            // Riquadro davanti alla riga (come lo schema di Roberto): blu con
+            // l'icona dello speed buff e la speed GIÀ buffata se in questa
+            // battaglia il mostro riceve lo speed buff (in qualsiasi tick);
+            // altrimenti grigio con la speed normale. "S" arancione = Swift.
+            const getsBuff = seg.rows.get(u.key).some((c) => c.buffed);
+            // Prende almeno un turno grazie alla barra di un alleato (bar booster).
+            const getsBar = seg.rows.get(u.key).some((c) => c.boosted);
+            const blue = getsBuff || (u.chilling && chillBuffsOf(u) > 0);
+            const shown = getsBuff ? liveSpeed(u, true) : u.start;
             return (
               <tr key={u.key}>
                 <td style={{ whiteSpace: "nowrap", paddingRight: 6 }}>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                     <Icon src={u.icon} name={u.name} size={24} />
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE_SOFT : "var(--surface)", color: blue ? BLUE : "var(--text-muted)", border: `1px solid ${color}` }}>
+                    {u.swift && <span title="Swift" style={{ fontSize: 9.5, fontWeight: 800, background: "var(--ember)", color: "#fff", borderRadius: 4, padding: "1px 4px" }}>S</span>}
+                    <span title={getsBuff ? `Con speed buff (senza: ${fmt(u.start)})` : "Speed in battaglia"} style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE : "var(--surface)", color: blue ? "#fff" : "var(--text-muted)", border: `1px solid ${color}` }}>
                       {fmt(shown)}
+                      {getsBuff && <span style={{ fontSize: 10 }}>⏩</span>}
+                      {getsBar && <span title="Prende il turno anche grazie alla barra di un alleato" style={{ fontSize: 9.5, fontWeight: 800, background: "#fff", color: "#1a1626", borderRadius: 3, padding: "0 3px" }}>⤴</span>}
                       {u.chilling && chillBuffsOf(u) >= 1 && <BuffDot l="W" title="Will (Immunità)" />}
                       {u.chilling && chillBuffsOf(u) >= 2 && <BuffDot l="S" title="Shield" />}
                       {u.chilling && chillBuffsOf(u) > 2 && <BuffDot l={`+${chillBuffsOf(u) - 2}`} title="Altri buff in testa" />}
@@ -565,7 +603,8 @@ function TickTable({ seg }) {
                     textAlign: "center", padding: "2px 3px", borderRadius: 4,
                     background: c.acted ? color : soft, color: c.acted ? "#fff" : "var(--text-muted)",
                     fontWeight: c.acted ? 700 : 400, borderBottom: c.buffed ? `3px solid ${BLUE}` : "3px solid transparent",
-                  }}>
+                    boxShadow: c.boosted ? "inset 0 0 0 2px #fff" : undefined,
+                  }} title={c.boosted ? "Turno preso grazie alla barra di un alleato" : undefined}>
                     {c.acted ? `#${c.acted}` : Math.round(c.atb)}
                   </td>
                 ))}
