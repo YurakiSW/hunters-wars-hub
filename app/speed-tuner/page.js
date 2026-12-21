@@ -361,7 +361,7 @@ function AddMonster({ monsters, onAdd }) {
     : [];
   return (
     <div style={{ position: "relative", border: "1px dashed var(--border)", borderRadius: 8, padding: 7, minHeight: 60 }}>
-      <input placeholder="+ mostro (in inglese)" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", fontSize: 12 }} />
+      <input placeholder="+ mostro" title="Nome in inglese, almeno 2 lettere" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", fontSize: 12 }} />
       {list.length > 0 && (
         <div style={{ position: "absolute", zIndex: 20, left: 0, top: "100%", width: 240, maxHeight: 300, overflowY: "auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8 }}>
           {list.map((m) => (
