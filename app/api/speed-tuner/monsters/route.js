@@ -16,7 +16,7 @@ const condOf = (m) => {
   const one = sents.filter((x) => /\ban?\s+ally\b/i.test(x));
   const all = sents.filter((x) => !/\ban?\s+ally\b/i.test(x));
   return {
-    ax: /mihyang/i.test(m.name || "") || (m.atbBoostCond != null ? m.atbBoostCond : all.some((x) => ATB_COND.test(x))) ? 1 : 0,
+    ax: (m.atbBoostCond != null ? m.atbBoostCond : all.some((x) => ATB_COND.test(x))) ? 1 : 0,
     ox: (m.atbOneCond != null ? m.atbOneCond : one.some((x) => ATB_COND.test(x))) ? 1 : 0,
   };
 };
@@ -33,7 +33,7 @@ export async function GET(request) {
       nome: m.name,
       speedBuff: m.spdBuff ? { ricarica: m.spdBuffCd ?? null, turni: m.spdBuffTurns ?? null } : null,
       barraATutti: m.atbBoost > 0 ? { percento: m.atbBoost, ricarica: m.atbBoostCd ?? null, soloSeCondizione: !!condOf(m).ax } : null,
-      barraAUno: m.atbOne > 0 ? { percento: m.atbOne, ricarica: m.atbOneCd ?? null, soloSeCondizione: !!condOf(m).ox } : null,
+      barraAUno: m.atbOne > 0 ? { percento: m.atbOne, ricarica: m.atbOneCd ?? null, soloSeCondizione: !!condOf(m).ox, aChi: m.atbOneRule === "highest" ? "barra più alta" : m.atbOneRule === "lowest" ? "barra più bassa" : "bersaglio" } : null,
       skill: m.supText || null,
     }));
     list.sort((a, b) => a.nome.localeCompare(b.nome));
@@ -52,7 +52,7 @@ export async function GET(request) {
     monsters.push({
       n: m.name, c: m.com2usId ?? null, e: m.element || null, s: m.baseSpeed ?? null, i: m.iconUrl || null,
       l: ls ? { amount: ls.amount, area: ls.area, element: ls.element || null } : null,
-      b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, bt: m.spdBuffTurns ?? null, ...condOf(m),
+      b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, bt: m.spdBuffTurns ?? null, or: m.atbOneRule ?? null, ...condOf(m),
     });
   }
   monsters.sort((a, b) => a.n.localeCompare(b.n));

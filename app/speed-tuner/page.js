@@ -95,7 +95,7 @@ export default function SpeedTunerPage() {
           atbAll: m.a > 0 && (u.atbAllOn ?? !m.ax) ? m.a : null, atbAllCd: m.ac ?? null,
           atbOne: m.o > 0 && (u.atbOneOn ?? !m.ox) ? m.o : null, atbOneCd: m.oc ?? null,
           atbAllPct: m.a > 0 ? m.a : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
-          oneTarget: u.oneTarget || null,
+          oneTarget: u.oneTarget || null, oneRule: m.or || null,
         }
         : null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
       chilling: isChilling(u.name),
@@ -449,7 +449,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
           )}
           {u.support.atbOne != null && (
             <select value={u.oneTarget || ""} onChange={(e) => onUnit({ oneTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A chi dà la barra. Auto = all'alleato con la barra più bassa in quel momento (come in autoplay)">
-              <option value="">barra a: auto (barra più bassa)</option>
+              <option value="">barra a: auto ({u.support.oneRule === "highest" ? "barra più alta" : "barra più bassa"})</option>
               {mates.map((x) => <option key={x.key} value={x.key}>barra a: {x.name}</option>)}
             </select>
           )}
