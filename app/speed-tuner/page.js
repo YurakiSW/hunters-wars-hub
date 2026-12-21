@@ -391,15 +391,11 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
   return (
     <div style={{ position: "relative", border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 8, padding: 7, background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 45%)" : "var(--bg-soft)" }}>
-      {isLeader && <div style={{ position: "absolute", top: -9, left: 8, background: "var(--gold)", color: "#1a1206", fontSize: 9.5, fontWeight: 800, letterSpacing: ".06em", borderRadius: 4, padding: "1px 6px" }}>♛ LEADER</div>}
       <button onClick={onRemove} title="Togli" style={{ position: "absolute", top: 2, right: 4, background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", fontSize: 13 }}>×</button>
       <div style={{ display: "flex", gap: 6, alignItems: "flex-start", marginBottom: 5, paddingRight: 10 }}>
         <Icon src={u.icon} name={u.name} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: isLeader ? "var(--gold)" : undefined }} title={u.name}>
-            {isLeader
-              ? <span title="Leader: il primo mostro, come in gioco" style={{ color: "var(--gold)", fontSize: 17, verticalAlign: "-2px" }}>♛ </span>
-              : null}
             {u.name}
           </div>
           <div style={{ fontSize: 10, color: "var(--text-faint)" }}>{u.fixed != null ? (u.wave ? `Ondata ${u.wave}` : "Nemico del piano") : u.element || "—"}</div>
@@ -409,12 +405,6 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
               <input type="number" min="0" value={u.baseManual} onChange={(e) => onUnit({ baseManual: e.target.value })} style={{ width: 42, padding: "0 3px", fontSize: 10 }} />
             )}
           </div>}
-          {!isLeader && u.fixed == null && (
-            <button onClick={onLeader} title="Diventa il primo mostro della squadra: vale la sua leader skill"
-              style={{ marginTop: 3, cursor: "pointer", fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 999, border: "1px solid var(--gold)", background: "transparent", color: "var(--gold)", fontFamily: "inherit" }}>
-              ♛ Rendi leader
-            </button>
-          )}
         </div>
       </div>
       {u.fixed != null ? (
@@ -436,6 +426,10 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
           title="Il +speed scritto in gioco contiene già Swift: il tool lo ricalcola con un solo arrotondamento, come il gioco"
           style={chipStyle(u.swift, "var(--ember)")}
         >Swift</button>
+        {/* Leader = primo mostro (come in gioco). Attivo = è il leader; clic su
+            uno spento per farlo diventare leader. */}
+        <button onClick={isLeader ? undefined : onLeader} style={{ ...chipStyle(isLeader, "var(--gold)"), cursor: isLeader ? "default" : "pointer" }}
+          title={isLeader ? "È il leader: vale la sua leader skill" : "Clic per farlo leader"}>LEAD</button>
       </div>
       {/* Skill di supporto del mostro (Flora, 21/12/2026: tasti sulla carta, come
           Swift). Acceso = la usa a ogni turno in cui è pronta (autoplay). */}
