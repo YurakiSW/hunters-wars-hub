@@ -349,45 +349,9 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
       </div>
 
       {dungeonPicker}
-      {!allFixed && comp.supports.length > 0 && (
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 8, fontSize: 11.5, color: "var(--text-muted)" }}>
-          <span style={{ color: "var(--text-faint)" }}>In automatico:</span>
-          {comp.supports.map((u) => (
-            <span key={u.key}>
-              <strong>{u.name}</strong>{" "}
-              {[
-                u.selfBuff && <span key="s" style={{ color: BLUE }}>⏩ speed buff a sé{u.selfBuff.cd > 1 ? ` (ricarica ${u.selfBuff.cd})` : " ogni turno"}</span>,
-                u.stack && <span key="k" style={{ color: "var(--violet)" }}>↑ +{u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} {u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max {u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})</span>,
-                u.support?.buffHas && (
-                  <EffToggle key="b" on={u.support.buff} color={BLUE} onClick={() => onUnit(u.key, { buffOn: !u.support.buff })}>⏩ speed buff</EffToggle>
-                ),
-                u.support?.atbAllPct != null && (
-                  <EffToggle key="a" on={u.support.atbAll != null} cond={u.support.atbAllCond} color="var(--gold)" onClick={() => onUnit(u.key, { atbAllOn: u.support.atbAll == null })}>
-                    ⤴ barra +{u.support.atbAllPct}% a tutti
-                  </EffToggle>
-                ),
-                u.support?.atbOnePct != null && (
-                  <span key="o">
-                    <EffToggle on={u.support.atbOne != null} cond={u.support.atbOneCond} color="var(--gold)" onClick={() => onUnit(u.key, { atbOneOn: u.support.atbOne == null })}>
-                      ⤴ barra {u.support.atbOnePct >= 100 ? "piena" : `+${u.support.atbOnePct}%`} a
-                    </EffToggle>{" "}
-                    {u.support.atbOne != null && (
-                      <select value={u.oneTarget || ""} onChange={(e) => onUnit(u.key, { oneTarget: e.target.value })} style={{ fontSize: 11, padding: "0 3px", width: "auto" }} title="Auto = all'alleato con la barra più bassa in quel momento">
-                        <option value="">auto</option>
-                        {comp.units.filter((x) => x.key !== u.key).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
-                      </select>
-                    )}
-                  </span>
-                ),
-              ].filter(Boolean).reduce((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
-              {u.support && <span style={{ color: "var(--text-faint)" }}>{` (ricarica ${(u.support.buffCd ?? u.support.atbAllCd ?? u.support.atbOneCd) ?? "—"})`}</span>}
-            </span>
-          ))}
-        </div>
-      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
         {comp.units.map((u, i) => (
-          <UnitCard key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
+          <UnitCard key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
         ))}
         {team.units.length < max && <AddMonster monsters={monsters} onAdd={onAdd} />}
       </div>
@@ -416,7 +380,7 @@ function Icon({ src, name, size = 34 }) {
   return <img src={src} alt={name} width={size} height={size} onError={() => setBad(true)} style={{ borderRadius: 6, flexShrink: 0 }} />;
 }
 
-function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, enemies, onUnit, onRemove }) {
+function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUnit, onRemove }) {
   const inputStyle = { width: "100%", padding: "3px 5px", fontSize: 12 };
   const showBlue = (hasBuffGiver && u.receivesBuff) || (u.chilling && chillBuffsOf(u) > 0);
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
@@ -461,6 +425,45 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, enemies, onUnit, onR
           style={chipStyle(u.swift, "var(--ember)")}
         >Swift</button>
       </div>
+      {/* Skill di supporto del mostro (Flora, 21/12/2026: tasti sulla carta, come
+          Swift). Acceso = la usa a ogni turno in cui è pronta (autoplay). */}
+      {u.support && (
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 5 }}>
+          {u.support.buffHas && (
+            <button onClick={() => onUnit({ buffOn: !u.support.buff })} style={chipStyle(u.support.buff, BLUE)}
+              title={`Dà lo speed buff alla squadra${u.support.buffCd ? ` (ricarica ${u.support.buffCd})` : ""}. Clic per ${u.support.buff ? "spegnere" : "accendere"}.`}>
+              SPD buff
+            </button>
+          )}
+          {u.support.atbAllPct != null && (
+            <button onClick={() => onUnit({ atbAllOn: u.support.atbAll == null })} style={chipStyle(u.support.atbAll != null, "var(--gold)")}
+              title={`Barra +${u.support.atbAllPct}% a tutti gli alleati${u.support.atbAllCd ? ` (ricarica ${u.support.atbAllCd})` : ""}${u.support.atbAllCond ? ". Solo a condizione (es. Mihyang: solo se con la seconda skill toglie buff): accendilo solo se succede" : ""}. Clic per ${u.support.atbAll != null ? "spegnere" : "accendere"}.`}>
+              ATK bar
+            </button>
+          )}
+          {u.support.atbOnePct != null && (
+            <button onClick={() => onUnit({ atbOneOn: u.support.atbOne == null })} style={chipStyle(u.support.atbOne != null, "var(--gold)")}
+              title={`Barra ${u.support.atbOnePct >= 100 ? "piena" : `+${u.support.atbOnePct}%`} a un alleato${u.support.atbOneCd ? ` (ricarica ${u.support.atbOneCd})` : ""}${u.support.atbOneCond ? ". Solo a condizione: accendilo solo se succede" : ""}. Clic per ${u.support.atbOne != null ? "spegnere" : "accendere"}.`}>
+              ATK bar 1
+            </button>
+          )}
+          {u.support.atbOne != null && (
+            <select value={u.oneTarget || ""} onChange={(e) => onUnit({ oneTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A chi dà la barra. Auto = all'alleato con la barra più bassa in quel momento (come in autoplay)">
+              <option value="">barra a: auto (barra più bassa)</option>
+              {mates.map((x) => <option key={x.key} value={x.key}>barra a: {x.name}</option>)}
+            </select>
+          )}
+        </div>
+      )}
+      {(u.support || u.selfBuff || u.stack) && (
+        <div style={{ fontSize: 9.5, color: "var(--text-faint)", marginBottom: 5, lineHeight: 1.3 }}>
+          {u.support?.buffHas && <div>⏩ speed buff alla squadra{u.support.buffCd ? ` · ricarica ${u.support.buffCd}` : ""}</div>}
+          {u.support?.atbAllPct != null && <div>⤴ barra +{u.support.atbAllPct}% a tutti{u.support.atbAllCd ? ` · ricarica ${u.support.atbAllCd}` : ""}{u.support.atbAllCond ? " · solo a condizione" : ""}</div>}
+          {u.support?.atbOnePct != null && <div>➚ barra {u.support.atbOnePct >= 100 ? "piena" : `+${u.support.atbOnePct}%`} a un alleato{u.support.atbOneCd ? ` · ricarica ${u.support.atbOneCd}` : ""}{u.support.atbOneCond ? " · solo a condizione" : ""}</div>}
+          {u.selfBuff && <div style={{ color: BLUE }}>⏩ speed buff a sé{u.selfBuff.cd > 1 ? ` (ricarica ${u.selfBuff.cd})` : " ogni turno"}</div>}
+          {u.stack && <div style={{ color: "var(--violet)" }}>↑ +{u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} {u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max {u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})</div>}
+        </div>
+      )}
       </>)}
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
         {hasBuffGiver && (
@@ -679,25 +682,6 @@ function cellTitle(c, u) {
   return t.length ? t.join(" · ") : undefined;
 }
 
-// Effetto di supporto cliccabile: acceso (colorato) / spento (barrato).
-// `cond` = arriva solo a una condizione (es. Mihyang): parte spento.
-function EffToggle({ on, cond, color, onClick, children }) {
-  return (
-    <button type="button" onClick={onClick}
-      title={(on ? "Attivo: clicca per spegnerlo" : "Spento: clicca per accenderlo") + (cond ? " · arriva solo a una condizione (es. Mihyang: solo se con la seconda skill toglie buff)" : "")}
-      style={{
-        cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4,
-        padding: "3px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, fontFamily: "inherit",
-        background: on ? color : "transparent", color: on ? "#fff" : "var(--text-muted)",
-        border: `1px solid ${on ? color : "var(--border)"}`,
-      }}>
-      <span style={{ fontSize: 10 }}>{on ? "✓" : "✕"}</span>
-      <span style={{ textDecoration: on ? "none" : "line-through" }}>{children}</span>
-      {cond && <span style={{ fontSize: 10, fontWeight: 500, opacity: 0.85 }}>{on ? "· condizione sì" : "· solo a condizione"}</span>}
-    </button>
-  );
-}
-
 function BuffDot({ l, title }) {
   return <span title={title} style={{ fontSize: 8.5, fontWeight: 800, background: BLUE, color: "#fff", borderRadius: 3, padding: "0 3px" }}>{l}</span>;
 }
@@ -724,7 +708,7 @@ function DungeonPicker({ dungeons, enemyInfo, onLoad }) {
   const sel = { fontSize: 11.5, padding: "2px 4px", width: "auto", maxWidth: 220 };
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 8, fontSize: 12 }}>
-      <span style={{ color: "var(--red)", fontWeight: 700 }}>Nemici</span>
+      <span style={{ color: "var(--red)", fontWeight: 700 }}>Dungeon</span>
       {d ? (
         <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11.5 }} title="Cambia dungeon" onClick={() => { setDId(""); setLi(""); setQ(""); }}>
           {d.n} ✕
