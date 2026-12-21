@@ -25,8 +25,11 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <StarrySky />
-        {children}
-        <Footer />
+        {/* Contenuto che si adatta alla risoluzione (vedi .hwh-scale in globals.css) */}
+        <div className="hwh-scale">
+          {children}
+          <Footer />
+        </div>
         <CookieNotice />
         <AmbientSticker />
         <KonamiCode />

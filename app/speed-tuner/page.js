@@ -584,7 +584,7 @@ function TickTable({ seg }) {
             const shown = getsBuff ? liveSpeed(u, true) : u.start;
             return (
               <tr key={u.key}>
-                <td style={{ whiteSpace: "nowrap", paddingRight: 6 }}>
+                <td style={{ whiteSpace: "nowrap", paddingRight: 6, position: "sticky", left: 0, zIndex: 1, background: "var(--bg-soft)" }}>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                     <Icon src={u.icon} name={u.name} size={24} />
                     {u.swift && <span title="Swift" style={{ fontSize: 9.5, fontWeight: 800, background: "var(--ember)", color: "#fff", borderRadius: 4, padding: "1px 4px" }}>S</span>}

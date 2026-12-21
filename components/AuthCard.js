@@ -3,7 +3,7 @@
 // struttura copiata 4 volte, ora basta cambiarla qui.
 export default function AuthCard({ title, children }) {
   return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "6vh 20px" }}>
+    <div style={{ minHeight: "calc(100vh / var(--hwh-zoom, 1))", display: "flex", alignItems: "center", justifyContent: "center", padding: "6vh 20px" }}>
       <div style={{ width: "100%", maxWidth: 420 }}>
         <h1 className="f-hero" style={{ fontSize: 44, textAlign: "center", color: "var(--gold)", textShadow: "0 0 26px rgba(211,169,79,.5)", marginBottom: 4 }}>
           Hunters Wars
