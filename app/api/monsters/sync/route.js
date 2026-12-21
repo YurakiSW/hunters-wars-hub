@@ -1,6 +1,45 @@
 import { NextResponse } from "next/server";
 import { flagsFromSkill, mergeFlags } from "../../../../lib/skillFlags";
 import { setDungeonsForSpeedTuner } from "../../../../lib/speedTunerData";
+import { redis } from "../../../../lib/redis";
+
+// Velocità (Flora, 21/12/2026: "dio che lenta"): le liste paginate di
+// swarfarm si scaricavano UNA pagina alla volta (le ondate dei dungeon sono
+// ~30 pagine). Ora: prima pagina -> si sa quante sono -> le altre in
+// parallelo, 6 alla volta. Stesse chiamate di prima, solo non in fila.
+// Restituisce i risultati e se è andato tutto bene (ok=false se una pagina
+// fallisce: chi chiama decide se tenere il parziale, come prima).
+async function fetchAllPages(firstUrl, pageSize, maxPages) {
+  const get = async (url) => {
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      return res.ok ? await res.json() : null;
+    } catch { return null; }
+  };
+  const first = await get(firstUrl);
+  if (!first) return { results: [], ok: false };
+  const results = [...(first.results || [])];
+  const total = typeof first.count === "number" ? first.count : results.length;
+  // La grandezza vera della pagina la decide swarfarm (può ignorare
+  // page_size): si conta su quante righe ha dato davvero la prima.
+  const per = (first.results || []).length || pageSize;
+  const pages = Math.min(maxPages, Math.ceil(total / per));
+  let ok = true;
+  const sep = firstUrl.includes("?") ? "&" : "?";
+  const rest = [];
+  for (let p = 2; p <= pages; p++) rest.push(`${firstUrl}${sep}page=${p}`);
+  for (let i = 0; i < rest.length; i += 6) {
+    const got = await Promise.all(rest.slice(i, i + 6).map(get));
+    for (const d of got) { if (!d) { ok = false; continue; } results.push(...(d.results || [])); }
+  }
+  return { results, ok };
+}
+
+// Conferme "seconda awakening" già verificate: una 2A resta 2A, quindi non
+// si richiede a swarfarm la pagina di dettaglio ogni volta (erano decine di
+// chiamate a ogni sync). Si salvano SOLO risposte vere (pagina letta), mai
+// i fallimenti di rete: quelli si riprovano alla sync dopo.
+const SECOND_AWAKENING_CACHE = "monsters:2a-checked";
 import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds } from "../../../../lib/monsters";
 
 // Chiamata da cron-job.org (stesso meccanismo usato per SW Auto Redeemer):
@@ -124,12 +163,12 @@ function parseRaw(raw) {
 async function isConfirmedSecondAwakening(pk, ownName) {
   try {
     const res = await fetch(`${SWARFARM_BASE}/api/bestiary/${pk}?format=json`, { headers: { Accept: "application/json" } });
-    if (!res.ok) return false;
+    if (!res.ok) return null; // non verificato (rete): come prima vale "non confermato", ma non si salva
     const data = await res.json();
     const fromName = data?.awakens_from?.name;
     return !!fromName && fromName.trim().toLowerCase() === ownName.trim().toLowerCase();
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -152,13 +191,10 @@ const comInfo = new Map(); // com2us_id -> { n, e, i } di TUTTI i mostri v2, bos
 
 async function fetchBaseStatsAndLeaderSkills() {
   const byComId = new Map();
-  let url = `${SWARFARM_BASE}/api/v2/monsters/?format=json&page_size=500`;
-  let pagine = 0;
-  while (url && pagine < 40) { // limite di sicurezza: non deve mai ciclare all'infinito
-    const res = await fetch(url, { headers: { Accept: "application/json" } });
-    if (!res.ok) break; // se la v2 non risponde si tiene quello che si ha già
-    const data = await res.json();
-    for (const m of data?.results || []) {
+  // se la v2 non risponde si tiene quello che si ha già (pagine mancanti = valori vecchi)
+  const { results: v2 } = await fetchAllPages(`${SWARFARM_BASE}/api/v2/monsters/?format=json&page_size=500`, 500, 40);
+  {
+    for (const m of v2) {
       if (m?.com2us_id == null) continue;
       if (m.id != null) pkToComId.set(m.id, m.com2us_id); // serve ai nemici dei dungeon (Speed Tuner)
       // Nome e icona anche dei mostri NON giocabili (boss dei dungeon), che la
@@ -178,8 +214,6 @@ async function fetchBaseStatsAndLeaderSkills() {
           : null,
       });
     }
-    url = data?.next || null;
-    pagine++;
   }
   return byComId;
 }
@@ -190,17 +224,8 @@ async function fetchBaseStatsAndLeaderSkills() {
 // fallisce la mappa resta vuota e si tengono i valori della sync precedente.
 async function fetchSkillFlags() {
   const bySkillId = new Map();
-  let url = `${SWARFARM_BASE}/api/v2/skills/?format=json&page_size=500`;
-  let pagine = 0;
-  while (url && pagine < 60) {
-    let res;
-    try { res = await fetch(url, { headers: { Accept: "application/json" } }); } catch { break; }
-    if (!res.ok) break;
-    const data = await res.json();
-    for (const sk of data?.results || []) if (sk?.id != null) bySkillId.set(sk.id, flagsFromSkill(sk));
-    url = data?.next || null;
-    pagine++;
-  }
+  const { results } = await fetchAllPages(`${SWARFARM_BASE}/api/v2/skills/?format=json&page_size=500`, 500, 60);
+  for (const sk of results) if (sk?.id != null) bySkillId.set(sk.id, flagsFromSkill(sk));
   return bySkillId;
 }
 
@@ -208,21 +233,12 @@ async function fetchSkillFlags() {
 // /api/v2/dungeons e /api/v2/levels (ondate -> nemici). Salvati a parte:
 // se qualcosa va storto qui, i mostri sono già salvati e non si toccano.
 async function syncDungeonsForSpeedTuner(knownComIds) {
-  const getAll = async (first, max) => {
-    const out = [];
-    let url = first; let pagine = 0;
-    while (url && pagine < max) {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
-      if (!res.ok) return null;
-      const data = await res.json();
-      out.push(...(data?.results || []));
-      url = data?.next || null; pagine++;
-    }
-    return out;
-  };
+  // Come prima: se manca anche una sola pagina non si salva niente (si
+  // tengono i dungeon della sync precedente).
+  const getAll = async (first, size, max) => { const r = await fetchAllPages(first, size, max); return r.ok ? r.results : null; };
   const [dungeons, levels] = await Promise.all([
-    getAll(`${SWARFARM_BASE}/api/v2/dungeons/?format=json&page_size=500`, 10),
-    getAll(`${SWARFARM_BASE}/api/v2/levels/?format=json&page_size=200`, 30),
+    getAll(`${SWARFARM_BASE}/api/v2/dungeons/?format=json&page_size=500`, 500, 10),
+    getAll(`${SWARFARM_BASE}/api/v2/levels/?format=json&page_size=200`, 200, 30),
   ]);
   if (!dungeons || !levels) return { ok: false };
   const levelById = new Map(levels.map((l) => [l.id, l]));
@@ -266,6 +282,9 @@ export async function syncMonstersFromSwarfarm() {
   // chiamata fallisce la mappa resta vuota e si ricade sui valori vecchi,
   // esattamente come prima: mai peggio di adesso.
   const [extraByComId, skillFlags] = await Promise.all([fetchBaseStatsAndLeaderSkills(), fetchSkillFlags()]);
+  // Dungeon dello Speed Tuner in parallelo alle verifiche 2A (servono solo
+  // gli id dei mostri, già noti qui); il risultato si aspetta alla fine.
+  const dungeonsPromise = syncDungeonsForSpeedTuner(new Set(raws.map((m) => m.com2usId))).catch(() => ({ ok: false }));
 
   // Valori già salvati da una sincronizzazione precedente: si usano come
   // ripiego per i mostri che la v2 non dovesse restituire.
@@ -358,11 +377,17 @@ export async function syncMonstersFromSwarfarm() {
   // veloci, non tanti da rischiare i rate limit di swarfarm.
   const confirmed = [];
   const BATCH = 10;
-  for (let i = 0; i < candidates.length; i += BATCH) {
-    const batch = candidates.slice(i, i + BATCH);
+  let known = {};
+  try { known = (await redis.get(SECOND_AWAKENING_CACHE)) || {}; } catch { known = {}; }
+  const ck = (c) => `${c.extra.pk}|${c.bareName}`;
+  const toCheck = candidates.filter((c) => typeof known[ck(c)] !== "boolean");
+  for (let i = 0; i < toCheck.length; i += BATCH) {
+    const batch = toCheck.slice(i, i + BATCH);
     const results = await Promise.all(batch.map((c) => isConfirmedSecondAwakening(c.extra.pk, c.bareName)));
-    batch.forEach((c, j) => { if (results[j]) confirmed.push(c); });
+    batch.forEach((c, j) => { if (typeof results[j] === "boolean") known[ck(c)] = results[j]; });
   }
+  for (const c of candidates) if (known[ck(c)] === true) confirmed.push(c);
+  try { await redis.set(SECOND_AWAKENING_CACHE, known); } catch { /* solo cache */ }
   const confirmedIds = new Set(confirmed.map((c) => c.extra.com2usId));
 
   const finalList = [...safeEntries];
@@ -385,10 +410,10 @@ export async function syncMonstersFromSwarfarm() {
 
   await setSyncedMonsters(finalList);
   let dungeonsResult = { ok: false };
-  try { dungeonsResult = await syncDungeonsForSpeedTuner(new Set(finalList.map((m) => m.com2usId))); } catch { /* i mostri sono già salvati */ }
+  try { dungeonsResult = await dungeonsPromise; } catch { /* i mostri sono già salvati */ }
   const newSinceLastSync = finalList.filter((m) => !oldIds.has(m.com2usId)).map((m) => ({ name: m.name, com2usId: m.com2usId }));
   await setNewMonstersSinceLastSync(newSinceLastSync);
-  return { count: finalList.length, dungeonsForSpeedTuner: dungeonsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, newSinceLastSync };
+  return { count: finalList.length, dungeonsForSpeedTuner: dungeonsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
 }
 
 export async function GET(request) {
