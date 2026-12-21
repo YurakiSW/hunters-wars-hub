@@ -83,8 +83,8 @@ export default function SpeedTunerPage() {
       icon: m.i || u.icon || null,
       leaderSkill: m.l ? { attribute: "Attack Speed", ...m.l } : null,
       // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
-      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a != null || m.o != null)
-        ? { buff: !!m.b, buffCd: m.bc ?? null, atbAll: m.a ?? null, atbAllCd: m.ac ?? null, atbOne: m.o ?? null, atbOneCd: m.oc ?? null, oneTarget: u.oneTarget || null }
+      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0)
+        ? { buff: !!m.b, buffCd: m.bc ?? null, atbAll: m.a > 0 ? m.a : null, atbAllCd: m.ac ?? null, atbOne: m.o > 0 ? m.o : null, atbOneCd: m.oc ?? null, oneTarget: u.oneTarget || null }
         : null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
       chilling: isChilling(u.name),
       fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
