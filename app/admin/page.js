@@ -513,11 +513,20 @@ function MonstersTab() {
   async function syncMonsters() {
     setSyncingMon(true);
     setSyncMonMsg("");
-    const res = await fetch("/api/admin/maintenance", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "sync_monsters" }),
-    });
-    const data = await res.json();
+    // Se il server va in timeout risponde con una pagina d'errore (non JSON):
+    // prima res.json() esplodeva e la rotellina girava per sempre (Flora,
+    // 21/12/2026). Ora si ferma e lo dice.
+    let res = null, data = {};
+    try {
+      res = await fetch("/api/admin/maintenance", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "sync_monsters" }),
+      });
+      data = await res.json().catch(() => ({ error: `Il server non ha finito in tempo (errore ${res.status}). Riprova: la parte già fatta resta salvata.` }));
+    } catch {
+      data = { error: "Connessione interrotta durante la sincronizzazione. Riprova." };
+    }
     setSyncingMon(false);
+    if (!res) { setSyncMonMsg(data.error); return; }
     setSyncMonMsg(res.ok ? `Bestiario aggiornato: ${data.count} mostri sincronizzati da swarfarm.` : data.error);
     setSyncNewMonsters(res.ok ? (data.newSinceLastSync || []) : []);
     if (res.ok) {

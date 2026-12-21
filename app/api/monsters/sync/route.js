@@ -3,6 +3,8 @@ import { flagsFromSkill, mergeFlags } from "../../../../lib/skillFlags";
 import { setDungeonsForSpeedTuner } from "../../../../lib/speedTunerData";
 import { redis } from "../../../../lib/redis";
 
+export const maxDuration = 300;
+
 // Velocità (Flora, 21/12/2026: "dio che lenta"): le liste paginate di
 // swarfarm si scaricavano UNA pagina alla volta (le ondate dei dungeon sono
 // ~30 pagine). Ora: prima pagina -> si sa quante sono -> le altre in

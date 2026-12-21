@@ -4,6 +4,10 @@ import { findDuplicateCounters, cleanupDuplicateCounters, findEquivalentDefs, me
 import { syncMonstersFromSwarfarm } from "../../monsters/sync/route";
 import { safeJson } from "../../../../lib/apiUtils";
 
+// La sincronizzazione del bestiario scarica molte pagine da swarfarm: tempo
+// massimo alto, se no Vercel la tronca a metà.
+export const maxDuration = 300;
+
 // GET: mostra quanti doppioni ci sono ora, senza cancellare nulla — utile
 // per controllare prima di premere il pulsante di pulizia vera.
 export async function GET() {
