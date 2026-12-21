@@ -250,7 +250,7 @@ export default function SpeedTunerPage() {
           <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ mode: state.mode, green: emptyTeam(), red: emptyTeam(), ticks: state.ticks }); }}>Azzera</button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(520px, 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12 /* verde sopra, rosso sotto (Flora) */ }}>
           {TEAMS.map((t) => (
             <TeamPanel
               key={t.id} max={maxFor(state.mode)}
@@ -317,7 +317,7 @@ function TeamPanel({ max, dungeonPicker, onLeader, t, team, comp, monsters, enem
           ))}
         </div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(118px, 1fr))", gap: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
         {comp.units.map((u, i) => (
           <UnitCard key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
         ))}
