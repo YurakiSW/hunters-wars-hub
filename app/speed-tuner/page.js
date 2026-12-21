@@ -87,7 +87,14 @@ export default function SpeedTunerPage() {
       stack: u.fixedSpeed ? null : m.st || null,
       // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
       support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0)
-        ? { buff: !!m.b, buffCd: m.bc ?? null, atbAll: m.a > 0 ? m.a : null, atbAllCd: m.ac ?? null, atbOne: m.o > 0 ? m.o : null, atbOneCd: m.oc ?? null, oneTarget: u.oneTarget || null }
+        ? {
+          buff: !!m.b, buffCd: m.bc ?? null,
+          // Barra solo a condizione (es. Mihyang: se toglie buff): spenta finché non la accendi.
+          atbAll: m.a > 0 && (!m.ax || u.atbAllOn) ? m.a : null, atbAllCd: m.ac ?? null,
+          atbOne: m.o > 0 && (!m.ox || u.atbOneOn) ? m.o : null, atbOneCd: m.oc ?? null,
+          atbAllPct: m.a > 0 ? m.a : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
+          oneTarget: u.oneTarget || null,
+        }
         : null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
       chilling: isChilling(u.name),
       fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
@@ -142,17 +149,20 @@ export default function SpeedTunerPage() {
         }
       }
       const rows = new Map([...full].map(([k, r]) => [k, r.slice(0, cut)]));
-      // Scaletta nell'ordine VERO dei turni (Roberto, 21/12/2026): in cima chi
-      // fa #1, poi #2... così se lo speed buff o una barra fanno passare
-      // qualcuno davanti, le righe si riordinano da sole. Chi non agisce nei
-      // tick mostrati va in fondo, per speed.
-      const firstTurn = (u) => { const r = rows.get(u.key); const c = r.find((x) => x.acted); return c ? c.acted : Infinity; };
-      const order = [...units].sort((a, b) => firstTurn(a) - firstTurn(b) || b.start - a.start || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1));
+      // Scaletta (Roberto, 21/12/2026): ogni mostro con la speed con cui fa il
+      // SUO PRIMO turno. Se a quel turno ha già lo speed buff -> speed buffata
+      // (sale in scaletta); chi il buff lo mette (Adriana) al primo turno non
+      // ce l'ha -> speed normale. Righe dalla più veloce alla più lenta.
+      const firstCell = (u) => rows.get(u.key).find((x) => x.acted);
+      const firstTurn = (u) => firstCell(u)?.acted ?? Infinity;
+      const firstBuffed = new Map(units.map((u) => [u.key, !!firstCell(u)?.buffed]));
+      const boxSpeed = new Map(units.map((u) => [u.key, firstBuffed.get(u.key) ? liveSpeed(u, true) : u.start]));
+      const order = [...units].sort((a, b) => boxSpeed.get(b.key) - boxSpeed.get(a.key) || firstTurn(a) - firstTurn(b) || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1));
       // Momenti in cui chi li dà usa speed buff e barra (anche più volte, con la ricarica).
       const events = full.uses
         .filter((x) => x.tick <= cut)
         .map((x) => ({ team: x.team, kind: x.kind, tick: x.tick, pct: x.pct, name: units.find((u) => u.key === x.key)?.name || "?", target: x.target ? units.find((u) => u.key === x.target)?.name : null }));
-      return { rows, order, events, cd: full.cd, targets: full.targets };
+      return { rows, order, events, cd: full.cd, targets: full.targets, firstBuffed, boxSpeed };
     }
     // Dungeon: il piano si gioca ondata per ondata con LO STESSO team. A ogni
     // ondata barre da 0 e buff cancellati (Flora, 21/12/2026), ma le ricariche
@@ -347,7 +357,24 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
                 u.selfBuff && <span key="s" style={{ color: BLUE }}>⏩ speed buff a sé{u.selfBuff.cd > 1 ? ` (ricarica ${u.selfBuff.cd})` : " ogni turno"}</span>,
                 u.stack && <span key="k" style={{ color: "var(--violet)" }}>↑ +{u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} {u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max {u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})</span>,
                 u.support?.buff && <span key="b" style={{ color: BLUE }}>⏩ speed buff</span>,
-                u.support?.atbAll != null && <span key="a" style={{ color: "var(--gold)" }}>⤴ barra +{u.support.atbAll}% a tutti</span>,
+                u.support?.atbAllPct != null && (
+                  <span key="a" style={{ color: u.support.atbAll != null ? "var(--gold)" : "var(--text-faint)", textDecoration: u.support.atbAll != null ? "none" : "line-through" }}>
+                    ⤴ barra +{u.support.atbAllPct}% a tutti
+                    {u.support.atbAllCond && (
+                      <button type="button" className="btn btn-ghost" onClick={() => onUnit(u.key, { atbAllOn: !u.atbAllOn })}
+                        title="Questa barra arriva solo a una condizione (es. Mihyang: solo se con la seconda skill toglie buff). Accendila solo se succede."
+                        style={{ marginLeft: 4, padding: "0 6px", fontSize: 10.5, textDecoration: "none", color: u.atbAllOn ? "var(--gold)" : "var(--text-muted)" }}>
+                        {u.atbAllOn ? "condizione: sì" : "solo se toglie buff: no"}
+                      </button>
+                    )}
+                  </span>
+                ),
+                u.support?.atbOnePct != null && u.support.atbOne == null && (
+                  <span key="o0" style={{ color: "var(--text-faint)" }}>
+                    <span style={{ textDecoration: "line-through" }}>⤴ barra a un alleato</span>
+                    <button type="button" className="btn btn-ghost" onClick={() => onUnit(u.key, { atbOneOn: true })} title="Questa barra arriva solo a una condizione. Accendila solo se succede." style={{ marginLeft: 4, padding: "0 6px", fontSize: 10.5 }}>condizione: no</button>
+                  </span>
+                ),
                 u.support?.atbOne != null && (
                   <span key="o" style={{ color: "var(--gold)" }}>
                     ⤴ barra {u.support.atbOne >= 100 ? "piena" : `+${u.support.atbOne}%`} a{" "}
@@ -355,6 +382,7 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
                       <option value="">auto</option>
                       {comp.units.filter((x) => x.key !== u.key).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
                     </select>
+                    {u.support.atbOneCond && <button type="button" className="btn btn-ghost" onClick={() => onUnit(u.key, { atbOneOn: false })} style={{ marginLeft: 4, padding: "0 6px", fontSize: 10.5 }}>condizione: sì</button>}
                   </span>
                 ),
               ].filter(Boolean).reduce((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
@@ -583,11 +611,12 @@ function TickTable({ seg }) {
             // l'icona dello speed buff e la speed GIÀ buffata se in questa
             // battaglia il mostro riceve lo speed buff (in qualsiasi tick);
             // altrimenti grigio con la speed normale. "S" arancione = Swift.
-            const getsBuff = seg.rows.get(u.key).some((c) => c.buffed);
+            // Blu = al suo primo turno ha già lo speed buff (Roberto).
+            const getsBuff = !!seg.firstBuffed?.get(u.key);
             // Prende almeno un turno grazie alla barra di un alleato (bar booster).
             const getsBar = seg.rows.get(u.key).some((c) => c.boosted);
             const blue = getsBuff || (u.chilling && chillBuffsOf(u) > 0);
-            const shown = getsBuff ? liveSpeed(u, true) : u.start;
+            const shown = seg.boxSpeed?.get(u.key) ?? u.start;
             return (
               <tr key={u.key}>
                 <td style={{ whiteSpace: "nowrap", paddingRight: 6, position: "sticky", left: 0, zIndex: 1, background: "var(--bg-soft)" }}>

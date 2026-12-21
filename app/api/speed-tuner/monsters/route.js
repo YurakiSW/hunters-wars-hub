@@ -29,13 +29,27 @@ export async function GET(request) {
   }
   const monsters = [];
   let withSkills = 0;
+  // Barra data SOLO a una condizione (Flora, 21/12/2026: Mihyang dà il 15%
+  // solo se col suo turno toglie buff, e solo con la seconda skill). Si
+  // riconosce dalla frase della skill: "if", "for each", "when"... Questi
+  // effetti nel tool partono spenti e si accendono a mano.
+  const COND = /\bif\b|\bfor each\b|\bwhen(?:ever)?\b|\bremoved?\b|\bupon\b|\bafter\b|\bper\b/i;
+  const condOf = (m) => {
+    const sents = (m.supText || []).filter((x) => /Attack Bar/i.test(x));
+    const one = sents.filter((x) => /\ban?\s+ally\b/i.test(x));
+    const all = sents.filter((x) => !/\ban?\s+ally\b/i.test(x));
+    return {
+      ax: /mihyang/i.test(m.name || "") || all.some((x) => COND.test(x)) ? 1 : 0,
+      ox: one.some((x) => COND.test(x)) ? 1 : 0,
+    };
+  };
   for (const m of synced) {
     if (m.spdBuff != null) withSkills++;
     const ls = /attack\s*speed|^spd$/i.test(String(m.leaderSkill?.attribute || "")) ? m.leaderSkill : null;
     monsters.push({
       n: m.name, c: m.com2usId ?? null, e: m.element || null, s: m.baseSpeed ?? null, i: m.iconUrl || null,
       l: ls ? { amount: ls.amount, area: ls.area, element: ls.element || null } : null,
-      b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null,
+      b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, ...condOf(m),
     });
   }
   monsters.sort((a, b) => a.n.localeCompare(b.n));
