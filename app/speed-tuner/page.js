@@ -455,15 +455,6 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
           )}
         </div>
       )}
-      {(u.support || u.selfBuff || u.stack) && (
-        <div style={{ fontSize: 9.5, color: "var(--text-faint)", marginBottom: 5, lineHeight: 1.3 }}>
-          {u.support?.buffHas && <div>⏩ speed buff alla squadra{u.support.buffCd ? ` · ricarica ${u.support.buffCd}` : ""}</div>}
-          {u.support?.atbAllPct != null && <div>⤴ barra +{u.support.atbAllPct}% a tutti{u.support.atbAllCd ? ` · ricarica ${u.support.atbAllCd}` : ""}{u.support.atbAllCond ? " · solo a condizione" : ""}</div>}
-          {u.support?.atbOnePct != null && <div>➚ barra {u.support.atbOnePct >= 100 ? "piena" : `+${u.support.atbOnePct}%`} a un alleato{u.support.atbOneCd ? ` · ricarica ${u.support.atbOneCd}` : ""}{u.support.atbOneCond ? " · solo a condizione" : ""}</div>}
-          {u.selfBuff && <div style={{ color: BLUE }}>⏩ speed buff a sé{u.selfBuff.cd > 1 ? ` (ricarica ${u.selfBuff.cd})` : " ogni turno"}</div>}
-          {u.stack && <div style={{ color: "var(--violet)" }}>↑ +{u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} {u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max {u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})</div>}
-        </div>
-      )}
       </>)}
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
         {hasBuffGiver && (
@@ -654,6 +645,7 @@ function TickTable({ seg }) {
         <span>bordo bianco: turno preso grazie alla barra</span>
         <span>riga blu sotto: speed buff attivo</span>
       </div>
+      <Specs seg={seg} />
     </div>
   );
 }
@@ -661,6 +653,33 @@ function TickTable({ seg }) {
 // Cosa succede in una cella della timeline (Flora, 21/12/2026: buff e barre
 // vanno sempre mostrati, quando si attivano e quando si possono attivare).
 const USED_ICON = { buff: "⏩", all: "⤴", one: "➚" };
+// Specifiche delle skill (Flora, 21/12/2026): sulle carte solo i tasti,
+// i dettagli (quanto, ricarica, condizione) qui sotto la timeline.
+function Specs({ seg }) {
+  const list = seg.order.filter((u) => u.support || u.selfBuff || u.stack);
+  if (!list.length) return null;
+  const pct = (v) => (v >= 100 ? "piena" : `+${v}%`);
+  return (
+    <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 8, borderTop: "1px solid var(--border-soft)", paddingTop: 6, display: "grid", gap: 2 }}>
+      {list.map((u) => {
+        const sp = u.support || {};
+        const bits = [
+          sp.buffHas && `⏩ speed buff alla squadra${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
+          sp.atbAllPct != null && `⤴ barra ${pct(sp.atbAllPct)} a tutti${sp.atbAllCd ? ` · ricarica ${sp.atbAllCd}` : ""}${sp.atbAllCond ? " · solo a condizione" : ""}${sp.atbAll != null ? "" : " (spento)"}`,
+          sp.atbOnePct != null && `➚ barra ${pct(sp.atbOnePct)} a un alleato${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
+          u.selfBuff && `⏩ speed buff a sé${u.selfBuff.cd > 1 ? ` · ricarica ${u.selfBuff.cd}` : " ogni turno"}`,
+          u.stack && `↑ +${u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} ${u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max ${u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})`,
+        ].filter(Boolean);
+        return (
+          <div key={u.key}>
+            <strong style={{ color: u.team === "green" ? "var(--green)" : "var(--red)" }}>{u.name}</strong>: {bits.join(" · ")}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function cellNote(c) {
   const bits = [];
   if (c.used) bits.push(<span key="u">{c.used.map((k) => USED_ICON[k]).join("")}</span>);
