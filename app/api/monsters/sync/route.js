@@ -274,7 +274,7 @@ export async function syncMonstersFromSwarfarm() {
   const oldTuner = new Map(); // dati speed tuner della sync precedente (ripiego)
   for (const m of await getSyncedMonsters()) {
     oldIds.add(m.com2usId);
-    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null });
+    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null });
     if (m.com2usId != null && m.baseAccuracy != null) oldByComId.set(m.com2usId, m.baseAccuracy);
   }
 
@@ -313,6 +313,8 @@ export async function syncMonstersFromSwarfarm() {
       atbOneCd: f ? f.atbOneCd : old.atbOneCd ?? null,
       spdBuffCd: f ? f.spdBuffCd : old.spdBuffCd ?? null,
       atbBoostCd: f ? f.atbBoostCd : old.atbBoostCd ?? null,
+      atbBoostCond: f ? !!f.atbBoostCond : old.atbBoostCond ?? null,
+      atbOneCond: f ? !!f.atbOneCond : old.atbOneCond ?? null,
     };
   }
 

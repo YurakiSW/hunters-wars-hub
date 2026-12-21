@@ -1,9 +1,26 @@
+import { ATB_COND } from "../../../../lib/skillFlags";
 import { NextResponse } from "next/server";
 import { getSyncedMonsters } from "../../../../lib/monsters";
 
 // Dati per lo speed tuner (21/12/2026): solo quello che serve al tool, così
 // anche il rank Accademia lo può leggere senza vedere altro del sito.
 // Arriva dalla sync dei mostri con SWARFARM (si aggiorna con le patch).
+// Barra data SOLO a una condizione (Flora, 21/12/2026: Mihyang dà il 15%
+// solo se col suo turno toglie buff, e solo con la seconda skill). Si
+// riconosce dalla frase della skill: "if", "for each", "when"... Questi
+// effetti nel tool partono spenti e si accendono a mano.
+// Dato dalla sincronizzazione (atbBoostCond/atbOneCond); se manca (bestiario
+// sincronizzato prima) si ricava dal testo della skill salvato.
+const condOf = (m) => {
+  const sents = (m.supText || []).filter((x) => /Attack Bar/i.test(x));
+  const one = sents.filter((x) => /\ban?\s+ally\b/i.test(x));
+  const all = sents.filter((x) => !/\ban?\s+ally\b/i.test(x));
+  return {
+    ax: /mihyang/i.test(m.name || "") || (m.atbBoostCond != null ? m.atbBoostCond : all.some((x) => ATB_COND.test(x))) ? 1 : 0,
+    ox: (m.atbOneCond != null ? m.atbOneCond : one.some((x) => ATB_COND.test(x))) ? 1 : 0,
+  };
+};
+
 export async function GET(request) {
   // Pubblico (Speed Tuner aperto a tutti): sono solo dati di gioco da SWARFARM.
   const synced = await getSyncedMonsters();
@@ -15,8 +32,8 @@ export async function GET(request) {
     const list = synced.filter((m) => m.spdBuff || m.atbBoost > 0 || m.atbOne > 0).map((m) => ({
       nome: m.name,
       speedBuff: m.spdBuff ? { ricarica: m.spdBuffCd ?? null } : null,
-      barraATutti: m.atbBoost > 0 ? { percento: m.atbBoost, ricarica: m.atbBoostCd ?? null } : null,
-      barraAUno: m.atbOne > 0 ? { percento: m.atbOne, ricarica: m.atbOneCd ?? null } : null,
+      barraATutti: m.atbBoost > 0 ? { percento: m.atbBoost, ricarica: m.atbBoostCd ?? null, soloSeCondizione: !!condOf(m).ax } : null,
+      barraAUno: m.atbOne > 0 ? { percento: m.atbOne, ricarica: m.atbOneCd ?? null, soloSeCondizione: !!condOf(m).ox } : null,
       skill: m.supText || null,
     }));
     list.sort((a, b) => a.nome.localeCompare(b.nome));
@@ -29,20 +46,6 @@ export async function GET(request) {
   }
   const monsters = [];
   let withSkills = 0;
-  // Barra data SOLO a una condizione (Flora, 21/12/2026: Mihyang dà il 15%
-  // solo se col suo turno toglie buff, e solo con la seconda skill). Si
-  // riconosce dalla frase della skill: "if", "for each", "when"... Questi
-  // effetti nel tool partono spenti e si accendono a mano.
-  const COND = /\bif\b|\bfor each\b|\bwhen(?:ever)?\b|\bremoved?\b|\bupon\b|\bafter\b|\bper\b/i;
-  const condOf = (m) => {
-    const sents = (m.supText || []).filter((x) => /Attack Bar/i.test(x));
-    const one = sents.filter((x) => /\ban?\s+ally\b/i.test(x));
-    const all = sents.filter((x) => !/\ban?\s+ally\b/i.test(x));
-    return {
-      ax: /mihyang/i.test(m.name || "") || all.some((x) => COND.test(x)) ? 1 : 0,
-      ox: one.some((x) => COND.test(x)) ? 1 : 0,
-    };
-  };
   for (const m of synced) {
     if (m.spdBuff != null) withSkills++;
     const ls = /attack\s*speed|^spd$/i.test(String(m.leaderSkill?.attribute || "")) ? m.leaderSkill : null;
