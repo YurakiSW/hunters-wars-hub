@@ -527,29 +527,9 @@ function chipStyle(on, color) {
 
 function AddMonster({ monsters, onAdd }) {
   const [q, setQ] = useState("");
-  // Si trova un mostro anche dalla forma base (Flora, 22/12/2026): cercando
-  // "Werewolf" compaiono, sotto ogni Werewolf, le sue forme awaken (Eshir,
-  // Eshir 2A) e viceversa. Stessa famiglia + stesso elemento.
-  const list = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    if (t.length < 2) return [];
-    const hits = monsters.filter((m) => m.n.toLowerCase().includes(t));
-    const famKey = (m) => (m.f != null ? `${m.f}|${m.e}` : null);
-    const groups = new Map();
-    for (const m of monsters) { const k = famKey(m); if (k) { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); } }
-    const out = []; const seen = new Set();
-    for (const h of hits) {
-      const k = famKey(h);
-      const fam = k ? [...groups.get(k)].sort((a, b) => (a.aw ?? 0) - (b.aw ?? 0)) : [h];
-      for (const m of fam) {
-        if (seen.has(m.n)) continue;
-        seen.add(m.n);
-        out.push({ ...m, related: m !== h && !m.n.toLowerCase().includes(t) });
-      }
-      if (out.length >= 24) break;
-    }
-    return out.slice(0, 24);
-  }, [q, monsters]);
+  const list = q.trim().length >= 2
+    ? monsters.filter((m) => m.n.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 12)
+    : [];
   return (
     <div style={{ position: "relative", border: "1px dashed var(--border)", borderRadius: 8, padding: 7, minHeight: 60 }}>
       <input placeholder="+ mostro" title="Nome in inglese, almeno 2 lettere" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", fontSize: 12 }} />
@@ -559,7 +539,7 @@ function AddMonster({ monsters, onAdd }) {
             <button key={m.n} onClick={() => { onAdd(m.n); setQ(""); }}
               style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "5px 8px", background: "none", border: "none", color: "var(--text)", cursor: "pointer", textAlign: "left", fontSize: 12 }}>
               <Icon src={m.i} name={m.n} size={26} />
-              <span style={{ flex: 1 }}>{m.n}{m.aw === 0 ? <span style={{ color: "var(--text-faint)", fontSize: 10 }}> · base</span> : m.aw === 2 && !/2A/.test(m.n) ? <span style={{ color: "var(--text-faint)", fontSize: 10 }}> · 2A</span> : null}</span>
+              <span style={{ flex: 1 }}>{m.n}</span>
               <span className="f-mono" style={{ fontSize: 10, color: "var(--text-faint)" }}>{m.s ?? "?"}</span>
             </button>
           ))}
