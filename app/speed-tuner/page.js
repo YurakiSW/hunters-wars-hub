@@ -278,7 +278,7 @@ export default function SpeedTunerPage() {
                   if (full && !confirm(`Passare a ${m.label}? Le squadre si svuotano.`)) return;
                   setState({ mode: m.id, green: emptyTeam(), red: emptyTeam(), ticks: "" });
                 }}
-              >{m.label} ({m.max})</button>
+              >{m.label}</button>
             ))}
           </div>
           <div style={{ flex: 1 }} />
