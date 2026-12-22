@@ -210,6 +210,10 @@ async function fetchBaseStatsAndLeaderSkills() {
         element: m.element || null,
         // Speed tuner (21/12/2026): speed base e id delle skill.
         baseSpeed: typeof m.speed === "number" ? m.speed : null,
+        // Famiglia e livello di awakening (Flora, 22/12/2026): nello Speed
+        // Tuner cercando "Werewolf" si vedono anche Eshir ed Eshir 2A.
+        family: m.family_id ?? null,
+        awaken: typeof m.awaken_level === "number" ? m.awaken_level : null,
         skillIds: Array.isArray(m.skills) ? m.skills.map((x) => (typeof x === "object" ? x?.id : x)).filter((x) => x != null) : [],
         leaderSkill: ls
           ? { attribute: ls.attribute ?? null, amount: ls.amount ?? null, area: ls.area ?? null, element: ls.element ?? null }
@@ -295,7 +299,7 @@ export async function syncMonstersFromSwarfarm() {
   const oldTuner = new Map(); // dati speed tuner della sync precedente (ripiego)
   for (const m of await getSyncedMonsters()) {
     oldIds.add(m.com2usId);
-    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null });
+    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null, family: m.family ?? null, awaken: m.awaken ?? null });
     if (m.com2usId != null && m.baseAccuracy != null) oldByComId.set(m.com2usId, m.baseAccuracy);
   }
 
@@ -338,6 +342,8 @@ export async function syncMonstersFromSwarfarm() {
       atbOneCond: f ? !!f.atbOneCond : old.atbOneCond ?? null,
       spdBuffTurns: f ? f.spdBuffTurns ?? null : old.spdBuffTurns ?? null,
       atbOneRule: f ? f.atbOneRule ?? null : old.atbOneRule ?? null,
+      family: e?.family ?? old.family ?? null,
+      awaken: e?.awaken ?? old.awaken ?? null,
     };
   }
 
