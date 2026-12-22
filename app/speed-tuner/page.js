@@ -56,7 +56,35 @@ export default function SpeedTunerPage() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* niente */ }
   }, [state]);
 
-  const byName = useMemo(() => new Map((db?.monsters || []).map((m) => [m.n, m])), [db]);
+  // Per nome; anche il nome collab/normale unito (es. "Rigna" -> Water Ciri),
+  // così le squadre salvate prima del merge si trovano ancora.
+  const byName = useMemo(() => {
+    const map = new Map();
+    for (const m of db?.monsters || []) { map.set(m.n, m); for (const a of m.alt || []) if (!map.has(a)) map.set(a, m); }
+    return map;
+  }, [db]);
+  // Forme dello stesso mostro (Flora, 22/12/2026): stessa famiglia + stesso
+  // elemento -> base / 1A / 2A (o base / awaken). Per ogni forma si prende la
+  // voce senza "(ID …)" se ce n'è una.
+  const formsOf = useMemo(() => {
+    const groups = new Map();
+    for (const m of db?.monsters || []) {
+      if (m.f == null || m.aw == null) continue;
+      const k = `${m.f}|${m.e}`;
+      if (!groups.has(k)) groups.set(k, new Map());
+      const g = groups.get(k);
+      const cur = g.get(m.aw);
+      if (!cur || (/\(ID \d+\)$/.test(cur.n) && !/\(ID \d+\)$/.test(m.n))) g.set(m.aw, m);
+    }
+    return (m) => {
+      if (!m || m.f == null) return null;
+      const g = groups.get(`${m.f}|${m.e}`);
+      if (!g || g.size < 2) return null;
+      const has2 = g.has(2);
+      const label = (aw) => (aw === 0 ? "base" : aw === 2 ? "2A" : has2 ? "1A" : "awaken");
+      return [...g.entries()].sort((a, b) => a[0] - b[0]).map(([aw, x]) => ({ aw, label: label(aw), name: x.n, active: aw === m.aw }));
+    };
+  }, [db]);
   const byCom = useMemo(() => new Map((db?.monsters || []).filter((m) => m.c != null).map((m) => [m.c, m])), [db]);
   const [dungeons, setDungeons] = useState(null);
   const [extra, setExtra] = useState({}); // boss non giocabili: com2usId -> [nome, icona]
@@ -81,6 +109,10 @@ export default function SpeedTunerPage() {
       base: u.baseManual != null && u.baseManual !== "" ? num(u.baseManual) : m.s ?? 0,
       baseKnown: m.s != null,
       icon: m.i || u.icon || null,
+      icon2: m.ai || null, // collab unito: seconda metà dell'icona
+      altNames: m.alt || null,
+      displayName: m.n || u.name,
+      forms: u.fixedSpeed ? null : formsOf(m),
       leaderSkill: m.l ? { attribute: "Attack Speed", ...m.l } : null,
       // Speed buff a sé stesso e speed che si accumula in battaglia (da SWARFARM).
       selfBuff: u.fixedSpeed ? null : m.sb || null,
@@ -373,8 +405,17 @@ function Field({ label, w, children }) {
   );
 }
 
-function Icon({ src, name, size = 34 }) {
+function Icon({ src, src2, name, size = 34 }) {
   const [bad, setBad] = useState(false);
+  // Collab + versione normale: icona mezza e mezza, come nei counter.
+  if (src && src2) {
+    return (
+      <span title={name} style={{ width: size, height: size, borderRadius: 6, overflow: "hidden", display: "inline-flex", flexShrink: 0 }}>
+        <img src={src} alt="" width={size} height={size} style={{ width: size / 2, height: size, objectFit: "cover", objectPosition: "left" }} />
+        <img src={src2} alt="" width={size} height={size} style={{ width: size / 2, height: size, objectFit: "cover", objectPosition: "right" }} />
+      </span>
+    );
+  }
   if (!src || bad) {
     return (
       <span style={{ width: size, height: size, borderRadius: 6, background: "var(--surface-hover)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
@@ -394,10 +435,10 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
       {isLeader && <div style={{ position: "absolute", top: -9, left: 8, background: "var(--gold)", color: "#1a1206", fontSize: 9.5, fontWeight: 800, letterSpacing: ".06em", borderRadius: 4, padding: "1px 6px" }}>LEAD</div>}
       <button onClick={onRemove} title="Togli" style={{ position: "absolute", top: 2, right: 4, background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", fontSize: 13 }}>×</button>
       <div style={{ display: "flex", gap: 6, alignItems: "flex-start", marginBottom: 5, paddingRight: 10 }}>
-        <Icon src={u.icon} name={u.name} />
+        <Icon src={u.icon} src2={u.icon2} name={u.displayName} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: isLeader ? "var(--gold)" : undefined }} title={u.name}>
-            {u.name}
+            {u.displayName}
           </div>
           <div style={{ fontSize: 10, color: "var(--text-faint)" }}>{u.fixed != null ? (u.wave ? `Ondata ${u.wave}` : "Nemico del piano") : u.element || "—"}</div>
           {u.fixed == null && <div style={{ fontSize: 10, color: "var(--text-faint)" }}>
@@ -408,6 +449,18 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
           </div>}
         </div>
       </div>
+      {u.altNames?.length > 0 && <div style={{ fontSize: 9.5, color: "var(--text-faint)", marginTop: -3, marginBottom: 3 }}>anche: {u.altNames.join(", ")}</div>}
+      {/* Forme dello stesso mostro: la carta diventa quella forma, restano
+          SPD rune, Swift, buff e leader. */}
+      {u.forms && (
+        <div style={{ display: "flex", justifyContent: "center", gap: 3, marginBottom: 4 }}>
+          {u.forms.map((f) => (
+            <button key={f.aw} onClick={f.active ? undefined : () => onUnit({ name: f.name, icon: null })}
+              title={f.name}
+              style={{ ...chipStyle(f.active, "var(--violet)"), padding: "0 7px", fontSize: 9.5, lineHeight: "15px", cursor: f.active ? "default" : "pointer" }}>{f.label}</button>
+          ))}
+        </div>
+      )}
       {/* Leader = primo mostro (come in gioco): acceso sul leader, clic su
           uno spento per farlo diventare leader. Centrato nella carta. */}
       {u.fixed == null && (
@@ -528,7 +581,7 @@ function chipStyle(on, color) {
 function AddMonster({ monsters, onAdd }) {
   const [q, setQ] = useState("");
   const list = q.trim().length >= 2
-    ? monsters.filter((m) => m.n.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 12)
+    ? monsters.filter((m) => [m.n, ...(m.alt || [])].some((x) => x.toLowerCase().includes(q.trim().toLowerCase()))).slice(0, 12)
     : [];
   return (
     <div style={{ position: "relative", border: "1px dashed var(--border)", borderRadius: 8, padding: 7, minHeight: 60 }}>
@@ -538,8 +591,8 @@ function AddMonster({ monsters, onAdd }) {
           {list.map((m) => (
             <button key={m.n} onClick={() => { onAdd(m.n); setQ(""); }}
               style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "5px 8px", background: "none", border: "none", color: "var(--text)", cursor: "pointer", textAlign: "left", fontSize: 12 }}>
-              <Icon src={m.i} name={m.n} size={26} />
-              <span style={{ flex: 1 }}>{m.n}</span>
+              <Icon src={m.i} src2={m.ai} name={m.n} size={26} />
+              <span style={{ flex: 1 }}>{m.n}{m.alt?.length ? <span style={{ color: "var(--text-faint)" }}> / {m.alt.join(" / ")}</span> : null}</span>
               <span className="f-mono" style={{ fontSize: 10, color: "var(--text-faint)" }}>{m.s ?? "?"}</span>
             </button>
           ))}
@@ -625,7 +678,7 @@ function TickTable({ seg }) {
               <tr key={u.key}>
                 <td style={{ whiteSpace: "nowrap", paddingRight: 6, position: "sticky", left: 0, zIndex: 1, background: "var(--bg-soft)" }}>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                    <Icon src={u.icon} name={u.name} size={24} />
+                    <Icon src={u.icon} src2={u.icon2} name={u.displayName} size={24} />
                     {u.swift && <span title="Swift" style={{ fontSize: 9.5, fontWeight: 800, background: "var(--ember)", color: "#fff", borderRadius: 4, padding: "1px 4px" }}>S</span>}
                     <span title={getsBuff ? `Con speed buff (senza: ${fmt(u.start)})` : "Speed in battaglia"} style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE : "var(--surface)", color: blue ? "#fff" : "var(--text-muted)", border: `1px solid ${color}` }}>
                       {fmt(shown)}
@@ -688,7 +741,7 @@ function Specs({ seg }) {
         ].filter(Boolean);
         return (
           <div key={u.key}>
-            <strong style={{ color: u.team === "green" ? "var(--green)" : "var(--red)" }}>{u.name}</strong>: {bits.join(" · ")}
+            <strong style={{ color: u.team === "green" ? "var(--green)" : "var(--red)" }}>{u.displayName || u.name}</strong>: {bits.join(" · ")}
           </div>
         );
       })}

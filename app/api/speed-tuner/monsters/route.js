@@ -1,6 +1,7 @@
 import { ATB_COND } from "../../../../lib/skillFlags";
 import { NextResponse } from "next/server";
-import { getSyncedMonsters } from "../../../../lib/monsters";
+import { getSyncedMonsters, getTwins } from "../../../../lib/monsters";
+import { normalizeMonsterName } from "../../../../lib/textUtils";
 
 // Dati per lo speed tuner (21/12/2026): solo quello che serve al tool, così
 // anche il rank Accademia lo può leggere senza vedere altro del sito.
@@ -51,13 +52,32 @@ export async function GET(request) {
     const ls = /attack\s*speed|^spd$/i.test(String(m.leaderSkill?.attribute || "")) ? m.leaderSkill : null;
     monsters.push({
       n: m.name, c: m.com2usId ?? null, e: m.element || null, s: m.baseSpeed ?? null, i: m.iconUrl || null,
+      f: m.family ?? null, aw: m.awaken ?? null,
       l: ls ? { amount: ls.amount, area: ls.area, element: ls.element || null } : null,
       b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, bt: m.spdBuffTurns ?? null, or: m.atbOneRule ?? null, ...condOf(m),
     });
   }
+  // Coppie collab <-> normale (Flora, 22/12/2026): le stesse dell'Admin che
+  // fanno l'icona mezza e mezza nei counter. Nello Speed Tuner una voce sola
+  // (nome canonico), con "alt" = l'altro nome e "ai" = la sua icona. Solo
+  // coppie segnate in Admin: niente unioni "a occhio".
+  try {
+    const twins = await getTwins();
+    const byNorm = new Map(monsters.map((m) => [normalizeMonsterName(m.n), m]));
+    const drop = new Set();
+    for (const [altNorm, canonical] of Object.entries(twins || {})) {
+      const alt = byNorm.get(altNorm);
+      const can = byNorm.get(normalizeMonsterName(canonical));
+      if (!alt || !can || alt === can) continue;
+      can.alt = [...(can.alt || []), alt.n];
+      if (!can.ai && alt.i) can.ai = alt.i;
+      drop.add(alt);
+    }
+    if (drop.size) { const keep = monsters.filter((m) => !drop.has(m)); monsters.length = 0; monsters.push(...keep); }
+  } catch { /* senza coppie si mostra tutto separato, come prima */ }
   monsters.sort((a, b) => a.n.localeCompare(b.n));
   return NextResponse.json(
     { monsters, hasSpeed: monsters.some((m) => m.s != null), hasSkills: withSkills > 0 },
-    { headers: { "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=86400" } },
+    { headers: { "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300" } },
   );
 }
