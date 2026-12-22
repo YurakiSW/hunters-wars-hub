@@ -482,7 +482,12 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
       )}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, borderRadius: 6, padding: "3px 6px", background: showBlue ? BLUE_SOFT : "var(--surface)" }}>
         <span style={{ fontSize: 10, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{u.total} in gioco</span>
-        {showBlue && <strong style={{ color: BLUE, fontSize: 13 }}>{fmt(nowSpeed)}</strong>}
+        {showBlue && (
+          <span style={{ display: "inline-flex", alignItems: "baseline", gap: 4 }} title="Speed con speed buff e/o buff di Chilling">
+            <strong style={{ color: "var(--green)", fontSize: 13 }}>{fmt(nowSpeed)}</strong>
+            <span style={{ fontSize: 10, color: "var(--green)", fontWeight: 700 }}>totale</span>
+          </span>
+        )}
       </div>
       {u.defIgnoreSpd && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
     </div>
