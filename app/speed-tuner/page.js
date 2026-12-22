@@ -507,7 +507,7 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
         <input type="number" min="0" value={u.defTargetSpeed ?? ""} placeholder={enemySpeed != null ? String(Math.round(enemySpeed)) : "o speed"} title="Oppure scrivi la speed del nemico" onChange={(e) => onUnit({ defTargetSpeed: e.target.value })} style={{ width: 58, fontSize: 10, padding: "1px 3px" }} />
       </div>
       {r && <div>Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>}
-      <div style={{ color: "var(--text-faint)", fontSize: 9 }}>stima: 1% per punto di speed</div>
+      <div style={{ color: "var(--text-faint)", fontSize: 9 }}>100% della DEF con +126 di speed sul bersaglio</div>
     </div>
   );
 }
