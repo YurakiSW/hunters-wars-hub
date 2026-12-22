@@ -56,9 +56,22 @@ export async function GET(request) {
       b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, bt: m.spdBuffTurns ?? null, or: m.atbOneRule ?? null, ...condOf(m),
     });
   }
+  // Doppioni "Nome (ID n)" (Flora, 22/12/2026: "Light Werner" e "Light
+  // Werner (ID 30904)"): nel bestiario restano, ma nello Speed Tuner se il
+  // gemello senza ID ha stesso elemento, stessa speed base e stesse skill di
+  // supporto sono lo stesso mostro per la speed -> si mostra una volta sola.
+  const sig = (m) => JSON.stringify([m.e, m.s, m.b, m.a, m.d, m.o, m.sb, m.st, m.l]);
+  const byName = new Map(monsters.map((m) => [m.n, m]));
+  const shown = monsters.filter((m) => {
+    const mm = m.n.match(/^(.*) \(ID \d+\)$/);
+    if (!mm) return true;
+    const twin = byName.get(mm[1]);
+    return !(twin && sig(twin) === sig(m));
+  });
+  monsters.length = 0; monsters.push(...shown);
   monsters.sort((a, b) => a.n.localeCompare(b.n));
   return NextResponse.json(
     { monsters, hasSpeed: monsters.some((m) => m.s != null), hasSkills: withSkills > 0 },
-    { headers: { "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=86400" } },
+    { headers: { "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300" } },
   );
 }
