@@ -695,7 +695,7 @@ function TickTable({ seg }) {
                     {u.swift && <span title="Swift" style={{ fontSize: 9.5, fontWeight: 800, background: "var(--ember)", color: "#fff", borderRadius: 4, padding: "1px 4px" }}>S</span>}
                     <span title={getsBuff ? `Con speed buff (senza: ${fmt(u.start)})` : "Speed in battaglia"} style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE : "var(--surface)", color: blue ? "#fff" : "var(--text-muted)", border: `1px solid ${color}` }}>
                       {fmt(shown)}
-                      {getsBuff && <FxIcon kind="speed" title="Speed buff" fallback={<span style={{ fontSize: 10 }}>⏩</span>} />}
+                      {(getsBuff || seg.rows.get(u.key).some((c) => c.buffed)) && <FxIcon kind="speed" title={getsBuff ? "Speed buff (già al primo turno)" : "Speed buff (arriva durante la battaglia, es. se lo lancia lui)"} fallback={<span style={{ fontSize: 10 }}>⏩</span>} />}
                       {getsBar && <span title="Prende il turno anche grazie alla barra di un alleato" style={{ fontSize: 9.5, fontWeight: 800, background: "#fff", color: "#1a1626", borderRadius: 3, padding: "0 3px" }}>⤴</span>}
                       {u.chilling && chillBuffsOf(u) >= 1 && <FxIcon kind="immunity" title="Immunità" fallback={<BuffDot l="W" title="Will (Immunità)" />} />}
                       {u.chilling && chillBuffsOf(u) >= 2 && <FxIcon kind="shield" title="Shield" fallback={<BuffDot l="S" title="Shield" />} />}
