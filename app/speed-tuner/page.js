@@ -202,17 +202,11 @@ export default function SpeedTunerPage() {
       const firstTurn = (u) => firstCell(u)?.acted ?? Infinity;
       const firstBuffed = new Map(units.map((u) => [u.key, !!firstCell(u)?.buffed]));
       const boxSpeed = new Map(units.map((u) => [u.key, firstBuffed.get(u.key) ? liveSpeed(u, true) : u.start]));
-      // Regola di Roberto (23/12/2026): in cima chi lancia lo speed buff al
-      // SUO PRIMO turno (Adriana verde/rossa), nell'ordine in cui muovono:
-      // senza di loro gli altri non partirebbero. Sotto, tutti gli altri per
-      // speed (buffata se al primo turno hanno già il buff).
-      const opener = (u) => !!firstCell(u)?.used?.includes("buff");
-      const order = [...units].sort((a, b) => {
-        const oa = opener(a), ob = opener(b);
-        if (oa !== ob) return oa ? -1 : 1;
-        if (oa && ob) return firstTurn(a) - firstTurn(b);
-        return boxSpeed.get(b.key) - boxSpeed.get(a.key) || firstTurn(a) - firstTurn(b) || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1);
-      });
+      // Scaletta = ordine VERO del primo giro (Flora/Roberto, 23/12/2026):
+      // in cima chi fa #1, poi #2, #3... calcolato con buff e barre attivi o
+      // spenti come sono impostati. Chi non muove nei tick mostrati va in
+      // fondo, per speed.
+      const order = [...units].sort((a, b) => firstTurn(a) - firstTurn(b) || boxSpeed.get(b.key) - boxSpeed.get(a.key) || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1));
       // Momenti in cui chi li dà usa speed buff e barra (anche più volte, con la ricarica).
       const events = full.uses
         .filter((x) => x.tick <= cut)
