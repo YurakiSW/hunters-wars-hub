@@ -756,15 +756,17 @@ function Specs({ seg }) {
       {list.map((u) => {
         const sp = u.support || {};
         const bits = [
-          sp.buffHas && `⏩ speed buff alla squadra per ${sp.buffTurns || 2} turni${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
+          sp.buffHas && `§SPD§speed buff alla squadra per ${sp.buffTurns || 2} turni${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
           sp.atbAllPct != null && `⤴ barra ${pct(sp.atbAllPct)} a tutti${sp.atbAllCd ? ` · ricarica ${sp.atbAllCd}` : ""}${sp.atbAllCond ? " · solo a condizione" : ""}${sp.atbAll != null ? "" : " (spento)"}`,
           sp.atbOnePct != null && `➚ barra ${pct(sp.atbOnePct)} a un alleato${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
-          u.selfBuff && `⏩ speed buff a sé${u.selfBuff.cd > 1 ? ` · ricarica ${u.selfBuff.cd}` : " ogni turno"}`,
+          u.selfBuff && `§SPD§speed buff a sé${u.selfBuff.cd > 1 ? ` · ricarica ${u.selfBuff.cd}` : " ogni turno"}`,
           u.stack && `↑ +${u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} ${u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max ${u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})`,
         ].filter(Boolean);
         return (
           <div key={u.key}>
-            <strong style={{ color: u.team === "green" ? "var(--green)" : "var(--red)" }}>{u.displayName || u.name}</strong>: {bits.join(" · ")}
+            <strong style={{ color: u.team === "green" ? "var(--green)" : "var(--red)" }}>{u.displayName || u.name}</strong>: {bits.map((b, i) => (
+              <span key={i}>{i > 0 && " · "}{b.startsWith("§SPD§") ? <><FxIcon kind="speed" title="Speed buff" fallback="⏩" /> {b.slice(5)}</> : b}</span>
+            ))}
           </div>
         );
       })}
