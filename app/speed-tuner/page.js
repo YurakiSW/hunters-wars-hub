@@ -610,7 +610,9 @@ function AddMonster({ monsters, onAdd }) {
     <div style={{ position: "relative", border: "1px dashed var(--border)", borderRadius: 8, padding: 7, minHeight: 60 }}>
       <input placeholder="+ mostro" title="Nome in inglese, almeno 2 lettere" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", fontSize: 12 }} />
       {list.length > 0 && (
-        <div style={{ position: "absolute", zIndex: 20, left: 0, top: "100%", width: 240, maxHeight: 300, overflowY: "auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8 }}>
+        // Risultati DENTRO il riquadro (Flora, 23/12/2026): sopra/sotto le
+        // altre carte su telefono finivano dietro alle sezioni successive.
+        <div style={{ marginTop: 4, width: "100%", maxHeight: 300, overflowY: "auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8 }}>
           {list.map((m) => (
             <button key={m.n} onClick={() => { onAdd(m.n); setQ(""); }}
               style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "5px 8px", background: "none", border: "none", color: "var(--text)", cursor: "pointer", textAlign: "left", fontSize: 12 }}>
@@ -830,7 +832,7 @@ function DungeonPicker({ dungeons, enemyInfo, onLoad }) {
         <span style={{ position: "relative" }}>
           <input placeholder="cerca dungeon…" value={q} onChange={(e) => setQ(e.target.value)} style={{ fontSize: 11.5, padding: "2px 6px", width: 170 }} />
           {matches.length > 0 && (
-            <div style={{ position: "absolute", zIndex: 20, left: 0, top: "100%", width: 260, maxHeight: 280, overflowY: "auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8 }}>
+            <div style={{ marginTop: 4, width: "100%", maxHeight: 280, overflowY: "auto", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8 }}>
               {matches.map((x) => (
                 <button key={x.id} onClick={() => { setDId(String(x.id)); setLi(""); }}
                   style={{ display: "block", width: "100%", padding: "5px 8px", background: "none", border: "none", color: "var(--text)", cursor: "pointer", textAlign: "left", fontSize: 12 }}>
