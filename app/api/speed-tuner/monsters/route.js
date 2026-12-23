@@ -2,6 +2,9 @@ import { ATB_COND } from "../../../../lib/skillFlags";
 import { NextResponse } from "next/server";
 import { getSyncedMonsters, getTwins } from "../../../../lib/monsters";
 import { normalizeMonsterName } from "../../../../lib/textUtils";
+import { getEffectIcons } from "../../../../lib/speedTunerData";
+
+const FX_BASE = "https://swarfarm.com/static/herders/images/buffs/";
 
 // Dati per lo speed tuner (21/12/2026): solo quello che serve al tool, così
 // anche il rank Accademia lo può leggere senza vedere altro del sito.
@@ -22,6 +25,14 @@ const condOf = (m) => {
   };
 };
 
+async function fxIcons() {
+  try {
+    const fx = await getEffectIcons();
+    if (!fx) return null;
+    return { speed: fx.speed ? FX_BASE + fx.speed : null, immunity: fx.immunity ? FX_BASE + fx.immunity : null, shield: fx.shield ? FX_BASE + fx.shield : null };
+  } catch { return null; }
+}
+
 export async function GET(request) {
   // Pubblico (Speed Tuner aperto a tutti): sono solo dati di gioco da SWARFARM.
   const synced = await getSyncedMonsters();
@@ -39,6 +50,14 @@ export async function GET(request) {
     }));
     list.sort((a, b) => a.nome.localeCompare(b.nome));
     return NextResponse.json({ totale: list.length, mostri: list });
+  }
+  // Controllo icone effetti: ?effects=1 elenca nomi, file e indirizzi.
+  if (new URL(request.url).searchParams.get("effects")) {
+    const fx = await getEffectIcons();
+    return NextResponse.json({
+      scelte: fx ? { speed: fx.speed && FX_BASE + fx.speed, immunity: fx.immunity && FX_BASE + fx.immunity, shield: fx.shield && FX_BASE + fx.shield } : null,
+      tutti: (fx?.raw || []).map(([n, f, b]) => ({ nome: n, buff: !!b, icona: FX_BASE + f })),
+    });
   }
   if (new URL(request.url).searchParams.get("selfspeed")) {
     const list = synced.filter((m) => m.selfSpd?.length).map((m) => ({ nome: m.name, speedBase: m.baseSpeed ?? null, skill: m.selfSpd }));
@@ -77,7 +96,7 @@ export async function GET(request) {
   } catch { /* senza coppie si mostra tutto separato, come prima */ }
   monsters.sort((a, b) => a.n.localeCompare(b.n));
   return NextResponse.json(
-    { monsters, hasSpeed: monsters.some((m) => m.s != null), hasSkills: withSkills > 0 },
+    { monsters, hasSpeed: monsters.some((m) => m.s != null), hasSkills: withSkills > 0, fx: await fxIcons() },
     { headers: { "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300" } },
   );
 }

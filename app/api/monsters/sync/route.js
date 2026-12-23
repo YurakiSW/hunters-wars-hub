@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { flagsFromSkill, mergeFlags } from "../../../../lib/skillFlags";
-import { setDungeonsForSpeedTuner } from "../../../../lib/speedTunerData";
+import { setDungeonsForSpeedTuner, setEffectIcons } from "../../../../lib/speedTunerData";
 import { redis } from "../../../../lib/redis";
 
 export const maxDuration = 300;
@@ -291,6 +291,22 @@ export async function syncMonstersFromSwarfarm() {
   // Dungeon dello Speed Tuner in parallelo alle verifiche 2A (servono solo
   // gli id dei mostri, già noti qui); il risultato si aspetta alla fine.
   const dungeonsPromise = syncDungeonsForSpeedTuner(new Set(raws.map((m) => m.com2usId))).catch(() => ({ ok: false }));
+  // Icone degli effetti (speed buff, Immunity, Shield) per lo Speed Tuner.
+  // Se swarfarm non risponde si tengono quelle di prima.
+  const effectsPromise = (async () => {
+    const { results, ok } = await fetchAllPages(`${SWARFARM_BASE}/api/v2/skill-effects/?format=json&page_size=500`, 500, 10);
+    if (!ok || !results.length) return { ok: false };
+    const raw = results.filter((e) => e?.icon_filename).map((e) => [e.name, e.icon_filename, e.is_buff ? 1 : 0]);
+    const pick = (re, not) => (raw.find(([n, , b]) => b && re.test(n) && !(not && not.test(n))) || [])[1] || null;
+    const icons = {
+      raw,
+      speed: pick(/attack\s*speed|atk\s*spd/i, /decrease|slow/i),
+      immunity: pick(/immunity/i),
+      shield: pick(/shield/i, /break|reflect/i),
+    };
+    await setEffectIcons(icons);
+    return { ok: true, effects: raw.length, speed: !!icons.speed, immunity: !!icons.immunity, shield: !!icons.shield };
+  })().catch(() => ({ ok: false }));
 
   // Valori già salvati da una sincronizzazione precedente: si usano come
   // ripiego per i mostri che la v2 non dovesse restituire.
@@ -419,9 +435,11 @@ export async function syncMonstersFromSwarfarm() {
   await setSyncedMonsters(finalList);
   let dungeonsResult = { ok: false };
   try { dungeonsResult = await dungeonsPromise; } catch { /* i mostri sono già salvati */ }
+  let effectsResult = { ok: false };
+  try { effectsResult = await effectsPromise; } catch { /* solo icone */ }
   const newSinceLastSync = finalList.filter((m) => !oldIds.has(m.com2usId)).map((m) => ({ name: m.name, com2usId: m.com2usId }));
   await setNewMonstersSinceLastSync(newSinceLastSync);
-  return { count: finalList.length, dungeonsForSpeedTuner: dungeonsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
+  return { count: finalList.length, dungeonsForSpeedTuner: dungeonsResult, effectIcons: effectsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
 }
 
 export async function GET(request) {

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
@@ -33,6 +33,17 @@ const num = (v) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x
 const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
 let keySeq = 1;
 const newKey = () => `u${Date.now().toString(36)}${keySeq++}`;
+
+// Icone degli effetti del gioco (da SWARFARM, vedi sync): speed buff,
+// Immunity, Shield. Se un'icona manca o non si carica resta il simbolo/lettera.
+const FxCtx = createContext(null);
+function FxIcon({ kind, fallback, title, size = 13 }) {
+  const fx = useContext(FxCtx);
+  const [bad, setBad] = useState(false);
+  const src = fx?.[kind];
+  if (!src || bad) return fallback;
+  return <img src={src} alt={title || kind} title={title} width={size} height={size} onError={() => setBad(true)} style={{ verticalAlign: "middle", borderRadius: 2, flexShrink: 0 }} />;
+}
 
 export default function SpeedTunerPage() {
   const router = useRouter();
@@ -281,6 +292,7 @@ export default function SpeedTunerPage() {
   const enemyOf = (tid) => (tid === "green" ? "red" : "green");
 
   return (
+    <FxCtx.Provider value={db?.fx || null}>
     <div>
       {user ? <Header user={user} /> : (
         <div style={{ borderBottom: "1px solid var(--border-soft)", background: "var(--bg-soft)", padding: "10px 20px", display: "flex", alignItems: "center", gap: 10 }}>
@@ -360,6 +372,7 @@ export default function SpeedTunerPage() {
         <Timeline sim={sim} ticks={state.ticks} onTicks={(v) => setState((s) => ({ ...s, ticks: v }))} />
       </div>
     </div>
+    </FxCtx.Provider>
   );
 }
 
@@ -522,7 +535,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
       </>)}
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
         {hasBuffGiver && (
-          <button onClick={() => onUnit({ receivesBuff: !u.receivesBuff })} style={{ ...chipStyle(u.receivesBuff, BLUE), flex: 1, whiteSpace: "nowrap" }}>⏩ Speed buff</button>
+          <button onClick={() => onUnit({ receivesBuff: !u.receivesBuff })} style={{ ...chipStyle(u.receivesBuff, BLUE), flex: 1, whiteSpace: "nowrap" }}><FxIcon kind="speed" title="Speed buff" size={14} fallback="⏩" /> Speed buff</button>
         )}
       </div>
       {u.chilling && (
@@ -682,10 +695,10 @@ function TickTable({ seg }) {
                     {u.swift && <span title="Swift" style={{ fontSize: 9.5, fontWeight: 800, background: "var(--ember)", color: "#fff", borderRadius: 4, padding: "1px 4px" }}>S</span>}
                     <span title={getsBuff ? `Con speed buff (senza: ${fmt(u.start)})` : "Speed in battaglia"} style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE : "var(--surface)", color: blue ? "#fff" : "var(--text-muted)", border: `1px solid ${color}` }}>
                       {fmt(shown)}
-                      {getsBuff && <span style={{ fontSize: 10 }}>⏩</span>}
+                      {getsBuff && <FxIcon kind="speed" title="Speed buff" fallback={<span style={{ fontSize: 10 }}>⏩</span>} />}
                       {getsBar && <span title="Prende il turno anche grazie alla barra di un alleato" style={{ fontSize: 9.5, fontWeight: 800, background: "#fff", color: "#1a1626", borderRadius: 3, padding: "0 3px" }}>⤴</span>}
-                      {u.chilling && chillBuffsOf(u) >= 1 && <BuffDot l="W" title="Will (Immunità)" />}
-                      {u.chilling && chillBuffsOf(u) >= 2 && <BuffDot l="S" title="Shield" />}
+                      {u.chilling && chillBuffsOf(u) >= 1 && <FxIcon kind="immunity" title="Immunità" fallback={<BuffDot l="W" title="Will (Immunità)" />} />}
+                      {u.chilling && chillBuffsOf(u) >= 2 && <FxIcon kind="shield" title="Shield" fallback={<BuffDot l="S" title="Shield" />} />}
                       {u.chilling && chillBuffsOf(u) > 2 && <BuffDot l={`+${chillBuffsOf(u) - 2}`} title="Altri buff in testa" />}
                     </span>
                   </span>
@@ -707,7 +720,7 @@ function TickTable({ seg }) {
         </tbody>
       </table>
       <div style={{ fontSize: 10.5, color: "var(--text-faint)", marginTop: 6, display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <span><b style={{ color: BLUE }}>⏩</b> sotto #: dà lo speed buff · in una cella: lo riceve</span>
+        <span><FxIcon kind="speed" title="Speed buff" fallback={<b style={{ color: BLUE }}>⏩</b>} /> sotto #: dà lo speed buff · in una cella: lo riceve</span>
         <span><b style={{ color: "var(--gold)" }}>⤴</b> dà barra a tutti · <b style={{ color: "var(--gold)" }}>➚</b> a un alleato</span>
         <span><b style={{ color: "#fff" }}>+30</b> barra ricevuta</span>
         <span><b>cd2</b> skill di supporto in ricarica (pronta tra 2 turni)</span>
@@ -751,10 +764,10 @@ function Specs({ seg }) {
 
 function cellNote(c) {
   const bits = [];
-  if (c.used) bits.push(<span key="u">{c.used.map((k) => USED_ICON[k]).join("")}</span>);
+  if (c.used) bits.push(<span key="u" style={{ display: "inline-flex", gap: 1 }}>{c.used.map((k, i) => k === "buff" ? <FxIcon key={i} kind="speed" title="Dà lo speed buff" size={10} fallback={<span>⏩</span>} /> : <span key={i}>{USED_ICON[k]}</span>)}</span>);
   if (c.cdLeft) bits.push(<span key="c" style={{ opacity: 0.8 }}>cd{c.cdLeft}</span>);
   if (c.barIn) bits.push(<span key="b" style={{ color: "#fff" }}>+{Math.round(c.barIn)}</span>);
-  if (c.buffIn) bits.push(<span key="f" style={{ color: "#8fb8ff" }}>⏩</span>);
+  if (c.buffIn) bits.push(<FxIcon key="f" kind="speed" title="Riceve lo speed buff" size={10} fallback={<span style={{ color: "#8fb8ff" }}>⏩</span>} />);
   if (!bits.length) return null;
   return <div style={{ fontSize: 8.5, lineHeight: 1, marginTop: 1, display: "flex", gap: 2, justifyContent: "center", whiteSpace: "nowrap" }}>{bits}</div>;
 }
