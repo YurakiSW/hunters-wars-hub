@@ -477,6 +477,62 @@ function UsageTab() {
           </tbody>
         </table>
       )}
+      <SpeedTunerUsage />
+    </div>
+  );
+}
+
+// Utilizzo dello Speed Tuner (Flora, 24/12/2026): ultimi 30 giorni, membri
+// loggati con nome e numero, esterni solo numeri.
+function SpeedTunerUsage() {
+  const [d, setD] = useState(null);
+  useEffect(() => { fetch("/api/admin/speed-tuner-stats").then((r) => r.json()).then(setD).catch(() => setD({ rows: [], members: [] })); }, []);
+  if (!d) return <p style={{ color: "var(--text-faint)" }}>Caricamento Speed Tuner...</p>;
+  const rows = d.rows || [];
+  const sum = (f) => rows.reduce((a, r) => a + f(r), 0);
+  const th = { textAlign: "left", padding: 6 };
+  const td = { padding: 6 };
+  return (
+    <div style={{ marginTop: 28 }}>
+      <h3 style={{ marginBottom: 6 }}>Speed Tuner — ultimi 30 giorni</h3>
+      <p style={{ fontSize: 12.5, color: "var(--text-faint)", marginBottom: 10 }}>
+        Traccia dal 24/12/2026. "Aperture" = volte che la pagina è stata aperta; "unici" = persone diverse nel giorno.
+        Esterni = senza login (Accademia, chi ha il link): solo numeri, nessun dato personale.
+      </p>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+        {[["Aperture membri", sum((r) => r.opensIn)], ["Aperture esterni", sum((r) => r.opensExt)], ["Siege", sum((r) => r.modes.siege)], ["Arena", sum((r) => r.modes.arena)], ["Dungeon", sum((r) => r.modes.dungeon)]].map(([l, v]) => (
+          <div key={l} style={{ background: "var(--bg-soft)", borderRadius: 8, padding: "8px 12px", minWidth: 110 }}>
+            <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>{l}</div>
+            <div style={{ fontSize: 20, fontWeight: 700 }}>{v}</div>
+          </div>
+        ))}
+      </div>
+      <h4 style={{ margin: "6px 0" }}>Membri che lo usano</h4>
+      {d.members?.length ? (
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 16 }}>
+          <thead><tr style={{ background: "var(--bg-soft)" }}><th style={th}>Nickname</th><th style={th}>Aperture totali</th><th style={th}>Ultima volta</th></tr></thead>
+          <tbody>{d.members.map((m) => (
+            <tr key={m.nickname} style={{ borderTop: "1px solid var(--border-soft)" }}>
+              <td style={td}>{m.nickname}</td><td style={td}>{m.total}</td><td style={td}>{m.lastAt ? dataOraIt(m.lastAt) : "—"}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ) : <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Ancora nessun membro.</p>}
+      <h4 style={{ margin: "6px 0" }}>Giorno per giorno</h4>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+        <thead><tr style={{ background: "var(--bg-soft)" }}>
+          <th style={th}>Giorno</th><th style={th}>Membri (aperture / unici)</th><th style={th}>Esterni (aperture / unici)</th><th style={th}>Siege / Arena / Dungeon</th><th style={th}>Chi</th>
+        </tr></thead>
+        <tbody>{rows.filter((r) => r.opensIn || r.opensExt).map((r) => (
+          <tr key={r.day} style={{ borderTop: "1px solid var(--border-soft)" }}>
+            <td style={td}>{r.day.split("-").reverse().join("/")}</td>
+            <td style={td}>{r.opensIn} / {r.uniqIn}</td>
+            <td style={td}>{r.opensExt} / {r.uniqExt}</td>
+            <td style={td}>{r.modes.siege} / {r.modes.arena} / {r.modes.dungeon}</td>
+            <td style={{ ...td, color: "var(--text-muted)" }}>{Object.entries(r.who).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ") || "—"}</td>
+          </tr>
+        ))}</tbody>
+      </table>
     </div>
   );
 }

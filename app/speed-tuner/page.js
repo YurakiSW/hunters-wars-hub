@@ -55,6 +55,14 @@ export default function SpeedTunerPage() {
   useEffect(() => {
     // Pagina pubblica: chi non ha un account la usa lo stesso (senza menu del sito).
     fetch("/api/me").then((r) => r.json()).then((d) => setUser(d.user && d.user.status === "approved" ? d.user : false)).catch(() => setUser(false));
+    // Conteggio utilizzo per l'Admin: una chiamata, senza aspettarla; se
+    // fallisce non succede niente. Codice anonimo del browser per contare gli
+    // esterni una volta sola (niente dati personali).
+    try {
+      let vid = localStorage.getItem("hwh_st_vid");
+      if (!vid) { vid = (crypto.randomUUID?.() || String(Math.random()).slice(2)).replace(/[^\w-]/g, "").slice(0, 36); localStorage.setItem("hwh_st_vid", vid); }
+      fetch("/api/speed-tuner/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ev: "open", vid }), keepalive: true }).catch(() => {});
+    } catch { /* niente */ }
     fetch("/api/speed-tuner/monsters").then((r) => r.json()).then((d) => setDb(d.monsters ? d : { monsters: [], hasSkills: false }));
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -325,6 +333,7 @@ export default function SpeedTunerPage() {
                   const full = state.green.units.length || state.red.units.length;
                   if (full && !confirm(`Passare a ${m.label}? Le squadre si svuotano.`)) return;
                   setState({ mode: m.id, green: emptyTeam(), red: emptyTeam(), ticks: "" });
+                  try { fetch("/api/speed-tuner/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ev: "mode", mode: m.id }), keepalive: true }).catch(() => {}); } catch { /* niente */ }
                 }}
               >{m.label}</button>
             ))}
