@@ -27,7 +27,8 @@ export default function DefBuildsPage() {
   const [user, setUser] = useState(null);
   const [data, setData] = useState(null);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(null);       // scheda aperta in dettaglio
+  const [open, setOpen] = useState(null);       // scheda aperta in dettaglio (la build scelta)
+  const [openGroup, setOpenGroup] = useState(null); // tutte le build dello stesso team
   const [editing, setEditing] = useState(null); // scheda in modifica
   const [deleting, setDeleting] = useState(null);
   const [view, setView] = useState("live");   // "live" = difese attive, "archive" = eliminate in gioco
@@ -61,17 +62,30 @@ export default function DefBuildsPage() {
   const normal = cards.filter((c) => !c.proposalFor);
   const manualById = new Map(data.cards.map((c) => [c.id, c]));
 
+  // Una scheda per team (Flora, 24/12/2026): stessi mostri + stesso leader.
+  // Le build diverse (set da 4 diversi) stanno DENTRO la scheda e si scelgono
+  // con i tastini; si apre sulla build con il WR migliore.
+  const wr = (c) => (c.total ? c.w / c.total : 0);
+  const groupMap = new Map();
+  for (const c of normal) {
+    const k = c.teamKey || c.monsters.join("|");
+    if (!groupMap.has(k)) groupMap.set(k, []);
+    groupMap.get(k).push(c);
+  }
+  const groups = [...groupMap.values()].map((g) => g.sort((a, b) => wr(b) - wr(a) || b.total - a.total));
+  function openCard(c, group) { setOpen(c); setOpenGroup(group && group.length > 1 ? group : null); }
+
   async function decide(card, choice) {
     await fetch(`/api/def-builds/${card.id}/decide`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ choice }),
     });
-    setOpen(null);
+    setOpen(null); setOpenGroup(null);
     reload();
   }
   async function confirmDelete() {
     await fetch(`/api/def-builds/${deleting.id}`, { method: "DELETE" });
     setDeleting(null);
-    setOpen(null);
+    setOpen(null); setOpenGroup(null);
     reload();
   }
 
@@ -94,7 +108,7 @@ export default function DefBuildsPage() {
           </p>
         )}
         {!archive && <p style={{ color: "var(--text-muted)", fontSize: 12.5, margin: "0 0 18px", maxWidth: 720 }}>
-          Per ogni squadra di difesa, la copia con il miglior win rate tra quelle della gilda e come è runata. Le varianti con un leader diverso, o con un set da 4 pezzi diverso su un mostro, sono schede diverse. Compaiono solo le difese con almeno il 20% di win rate (calcolato su tutte le battaglie raccolte nella stagione).
+          Per ogni squadra di difesa, la copia con il miglior win rate tra quelle della gilda e come è runata. Le varianti con un leader diverso sono schede diverse; le build con set da 4 pezzi diversi stanno nella stessa scheda e si scelgono dentro (si apre sulla migliore). Compaiono solo le difese con almeno il 20% di win rate (calcolato su tutte le battaglie raccolte nella stagione).
         </p>}
 
         {!archive && canManage && proposals.length > 0 && (
@@ -105,26 +119,27 @@ export default function DefBuildsPage() {
             </p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {proposals.map((p) => (
-                <button key={p.id} className="btn btn-ghost" onClick={() => setOpen(p)}>{p.monsters.join(" / ")}</button>
+                <button key={p.id} className="btn btn-ghost" onClick={() => openCard(p, null)}>{p.monsters.join(" / ")}</button>
               ))}
             </div>
           </div>
         )}
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
-          {[...proposals, ...normal].map((c) => {
+          {[...proposals.map((p) => [p]), ...groups].map((group) => {
+            const c = group[0];
             const isProp = !!c.proposalFor;
             const accent = isProp ? "var(--gold)" : c.source === "manual" ? "var(--violet)" : "var(--blue, var(--violet))";
             return (
               <div
                 key={c.id}
                 className="card"
-                onClick={() => setOpen(c)}
+                onClick={() => openCard(c, group)}
                 style={{ position: "relative", cursor: "pointer", borderTop: `1.5px solid ${accent}`, boxShadow: `0 0 22px -10px ${accent}`, transition: "transform .12s" }}
                 onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-2px)"; }}
                 onMouseLeave={(e) => { e.currentTarget.style.transform = "translateY(0)"; }}
               >
-                {canManage && !archive && (
+                {canManage && !archive && group.length === 1 && (
                   <button
                     className="btn btn-ghost"
                     title="Elimina questa scheda"
@@ -143,25 +158,32 @@ export default function DefBuildsPage() {
                 </div>
                 <div className="f-display" style={{ fontSize: 16, marginBottom: 6 }}>{c.monsters.join(" / ")}</div>
                 <div className="f-mono" style={{ fontSize: 12, color: "var(--text)", marginBottom: 6 }}>
-                  WR {pct(c.w, c.total)}
+                  {group.length > 1 ? "WR migliore " : "WR "}{pct(c.w, c.total)}
                   {c.few && <span style={{ color: "var(--ember)" }}> · poche battaglie</span>}
                 </div>
-                {c.buildLabel && c.buildLabel.replace(/[—/ ]/g, "") !== "" && (
+                {group.length > 1 && (
+                  <div style={{ marginBottom: 6 }}>
+                    <span className="badge" style={{ background: "var(--violet-soft, rgba(140,120,220,.18))", color: "var(--violet)" }}>{group.length} build</span>
+                  </div>
+                )}
+                {group.length === 1 && c.buildLabel && c.buildLabel.replace(/[—/ ]/g, "") !== "" && (
                   <div className="f-mono" style={{ fontSize: 11, color: "var(--text-dim, var(--text-faint))", marginBottom: 6 }}>
                     set 4: {c.buildLabel}
                   </div>
                 )}
-                <div className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 8 }}>
-                  di {c.owner || "?"} · rune del {fmtDate(c.capturedAt)}
-                </div>
-                {c.sharedWR && (
+                {group.length === 1 && (
+                  <div className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 8 }}>
+                    di {c.owner || "?"} · rune del {fmtDate(c.capturedAt)}
+                  </div>
+                )}
+                {group.length === 1 && c.sharedWR && (
                   <div className="f-mono" style={{ fontSize: 10.5, color: "var(--ember)", marginBottom: 6 }}>
                     WR condiviso con un'altra build dello stesso giocatore
                   </div>
                 )}
                 {archive && <span className="badge badge-pending">Archiviata il {fmtDate(c.archivedAt).split(" ")[0]}</span>}
                 {isProp && <span className="badge badge-pending">Proposta automatica</span>}
-                {!isProp && c.source === "manual" && <span className="badge badge-approved">Modificata a mano</span>}
+                {!isProp && group.some((x) => x.source === "manual") && <span className="badge badge-approved">Modificata a mano</span>}
               </div>
             );
           })}
@@ -194,7 +216,26 @@ export default function DefBuildsPage() {
       </div>
 
       {open && (
-        <Modal title={open.monsters.join(" / ")} onClose={() => setOpen(null)} wide>
+        <Modal title={open.monsters.join(" / ")} onClose={() => { setOpen(null); setOpenGroup(null); }} wide>
+          {openGroup && (
+            <div style={{ marginBottom: 12 }}>
+              <div className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 6 }}>Scegli la build ({openGroup.length})</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                {openGroup.map((b) => {
+                  const on = b.id === open.id;
+                  const label = b.buildLabel && b.buildLabel.replace(/[—/ ]/g, "") !== "" ? b.buildLabel : "set da 4 non rilevato";
+                  return (
+                    <button key={b.id} onClick={() => setOpen(b)}
+                      className={`btn ${on ? "btn-gold" : "btn-ghost"}`}
+                      style={{ display: "flex", justifyContent: "space-between", gap: 10, textAlign: "left", width: "100%" }}>
+                      <span>{label}{b.source === "manual" ? " · a mano" : ""}</span>
+                      <span className="f-mono">{pct(b.w, b.total)} · {b.owner || "?"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="f-mono" style={{ fontSize: 12, color: "var(--text)", marginBottom: 4 }}>
             WR {pct(open.w, open.total)} · {open.w} vinte su {open.total}
             {open.few && <span style={{ color: "var(--ember)" }}> · poche battaglie</span>}
@@ -239,7 +280,7 @@ export default function DefBuildsPage() {
 
           {canManage && !open.archived && (
             <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-              <button className="btn btn-ghost" onClick={() => { setEditing(open); setOpen(null); }}>✎ Modifica</button>
+              <button className="btn btn-ghost" onClick={() => { setEditing(open); setOpen(null); setOpenGroup(null); }}>✎ Modifica</button>
               <button className="btn btn-ghost" onClick={() => setDeleting(open)}>🗑 Elimina</button>
             </div>
           )}
