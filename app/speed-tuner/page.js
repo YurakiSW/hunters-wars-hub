@@ -407,8 +407,8 @@ export default function SpeedTunerPage() {
               <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }} title="Chiudi: la timeline torna senza effetti negativi"
                 onClick={() => setState((s) => ({ ...s, effects: false }))}>Chiudi extra</button>
             </div>
-            <div style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 8 }}>
-              Accendi un effetto per vedere nella timeline cosa succede <b>se entra</b>. La % è la probabilità che entri: probabilità della skill × (100% − resistenza), resistenza = RES del bersaglio − ACC di chi lancia (minimo 15%).
+            <div style={{ fontSize: 10, color: "var(--text-faint)", marginBottom: 6 }}>
+              Acceso = la timeline mostra cosa succede <b>se entra</b>. % = skill × (100% − resistenza); resistenza = RES bersaglio − ACC (min 15%).
             </div>
             {TEAMS.filter((t) => t.id === "green" || state.mode === "dungeon" || state.redOpen).map((t) => {
               const list = computed[t.id].units.filter((u) => u.fixed == null);
@@ -416,12 +416,12 @@ export default function SpeedTunerPage() {
               return (
                 <div key={t.id} style={{ marginBottom: 10 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: t.color, marginBottom: 4 }}>{t.label}</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 8 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 6 }}>
                     {list.map((u) => (
-                      <div key={u.key} style={{ border: `1px solid ${t.color}`, borderRadius: 8, padding: 7, background: "var(--bg-soft)" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <Icon src={u.icon} src2={u.icon2} name={u.displayName} size={22} />
-                          <span style={{ fontSize: 12, fontWeight: 700 }}>{u.displayName}</span>
+                      <div key={u.key} style={{ border: `1px solid ${t.color}`, borderRadius: 7, padding: 5, background: "var(--bg-soft)" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          <Icon src={u.icon} src2={u.icon2} name={u.displayName} size={18} />
+                          <span style={{ fontSize: 11, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.displayName}</span>
                         </div>
                         <EffectsRow u={u} enemies={computed[enemyOf(t.id)]} foeLabel={t.id === "green" ? "Red" : "Green"} onUnit={(p) => setUnit(t.id, u.key, p)} />
                       </div>
@@ -631,13 +631,13 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
   const setArr = (key, i, v) => { const a = [...(u[key] || [])]; a[i] = v; onUnit({ [key]: a }); };
   const small = { fontSize: 10, color: "var(--text-faint)" };
   return (
-    <div style={{ marginTop: 6, borderTop: "1px dashed var(--border)", paddingTop: 5 }}>
-      <div style={{ display: "flex", gap: 6 }}>
-        <label style={{ flex: 1, ...small }}>ACC %
-          <input type="number" min={0} max={100} value={u.acc ?? ""} placeholder="0" onChange={(e) => onUnit({ acc: e.target.value })} style={{ width: "100%" }} />
+    <div style={{ marginTop: 4 }}>
+      <div style={{ display: "flex", gap: 4 }}>
+        <label style={{ flex: 1, ...small, display: "flex", alignItems: "center", gap: 3 }}>ACC
+          <input type="number" min={0} max={100} value={u.acc ?? ""} placeholder="0" onChange={(e) => onUnit({ acc: e.target.value })} style={{ width: "100%", padding: "1px 4px", fontSize: 11, height: 22 }} />
         </label>
-        <label style={{ flex: 1, ...small }}>RES %
-          <input type="number" min={0} max={100} value={u.res ?? ""} placeholder="100" onChange={(e) => onUnit({ res: e.target.value })} style={{ width: "100%" }} />
+        <label style={{ flex: 1, ...small, display: "flex", alignItems: "center", gap: 3 }}>RES
+          <input type="number" min={0} max={100} value={u.res ?? ""} placeholder="100" onChange={(e) => onUnit({ res: e.target.value })} style={{ width: "100%", padding: "1px 4px", fontSize: 11, height: 22 }} />
         </label>
       </div>
       {(() => {
@@ -646,14 +646,14 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
         const tgt = foes.find((f) => f.key === tgtKey);
         const p = landChance({ chance: 25, hits: 1, resist: true }, u.acc === "" || u.acc == null ? 0 : u.acc, tgt ? (tgt.res === "" || tgt.res == null ? 100 : tgt.res) : 100);
         return (
-          <div style={{ marginTop: 5 }}>
+          <div style={{ marginTop: 3 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-              <button onClick={() => onUnit({ despair: !u.despair })} style={{ ...chipStyle(!!u.despair, "var(--red)"), padding: "1px 8px" }}
+              <button onClick={() => onUnit({ despair: !u.despair })} style={{ ...chipStyle(!!u.despair, "var(--red)"), padding: "0 7px", fontSize: 10 }}
                 title="Set Despair: 25% di stun a ogni attacco (passa dalla resistenza). Accendilo se il mostro monta Despair: la timeline mostra lo stun se entra, a ogni suo turno.">Despair</button>
               <span style={{ fontSize: 11, fontWeight: 700, color: p >= 0.6 ? "var(--green)" : p >= 0.3 ? "var(--gold)" : "var(--red)" }}>{Math.round(p * 100)}%</span>
             </div>
             {u.despair && foes.length > 0 && (
-              <select value={tgtKey} onChange={(e) => onUnit({ despairTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%", marginTop: 2 }}>
+              <select value={tgtKey} onChange={(e) => onUnit({ despairTarget: e.target.value })} style={{ fontSize: 10, padding: "0 3px", width: "100%", marginTop: 2, height: 20 }}>
                 {foes.map((f) => <option key={f.key} value={f.key}>bersaglio ({foeLabel}): {f.displayName || f.name}</option>)}
               </select>
             )}
@@ -667,9 +667,9 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
         const p = landChance(h, u.acc === "" || u.acc == null ? 0 : u.acc, tgt ? (tgt.res === "" || tgt.res == null ? 100 : tgt.res) : 100);
         const label = h.kind === "stun" ? `Stun${h.turns > 1 ? ` ${h.turns}t` : ""}` : `Barra −${h.pct >= 100 ? "100" : h.pct}%`;
         return (
-          <div key={h.id} style={{ marginTop: 5 }}>
+          <div key={h.id} style={{ marginTop: 3 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-              <button onClick={() => setArr("hxOn", h.id, !on)} style={{ ...chipStyle(on, "var(--red)"), padding: "1px 8px" }}
+              <button onClick={() => setArr("hxOn", h.id, !on)} style={{ ...chipStyle(on, "var(--red)"), padding: "0 7px", fontSize: 10 }}
                 title={`${h.kind === "stun" ? "Stun" : "Pushback"}${h.aoe ? " a tutti i nemici" : ""} · probabilità della skill ${h.chance}%${h.hits > 1 ? ` × ${h.hits} colpi` : ""}${h.resist ? "" : " · ignora la resistenza"}${h.cond ? " · solo a una condizione" : ""}${h.cd ? ` · ricarica ${h.cd}` : ""}. Acceso = la timeline mostra cosa succede se entra.`}>
                 {label}{h.aoe ? " (tutti)" : ""}
               </button>
@@ -677,7 +677,7 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
               {h.cond && <span style={small}>cond.</span>}
             </div>
             {!h.aoe && foes.length > 0 && (
-              <select value={tgtKey} onChange={(e) => setArr("hxTarget", h.id, e.target.value)} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%", marginTop: 2 }}>
+              <select value={tgtKey} onChange={(e) => setArr("hxTarget", h.id, e.target.value)} style={{ fontSize: 10, padding: "0 3px", width: "100%", marginTop: 2, height: 20 }}>
                 {foes.map((f) => <option key={f.key} value={f.key}>bersaglio ({foeLabel}): {f.displayName || f.name}</option>)}
               </select>
             )}
@@ -849,13 +849,15 @@ function TickTable({ seg }) {
           })}
         </tbody>
       </table>
-      <div style={{ fontSize: 10.5, color: "var(--text-faint)", marginTop: 6, display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <span><FxIcon kind="speed" title="Speed buff" fallback={<b style={{ color: BLUE }}>⏩</b>} /> sotto #: dà lo speed buff · in una cella: lo riceve</span>
-        <span><b style={{ color: "var(--gold)" }}>⤴</b> dà barra a tutti · <b style={{ color: "var(--gold)" }}>➚</b> a un alleato</span>
+      {/* Legenda compatta (Flora, 25/12/2026): tutto su poche righe. */}
+      <div style={{ fontSize: 10, lineHeight: 1.35, color: "var(--text-faint)", marginTop: 5, display: "flex", gap: "2px 10px", flexWrap: "wrap" }}>
+        <span><FxIcon kind="speed" title="Speed buff" size={10} fallback={<b style={{ color: BLUE }}>⏩</b>} /> dà/riceve speed buff</span>
+        <span><b style={{ color: "var(--gold)" }}>⤴</b> barra a tutti · <b style={{ color: "var(--gold)" }}>➚</b> a uno</span>
         <span><b style={{ color: "#fff" }}>+30</b> barra ricevuta</span>
-        <span><b>cd2</b> skill di supporto in ricarica (pronta tra 2 turni)</span>
-        <span>bordo bianco: turno preso grazie alla barra</span>
-        <span>riga blu sotto: speed buff attivo</span>
+        <span><b>cd2</b> ricarica</span>
+        <span>bordo bianco: turno grazie alla barra</span>
+        <span>riga blu: buff attivo</span>
+        <span style={{ color: "#ff8a8a" }}>−30 / stun / salta: effetti negativi (se entrano)</span>
       </div>
       <Specs seg={seg} />
     </div>
