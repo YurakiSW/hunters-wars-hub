@@ -65,6 +65,7 @@ export default function ChristmasDecor() {
   return (
     <>
       <SantaFlyby />
+      <ChristmasScene />
       <canvas ref={ref} aria-hidden="true" style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 30 }} />
       {/* Cumulo di neve sul fondo dello schermo: basso e "trasparente" ai clic. */}
       <svg aria-hidden="true" viewBox="0 0 1200 60" preserveAspectRatio="none" style={{ position: "fixed", left: 0, bottom: 0, width: "100%", height: 26, pointerEvents: "none", zIndex: 29 }}>
@@ -218,15 +219,18 @@ function SantaFlyby() {
   const [run, setRun] = useState(null); // parametri del passaggio in corso
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let lastDur = 0;
+    const run0 = () => { const d = lastDur; lastDur = 0; return d; };
     let t = setTimeout(function next() {
       if (!document.hidden) {
-        const scale = 0.5 + Math.random() * 1.8;              // lontano … vicino
+        const scale = 0.4 + Math.random() * 2.2;              // lontano … vicino
         const ltr = Math.random() < 0.5;
-        const y0 = 5 + Math.random() * 45, y1 = Math.max(3, Math.min(70, y0 + (Math.random() * 34 - 17)));
-        setRun({ id: Date.now(), scale, ltr, y0, y1, dur: 14000 / Math.sqrt(scale) });
+        const y0 = 4 + Math.random() * 62, y1 = Math.max(3, Math.min(75, y0 + (Math.random() * 40 - 20)));
+        lastDur = 14000 / Math.sqrt(scale);
+        setRun({ id: Date.now(), scale, ltr, y0, y1, dur: lastDur });
       }
-      t = setTimeout(next, 40000 + Math.random() * 70000);   // ogni 40–110 secondi
-    }, 6000 + Math.random() * 8000);
+      t = setTimeout(next, run0() + 15000 + Math.random() * 20000);   // ogni 15–35 secondi dopo la fine del passaggio
+    }, 3000 + Math.random() * 3000);
     return () => clearTimeout(t);
   }, []);
 
@@ -381,23 +385,14 @@ export function ChristmasScene() {
   const [on, setOn] = useState(false);
   useEffect(() => { setOn(isXmas()); }, []);
   if (!on) return null;
-  const px = 4;
-  // Collinetta di neve in pixel su cui stanno albero e amichetti.
-  const SW = 130, SH = 9;
-  const snow = [];
-  for (let x = 0; x < SW; x++) {
-    const h = Math.round(3 + 6 * (1 - ((x - SW / 2) / (SW / 2)) ** 2));
-    for (let y = SH - h; y < SH; y++) snow.push(<rect key={`${x}-${y}`} x={x} y={y} width="1.03" height="1.03" fill={y === SH - h ? "#ffffff" : (x * 7 + y * 3) % 11 === 0 ? "#c9d8e8" : "#e8f0f8"} />);
-  }
+  // Sta sul cumulo di neve fisso in fondo allo schermo, nell'angolo a destra.
+  const px = typeof window !== "undefined" && window.innerWidth < 640 ? 2 : 3;
   return (
-    <div aria-hidden="true" style={{ position: "relative", width: "min(520px, 96%)", margin: "36px auto 0", paddingBottom: 18, pointerEvents: "none" }}>
-      <svg viewBox={`0 0 ${SW} ${SH}`} preserveAspectRatio="none" shapeRendering="crispEdges" style={{ position: "absolute", left: 0, bottom: 0, width: "100%", height: 36 }}>{snow}</svg>
-      <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 16 }}>
-        <Pixels map={MAGE} px={px} className="hwh-hop" style={{ animationDelay: "0s", marginBottom: 2 }} />
-        <Pixels map={KNIGHT} px={px} className="hwh-hop" style={{ animationDelay: ".45s", marginBottom: 6 }} />
-        <Tree px={px + 1} />
-        <Pixels map={DRAGON} px={px} className="hwh-squish" style={{ marginBottom: 2 }} />
-      </div>
+    <div aria-hidden="true" style={{ position: "fixed", right: 8, bottom: 12, zIndex: 28, pointerEvents: "none", display: "flex", alignItems: "flex-end", gap: px * 3 }}>
+      <Pixels map={MAGE} px={px} className="hwh-hop" style={{ animationDelay: "0s" }} />
+      <Pixels map={KNIGHT} px={px} className="hwh-hop" style={{ animationDelay: ".45s" }} />
+      <Tree px={px + 1} />
+      <Pixels map={DRAGON} px={px} className="hwh-squish" />
     </div>
   );
 }
