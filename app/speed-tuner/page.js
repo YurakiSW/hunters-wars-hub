@@ -583,7 +583,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
         )}
       </div>
       {u.defIgnoreSpd && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
-      {effects && u.fixed == null && <EffectsRow u={u} enemies={enemies} onUnit={onUnit} />}
+      {effects && u.fixed == null && <EffectsRow u={u} enemies={enemies} foeLabel={t.id === "green" ? "Red" : "Green"} onUnit={onUnit} />}
     </div>
   );
 }
@@ -592,7 +592,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
 // la probabilità che entri sul bersaglio scelto:
 //   resistenza = RES bersaglio − ACC di chi lancia (minimo 15%)
 //   entra = probabilità skill × (1 − resistenza), su più colpi 1 − (1−p)^colpi
-function EffectsRow({ u, enemies, onUnit }) {
+function EffectsRow({ u, enemies, foeLabel, onUnit }) {
   const foes = enemies?.units || [];
   const setArr = (key, i, v) => { const a = [...(u[key] || [])]; a[i] = v; onUnit({ [key]: a }); };
   const small = { fontSize: 10, color: "var(--text-faint)" };
@@ -620,7 +620,7 @@ function EffectsRow({ u, enemies, onUnit }) {
             </div>
             {u.despair && foes.length > 0 && (
               <select value={tgtKey} onChange={(e) => onUnit({ despairTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%", marginTop: 2 }}>
-                {foes.map((f) => <option key={f.key} value={f.key}>su: {f.displayName || f.name}</option>)}
+                {foes.map((f) => <option key={f.key} value={f.key}>bersaglio ({foeLabel}): {f.displayName || f.name}</option>)}
               </select>
             )}
           </div>
@@ -644,7 +644,7 @@ function EffectsRow({ u, enemies, onUnit }) {
             </div>
             {!h.aoe && foes.length > 0 && (
               <select value={tgtKey} onChange={(e) => setArr("hxTarget", h.id, e.target.value)} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%", marginTop: 2 }}>
-                {foes.map((f) => <option key={f.key} value={f.key}>su: {f.displayName || f.name}</option>)}
+                {foes.map((f) => <option key={f.key} value={f.key}>bersaglio ({foeLabel}): {f.displayName || f.name}</option>)}
               </select>
             )}
           </div>
