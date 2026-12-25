@@ -7,6 +7,7 @@ import KonamiCode from "../components/KonamiCode";
 import TabTitleTease from "../components/TabTitleTease";
 import ConsoleEasterEgg from "../components/ConsoleEasterEgg";
 import ScrollToTop from "../components/ScrollToTop";
+import ChristmasDecor from "../components/ChristmasDecor";
 
 export const metadata = {
   title: "Hunters Wars — Counter Siege",
@@ -31,6 +32,7 @@ export default function RootLayout({ children }) {
           <Footer />
         </div>
         <CookieNotice />
+        <ChristmasDecor />
         <AmbientSticker />
         <KonamiCode />
         <TabTitleTease />
