@@ -191,14 +191,3 @@ button {
 @media (min-width: 3000px) { :root { --hwh-zoom: 1.9; } }
 @media (min-width: 3600px) { :root { --hwh-zoom: 2.3; } }
 .hwh-scale { zoom: var(--hwh-zoom); }
-
-
-/* Natale (20–31 dicembre, vedi components/ChristmasDecor.js): neve che
-   "cola" dal bordo alto delle schede. Solo sfondo, nessun cambio di layout. */
-.xmas .card {
-  background-image: radial-gradient(circle at 9px 0, rgba(240,246,255,.95) 6px, transparent 6.6px);
-  background-size: 18px 9px;
-  background-repeat: repeat-x;
-  background-position: top left;
-  border-top-color: rgba(240,246,255,.85);
-}
