@@ -397,6 +397,36 @@ export default function SpeedTunerPage() {
         </div>
 
         <Timeline sim={sim} ticks={state.ticks} onTicks={(v) => setState((s) => ({ ...s, ticks: v }))} />
+        {/* Opzione "Effetti" sotto la timeline (Flora, 25/12/2026): ACC/RES,
+            stun/pushback delle skill e Despair, per ogni mostro, divisi per team. */}
+        {state.effects && (
+          <div className="card" style={{ marginTop: 12 }}>
+            <div style={{ fontWeight: 700, marginBottom: 4 }}>Effetti (pushback / stun)</div>
+            <div style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 8 }}>
+              Accendi un effetto per vedere nella timeline cosa succede <b>se entra</b>. La % è la probabilità che entri: probabilità della skill × (100% − resistenza), resistenza = RES del bersaglio − ACC di chi lancia (minimo 15%).
+            </div>
+            {TEAMS.filter((t) => t.id === "green" || state.mode === "dungeon" || state.redOpen).map((t) => {
+              const list = computed[t.id].units.filter((u) => u.fixed == null);
+              if (!list.length) return null;
+              return (
+                <div key={t.id} style={{ marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: t.color, marginBottom: 4 }}>{t.label}</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 8 }}>
+                    {list.map((u) => (
+                      <div key={u.key} style={{ border: `1px solid ${t.color}`, borderRadius: 8, padding: 7, background: "var(--bg-soft)" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <Icon src={u.icon} src2={u.icon2} name={u.displayName} size={22} />
+                          <span style={{ fontSize: 12, fontWeight: 700 }}>{u.displayName}</span>
+                        </div>
+                        <EffectsRow u={u} enemies={computed[enemyOf(t.id)]} foeLabel={t.id === "green" ? "Red" : "Green"} onUnit={(p) => setUnit(t.id, u.key, p)} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
     </FxCtx.Provider>
@@ -583,7 +613,6 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
         )}
       </div>
       {u.defIgnoreSpd && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
-      {effects && u.fixed == null && <EffectsRow u={u} enemies={enemies} foeLabel={t.id === "green" ? "Red" : "Green"} onUnit={onUnit} />}
     </div>
   );
 }
