@@ -227,9 +227,9 @@ export default function DefBuildsPage() {
                   return (
                     <button key={b.id} onClick={() => setOpen(b)}
                       className={`btn ${on ? "btn-gold" : "btn-ghost"}`}
-                      style={{ display: "flex", justifyContent: "space-between", gap: 10, textAlign: "left", width: "100%" }}>
-                      <span>{label}{b.source === "manual" ? " · a mano" : ""}</span>
-                      <span className="f-mono">{pct(b.w, b.total)} · {b.owner || "?"}</span>
+                      style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, textAlign: "left", width: "100%", fontSize: 12, padding: "7px 10px", whiteSpace: "nowrap" }}>
+                      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{label}{b.source === "manual" ? " · a mano" : ""}</span>
+                      <span className="f-mono" style={{ flexShrink: 0, fontSize: 11 }}>{pct(b.w, b.total)} · {b.owner || "?"}</span>
                     </button>
                   );
                 })}
