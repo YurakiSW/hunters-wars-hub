@@ -93,6 +93,7 @@ const PAL = {
   u: "#4aa3ff", v: "#ff6b3d", e: "#9a7cff", z: "#ffd84a",
   C: "#8fd8ff", E: "#3f86e0", F: "#d3dae4", I: "#8a95a6", P: "#7a5ad6", Q: "#4a2f90",
   U: "#7ee08a", V: "#2e9a4a", X: "#9ff4ff", f: "#ff9a3d", j: "#ff8fa8", K: "#3a7d4f",
+  A: "#9b7be0", Z: "#5d3fa8", J: "#c9f0ff",
 };
 // Renna, due fotogrammi di galoppo. N = naso (k nero, R rosso per Rudolph).
 const DEER_TOP = [
@@ -289,7 +290,7 @@ function SantaFlyby() {
 }
 
 // ---------------- Scena in fondo alla pagina: albero + amichetti ----------------
-// Personaggi originali nostri in stile fantasy (maga, cavaliere, draghetto) col
+// Personaggi originali nostri in stile fantasy (valchiria, cavaliere viola, fatina, draghetto) col
 // cappello di Natale, accanto all'albero con le palline che lampeggiano.
 // Maga del ghiaccio
 const MAGE = [
@@ -311,26 +312,62 @@ const MAGE = [
   "...QQQQQQQQ.F.",
   "....kk..kk..F.",
 ];
-// Cavaliere: elmo con visiera a T, scudo con croce, spada alzata
+// Cavaliere in armatura viola: elmo con visiera a T, scudo con croce, spada alzata
 const KNIGHT = [
   "........w.......",
   ".......rr.......",
   "......rrrr....w.",
   ".....wwwwww...F.",
-  ".....FFFFFF...F.",
-  "....FFFFFFFF..F.",
-  "....FkkkkkkF..F.",
-  "....FFFkkFFF..F.",
-  "....IFFkkFFI..F.",
-  "..EEEE.IIII..yyy",
-  ".EuuyuEFFFFFFpy.",
-  ".EuyyyEFFFFFF.y.",
-  ".EuuyuEFFFFFF...",
+  ".....AAAAAA...F.",
+  "....AAAAAAAA..F.",
+  "....AkkkkkkA..F.",
+  "....AAAkkAAA..F.",
+  "....ZAAkkAAZ..F.",
+  "..EEEE.ZZZZ..yyy",
+  ".EuuyuEAAAAAApy.",
+  ".EuyyyEAAAAAA.y.",
+  ".EuuyuEAAAAAA...",
   ".EuuyuEOOgOOO...",
-  "..EuuE.FFFFFF...",
-  "...EE..FF..FF...",
-  "......FF....FF..",
-  ".....III....III.",
+  "..EuuE.AAAAAA...",
+  "...EE..AA..AA...",
+  "......AA....AA..",
+  ".....ZZZ....ZZZ.",
+];
+// Valchiria alata con lancia
+const VALKYRIE = [
+  "........w.......",
+  ".......rr.......",
+  "......rrrr....F.",
+  ".....wwwwww..FFF",
+  ".....vvvvvv...F.",
+  "W...vppppppv..y.",
+  "WW..vpkppkpv..y.",
+  "WWW.vpjppjpv..y.",
+  "WWWW.vppppv...y.",
+  ".WWWW.FFFF...py.",
+  "..WWWFFgFFFFFFy.",
+  "...WWFFFFFF...y.",
+  "....WFOOOOF...y.",
+  ".....wFFFFw...y.",
+  ".....wwwwww...y.",
+  "......FF.FF...y.",
+  "......FF.FF...y.",
+  ".....III.III..y.",
+];
+// Fatina che svolazza
+const FAIRY = [
+  "......w......",
+  ".....rr......",
+  "....rrrr.....",
+  "...wwwwww....",
+  "JJ.nnnnnn.JJ.",
+  "JJJnpkpkpnJJJ",
+  "JJJnpjpjpnJJJ",
+  ".JJ.ppppp.JJ.",
+  ".JJJ.eee.JJJ.",
+  "..J.eeeee.J..",
+  "....eeeee....",
+  ".....p.p.....",
 ];
 // Draghetto con sciarpa
 const DRAGON = [
@@ -390,9 +427,10 @@ export function ChristmasScene() {
   const px = typeof window !== "undefined" && window.innerWidth < 640 ? 2 : 3;
   return (
     <div aria-hidden="true" style={{ position: "fixed", right: 8, bottom: 12, zIndex: 28, pointerEvents: "none", display: "flex", alignItems: "flex-end", gap: px * 3 }}>
-      <Pixels map={MAGE} px={px} className="hwh-hop" style={{ animationDelay: "0s" }} />
+      <Pixels map={VALKYRIE} px={px} className="hwh-hop" style={{ animationDelay: "0s" }} />
       <Pixels map={KNIGHT} px={px} className="hwh-hop" style={{ animationDelay: ".45s" }} />
       <Tree px={px + 1} />
+      <Pixels map={FAIRY} px={px} className="hwh-float" style={{ marginBottom: px * 8 }} />
       <Pixels map={DRAGON} px={px} className="hwh-squish" />
     </div>
   );
