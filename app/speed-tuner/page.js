@@ -346,11 +346,6 @@ export default function SpeedTunerPage() {
               >{m.label}</button>
             ))}
           </div>
-          {/* Opzione extra (Flora, 25/12/2026): pushback e stun "e se entra",
-              con ACC/RES sulle carte. Spenta = tool identico a prima. */}
-          <button className={`btn ${state.effects ? "btn-gold" : "btn-ghost"}`} style={{ padding: "4px 12px", fontSize: 12.5 }}
-            title="Mostra ACC/RES sulle carte e i tasti per pushback e stun (cosa succede se entrano)"
-            onClick={() => setState((s) => ({ ...s, effects: !s.effects }))}>Effetti (pushback / stun)</button>
           <div style={{ flex: 1 }} />
           <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ mode: state.mode, green: emptyTeam(), red: emptyTeam(), ticks: state.ticks, effects: state.effects }); }}>Azzera tutto</button>
         </div>
@@ -399,9 +394,19 @@ export default function SpeedTunerPage() {
         <Timeline sim={sim} ticks={state.ticks} onTicks={(v) => setState((s) => ({ ...s, ticks: v }))} />
         {/* Opzione "Effetti" sotto la timeline (Flora, 25/12/2026): ACC/RES,
             stun/pushback delle skill e Despair, per ogni mostro, divisi per team. */}
+        {!state.effects && (
+          <button className="btn btn-ghost" style={{ marginTop: 12 }}
+            title="Opzione extra: ACC/RES, pushback e stun (delle skill e del set Despair), per vedere cosa succede se entrano"
+            onClick={() => setState((s) => ({ ...s, effects: true }))}>＋ Extra: effetti negativi (barra / stun)</button>
+        )}
         {state.effects && (
           <div className="card" style={{ marginTop: 12 }}>
-            <div style={{ fontWeight: 700, marginBottom: 4 }}>Effetti (pushback / stun)</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <div style={{ fontWeight: 700 }}>Extra: effetti negativi (barra / stun)</div>
+              <div style={{ flex: 1 }} />
+              <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }} title="Chiudi: la timeline torna senza effetti negativi"
+                onClick={() => setState((s) => ({ ...s, effects: false }))}>Chiudi extra</button>
+            </div>
             <div style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 8 }}>
               Accendi un effetto per vedere nella timeline cosa succede <b>se entra</b>. La % è la probabilità che entri: probabilità della skill × (100% − resistenza), resistenza = RES del bersaglio − ACC di chi lancia (minimo 15%).
             </div>
