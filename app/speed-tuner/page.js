@@ -152,7 +152,11 @@ export default function SpeedTunerPage() {
       // Pushback / stun sui nemici: solo con l'opzione "Effetti" accesa, e
       // solo quelli attivati a mano sulla carta ("e se entra").
       hostileAll: u.fixed != null || u.fixedSpeed || !m.hx ? null : m.hx.map((h, i) => ({ id: i, kind: h.k, pct: h.p, turns: h.t, chance: h.c, aoe: !!h.a, resist: h.r !== 0, cond: !!h.q, hits: h.h || 1, cd: h.cd })),
-      hostile: !state.effects || !m.hx ? null : m.hx.map((h, i) => ({ id: i, kind: h.k, pct: h.p, turns: h.t, aoe: !!h.a, cd: h.cd, target: u.hxTarget?.[i] || null })).filter((h) => u.hxOn?.[h.id]),
+      hostile: !state.effects || u.fixed != null || u.fixedSpeed ? null : [
+        ...(m.hx || []).map((h, i) => ({ id: i, kind: h.k, pct: h.p, turns: h.t, aoe: !!h.a, cd: h.cd, target: u.hxTarget?.[i] || null })).filter((h) => u.hxOn?.[h.id]),
+        // Set Despair (Flora, 25/12/2026): 25% di stun a ogni attacco, niente ricarica.
+        ...(u.despair ? [{ id: "despair", kind: "stun", turns: 1, aoe: false, cd: null, target: u.despairTarget || null }] : []),
+      ],
       chilling: isChilling(u.name),
       fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
       teamSize: teamUnits.length,
@@ -602,6 +606,26 @@ function EffectsRow({ u, enemies, onUnit }) {
           <input type="number" min={0} max={100} value={u.res ?? ""} placeholder="100" onChange={(e) => onUnit({ res: e.target.value })} style={{ width: "100%" }} />
         </label>
       </div>
+      {(() => {
+        // Set Despair: lo accendi se il mostro lo monta (il tool non vede le rune).
+        const tgtKey = u.despairTarget || foes[0]?.key || "";
+        const tgt = foes.find((f) => f.key === tgtKey);
+        const p = landChance({ chance: 25, hits: 1, resist: true }, u.acc === "" || u.acc == null ? 0 : u.acc, tgt ? (tgt.res === "" || tgt.res == null ? 100 : tgt.res) : 100);
+        return (
+          <div style={{ marginTop: 5 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+              <button onClick={() => onUnit({ despair: !u.despair })} style={{ ...chipStyle(!!u.despair, "var(--red)"), padding: "1px 8px" }}
+                title="Set Despair: 25% di stun a ogni attacco (passa dalla resistenza). Accendilo se il mostro monta Despair: la timeline mostra lo stun se entra, a ogni suo turno.">Despair</button>
+              <span style={{ fontSize: 11, fontWeight: 700, color: p >= 0.6 ? "var(--green)" : p >= 0.3 ? "var(--gold)" : "var(--red)" }}>{Math.round(p * 100)}%</span>
+            </div>
+            {u.despair && foes.length > 0 && (
+              <select value={tgtKey} onChange={(e) => onUnit({ despairTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%", marginTop: 2 }}>
+                {foes.map((f) => <option key={f.key} value={f.key}>su: {f.displayName || f.name}</option>)}
+              </select>
+            )}
+          </div>
+        );
+      })()}
       {(u.hostileAll || []).map((h) => {
         const on = !!u.hxOn?.[h.id];
         const tgtKey = u.hxTarget?.[h.id] || foes[0]?.key || "";
