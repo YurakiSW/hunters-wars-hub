@@ -230,7 +230,7 @@ const FONT = {
   "*": [".....", "..#..", ".###.", "#####", ".###.", ".#.#.", "....."],
 };
 function bannerLayout() {
-  const text = "* BUON NATALE *";
+  const text = "BUON NATALE";
   const px = []; // [x, y, kind] kind: t = testo, s = stella
   let x = 0;
   for (const ch of text) {
