@@ -5,7 +5,7 @@ import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
 import {
   combatSpeed, speedBuffPct, liveSpeed, autoLead, leadFor, simulate, defIgnore,
-  isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE,
+  isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance,
 } from "../../lib/speedTunerCalc";
 
 // SPEED TUNER (21/12/2026, Flora + Roberto). Impaginazione ispirata a SWCalc:
@@ -149,6 +149,10 @@ export default function SpeedTunerPage() {
           oneTarget: u.oneTarget || null, oneRule: m.or || null,
         }
         : null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
+      // Pushback / stun sui nemici: solo con l'opzione "Effetti" accesa, e
+      // solo quelli attivati a mano sulla carta ("e se entra").
+      hostileAll: u.fixed != null || u.fixedSpeed || !m.hx ? null : m.hx.map((h, i) => ({ id: i, kind: h.k, pct: h.p, turns: h.t, chance: h.c, aoe: !!h.a, resist: h.r !== 0, cond: !!h.q, hits: h.h || 1, cd: h.cd })),
+      hostile: !state.effects || !m.hx ? null : m.hx.map((h, i) => ({ id: i, kind: h.k, pct: h.p, turns: h.t, aoe: !!h.a, cd: h.cd, target: u.hxTarget?.[i] || null })).filter((h) => u.hxOn?.[h.id]),
       chilling: isChilling(u.name),
       fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
       teamSize: teamUnits.length,
@@ -332,14 +336,19 @@ export default function SpeedTunerPage() {
                   if (state.mode === m.id) return;
                   const full = state.green.units.length || state.red.units.length;
                   if (full && !confirm(`Passare a ${m.label}? Le squadre si svuotano.`)) return;
-                  setState({ mode: m.id, green: emptyTeam(), red: emptyTeam(), ticks: "" });
+                  setState({ mode: m.id, green: emptyTeam(), red: emptyTeam(), ticks: "", effects: state.effects });
                   try { fetch("/api/speed-tuner/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ev: "mode", mode: m.id }), keepalive: true }).catch(() => {}); } catch { /* niente */ }
                 }}
               >{m.label}</button>
             ))}
           </div>
+          {/* Opzione extra (Flora, 25/12/2026): pushback e stun "e se entra",
+              con ACC/RES sulle carte. Spenta = tool identico a prima. */}
+          <button className={`btn ${state.effects ? "btn-gold" : "btn-ghost"}`} style={{ padding: "4px 12px", fontSize: 12.5 }}
+            title="Mostra ACC/RES sulle carte e i tasti per pushback e stun (cosa succede se entrano)"
+            onClick={() => setState((s) => ({ ...s, effects: !s.effects }))}>Effetti (pushback / stun)</button>
           <div style={{ flex: 1 }} />
-          <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ mode: state.mode, green: emptyTeam(), red: emptyTeam(), ticks: state.ticks }); }}>Azzera tutto</button>
+          <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ mode: state.mode, green: emptyTeam(), red: emptyTeam(), ticks: state.ticks, effects: state.effects }); }}>Azzera tutto</button>
         </div>
 
         <div style={{ display: "grid", gap: 12, alignItems: "start",
@@ -375,6 +384,7 @@ export default function SpeedTunerPage() {
               onLeader={(k) => setState((s) => { const us = s[t.id].units; const u = us.find((x) => x.key === k); return { ...s, [t.id]: { ...s[t.id], leadOverride: "", units: [u, ...us.filter((x) => x.key !== k)] } }; })}
               dungeonPicker={state.mode === "dungeon" && t.id === "red" ? <DungeonPicker dungeons={dungeons} enemyInfo={enemyInfo} onLoad={loadWave} /> : null} t={t} team={state[t.id]} comp={computed[t.id]} monsters={db.monsters}
               enemies={computed[enemyOf(t.id)]}
+              effects={!!state.effects}
               onTeam={(p) => setTeam(t.id, p)} onUnit={(k, p) => setUnit(t.id, k, p)}
               onAdd={(n) => addUnit(t.id, n)} onRemove={(k) => removeUnit(t.id, k)}
             />
@@ -389,7 +399,7 @@ export default function SpeedTunerPage() {
   );
 }
 
-function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
+function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, effects, onTeam, onUnit, onAdd, onRemove }) {
   // Nemici di un piano (speed fissa): niente buff/barra da impostare.
   const allFixed = comp.units.length > 0 && comp.units.every((u) => u.fixed != null);
   return (
@@ -414,7 +424,7 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
       {dungeonPicker}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
         {comp.units.map((u, i) => (
-          <UnitCard key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
+          <UnitCard key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} effects={effects} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
         ))}
         {team.units.length < max && <AddMonster monsters={monsters} onAdd={onAdd} />}
       </div>
@@ -452,7 +462,7 @@ function Icon({ src, src2, name, size = 34 }) {
   return <img src={src} alt={name} width={size} height={size} onError={() => setBad(true)} style={{ borderRadius: 6, flexShrink: 0 }} />;
 }
 
-function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUnit, onRemove }) {
+function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effects, onUnit, onRemove }) {
   const inputStyle = { width: "100%", padding: "3px 5px", fontSize: 12 };
   const showBlue = (hasBuffGiver && u.receivesBuff) || (u.chilling && chillBuffsOf(u) > 0);
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
@@ -569,6 +579,53 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
         )}
       </div>
       {u.defIgnoreSpd && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
+      {effects && u.fixed == null && <EffectsRow u={u} enemies={enemies} onUnit={onUnit} />}
+    </div>
+  );
+}
+
+// Opzione "Effetti": ACC/RES del mostro e i suoi pushback/stun, ognuno con
+// la probabilità che entri sul bersaglio scelto:
+//   resistenza = RES bersaglio − ACC di chi lancia (minimo 15%)
+//   entra = probabilità skill × (1 − resistenza), su più colpi 1 − (1−p)^colpi
+function EffectsRow({ u, enemies, onUnit }) {
+  const foes = enemies?.units || [];
+  const setArr = (key, i, v) => { const a = [...(u[key] || [])]; a[i] = v; onUnit({ [key]: a }); };
+  const small = { fontSize: 10, color: "var(--text-faint)" };
+  return (
+    <div style={{ marginTop: 6, borderTop: "1px dashed var(--border)", paddingTop: 5 }}>
+      <div style={{ display: "flex", gap: 6 }}>
+        <label style={{ flex: 1, ...small }}>ACC %
+          <input type="number" min={0} max={100} value={u.acc ?? ""} placeholder="0" onChange={(e) => onUnit({ acc: e.target.value })} style={{ width: "100%" }} />
+        </label>
+        <label style={{ flex: 1, ...small }}>RES %
+          <input type="number" min={0} max={100} value={u.res ?? ""} placeholder="100" onChange={(e) => onUnit({ res: e.target.value })} style={{ width: "100%" }} />
+        </label>
+      </div>
+      {(u.hostileAll || []).map((h) => {
+        const on = !!u.hxOn?.[h.id];
+        const tgtKey = u.hxTarget?.[h.id] || foes[0]?.key || "";
+        const tgt = foes.find((f) => f.key === tgtKey);
+        const p = landChance(h, u.acc === "" || u.acc == null ? 0 : u.acc, tgt ? (tgt.res === "" || tgt.res == null ? 100 : tgt.res) : 100);
+        const label = h.kind === "stun" ? `Stun${h.turns > 1 ? ` ${h.turns}t` : ""}` : `Barra −${h.pct >= 100 ? "100" : h.pct}%`;
+        return (
+          <div key={h.id} style={{ marginTop: 5 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+              <button onClick={() => setArr("hxOn", h.id, !on)} style={{ ...chipStyle(on, "var(--red)"), padding: "1px 8px" }}
+                title={`${h.kind === "stun" ? "Stun" : "Pushback"}${h.aoe ? " a tutti i nemici" : ""} · probabilità della skill ${h.chance}%${h.hits > 1 ? ` × ${h.hits} colpi` : ""}${h.resist ? "" : " · ignora la resistenza"}${h.cond ? " · solo a una condizione" : ""}${h.cd ? ` · ricarica ${h.cd}` : ""}. Acceso = la timeline mostra cosa succede se entra.`}>
+                {label}{h.aoe ? " (tutti)" : ""}
+              </button>
+              <span style={{ fontSize: 11, fontWeight: 700, color: p >= 0.6 ? "var(--green)" : p >= 0.3 ? "var(--gold)" : "var(--red)" }}>{Math.round(p * 100)}%</span>
+              {h.cond && <span style={small}>cond.</span>}
+            </div>
+            {!h.aoe && foes.length > 0 && (
+              <select value={tgtKey} onChange={(e) => setArr("hxTarget", h.id, e.target.value)} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%", marginTop: 2 }}>
+                {foes.map((f) => <option key={f.key} value={f.key}>su: {f.displayName || f.name}</option>)}
+              </select>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -668,9 +725,9 @@ function Timeline({ sim, ticks, onTicks }) {
 
 function Events({ events }) {
   return events.map((e, i) => (
-    <span key={i} style={{ fontSize: 11.5, color: e.kind === "buff" ? BLUE : "var(--gold)" }}>
+    <span key={i} style={{ fontSize: 11.5, color: e.kind === "buff" ? BLUE : e.kind === "push" || e.kind === "stun" ? "var(--red)" : "var(--gold)" }}>
       {e.tick > 0
-        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : e.kind === "all" ? `barra +${e.pct}% a tutti` : `barra ${e.pct >= 100 ? "piena" : `+${e.pct}%`} a ${e.target || "?"}`}`
+        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : e.kind === "all" ? `barra +${e.pct}% a tutti` : e.kind === "push" ? `toglie ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "stun" ? `stunna ${e.target || "tutti i nemici"} (se entra)` : `barra ${e.pct >= 100 ? "piena" : `+${e.pct}%`} a ${e.target || "?"}`}`
         : `${e.name} non agisce nei tick mostrati`}
     </span>
   ));
@@ -784,6 +841,10 @@ function cellNote(c) {
   if (c.used) bits.push(<span key="u" style={{ display: "inline-flex", gap: 1 }}>{c.used.map((k, i) => k === "buff" ? <FxIcon key={i} kind="speed" title="Dà lo speed buff" size={10} fallback={<span>⏩</span>} /> : <span key={i}>{USED_ICON[k]}</span>)}</span>);
   if (c.cdLeft) bits.push(<span key="c" style={{ opacity: 0.8 }}>cd{c.cdLeft}</span>);
   if (c.barIn) bits.push(<span key="b" style={{ color: "#fff" }}>+{Math.round(c.barIn)}</span>);
+  if (c.stunned) bits.push(<span key="z" style={{ color: "#ff8a8a" }}>salta</span>);
+  if (c.hostile) bits.push(<span key="h" style={{ color: "#ff8a8a" }}>{c.hostile.map((k) => (k === "stun" ? "stun" : "↓")).join(" ")}</span>);
+  if (c.barOut) bits.push(<span key="o" style={{ color: "#ff8a8a" }}>−{c.barOut}</span>);
+  if (c.stunIn) bits.push(<span key="s" style={{ color: "#ff8a8a" }}>stun</span>);
   if (c.buffIn) bits.push(<FxIcon key="f" kind="speed" title="Riceve lo speed buff" size={10} fallback={<span style={{ color: "#8fb8ff" }}>⏩</span>} />);
   if (!bits.length) return null;
   return <div style={{ fontSize: 8.5, lineHeight: 1, marginTop: 1, display: "flex", gap: 2, justifyContent: "center", whiteSpace: "nowrap" }}>{bits}</div>;
@@ -797,6 +858,9 @@ function cellTitle(c, u) {
   if (c.barIn) t.push(`Riceve +${Math.round(c.barIn)}% di barra`);
   if (c.buffIn) t.push("Riceve lo speed buff");
   if (c.boosted) t.push("Turno preso grazie alla barra di un alleato");
+  if (c.stunned) t.push("Stordito: salta il turno (se lo stun è entrato)");
+  if (c.barOut) t.push(`Perde ${c.barOut}% di barra (se il pushback è entrato)`);
+  if (c.stunIn) t.push("Viene stordito (se entra)");
   return t.length ? t.join(" · ") : undefined;
 }
 

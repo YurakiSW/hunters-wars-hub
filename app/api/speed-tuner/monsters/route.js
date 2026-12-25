@@ -72,6 +72,8 @@ export async function GET(request) {
     monsters.push({
       n: m.name, c: m.com2usId ?? null, e: m.element || null, s: m.baseSpeed ?? null, i: m.iconUrl || null,
       f: m.family ?? null, aw: m.awaken ?? null,
+      // Pushback / stun sui nemici (opzione "Effetti" dello Speed Tuner).
+      hx: Array.isArray(m.hostile) && m.hostile.length ? m.hostile.map((h) => ({ k: h.kind, p: h.pct ?? null, t: h.turns ?? null, c: h.chance, a: h.aoe ? 1 : 0, r: h.resist === false ? 0 : 1, q: h.cond ? 1 : 0, h: h.hits || 1, cd: h.cd ?? null })) : null,
       l: ls ? { amount: ls.amount, area: ls.area, element: ls.element || null } : null,
       b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, bt: m.spdBuffTurns ?? null, or: m.atbOneRule ?? null, ...condOf(m),
     });
