@@ -137,11 +137,28 @@ export default function Header({ user }) {
             />
             {/* Cappellino di Natale (20–31 dicembre). */}
             {xmas && (
-              <svg aria-hidden="true" viewBox="0 0 40 32" width="34" height="27" style={{ position: "absolute", left: -9, top: -17, transform: "rotate(-18deg)", pointerEvents: "none" }}>
-                <path d="M6 26 C 10 12, 22 2, 34 8 C 30 12, 26 18, 30 26 Z" fill="#d42b2b" />
-                <path d="M22 4 C 26 3, 31 4, 34 8" stroke="#a61e1e" strokeWidth="1" fill="none" />
-                <rect x="3" y="23" width="30" height="7" rx="3.5" fill="#f5f5f5" />
-                <circle cx="35" cy="9" r="4" fill="#f5f5f5" />
+              <svg aria-hidden="true" viewBox="0 0 60 50" width="44" height="37" style={{ position: "absolute", left: 4, top: -22, transform: "rotate(14deg)", transformOrigin: "50% 90%", pointerEvents: "none", filter: "drop-shadow(0 2px 2px rgba(0,0,0,.45))" }}>
+                <defs>
+                  <linearGradient id="hwhHatR" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#ff5a5a" />
+                    <stop offset=".55" stopColor="#d4202f" />
+                    <stop offset="1" stopColor="#8e1220" />
+                  </linearGradient>
+                  <radialGradient id="hwhHatW" cx=".35" cy=".3" r=".8">
+                    <stop offset="0" stopColor="#ffffff" />
+                    <stop offset="1" stopColor="#d5dde6" />
+                  </radialGradient>
+                </defs>
+                {/* cono che si piega di lato */}
+                <path d="M10 39 C 13 22, 24 9, 40 6 C 49 4.5, 55 9, 54 19 C 51 15.5, 47 15, 45 18 C 44.5 26, 47 33, 51 39 Z" fill="url(#hwhHatR)" />
+                <path d="M40 6 C 49 4.5, 55 9, 54 19 C 51 15.5, 47 15, 45 18 C 44 13, 42 9, 40 6 Z" fill="#9e1626" opacity=".55" />
+                <path d="M17 33 C 20 22, 27 13, 37 9" stroke="#ff8a8a" strokeWidth="2" strokeLinecap="round" fill="none" opacity=".55" />
+                {/* bordo di pelliccia curvo che segue il logo */}
+                <path d="M5 38 Q 30 29 56 38 Q 57.5 43 55 46 Q 30 37.5 6 46 Q 3.5 42 5 38 Z" fill="url(#hwhHatW)" />
+                {[9, 16, 23, 30, 37, 44, 51].map((x, k) => <circle key={k} cx={x} cy={41.5 - Math.sin((x - 5) / 51 * Math.PI) * 3.6} r="2.6" fill="#fff" opacity=".9" />)}
+                {/* pompon */}
+                <circle cx="53.5" cy="21.5" r="5.6" fill="url(#hwhHatW)" />
+                <circle cx="51.8" cy="19.6" r="1.8" fill="#fff" />
               </svg>
             )}
           </span>
@@ -150,7 +167,7 @@ export default function Header({ user }) {
             <h1 className="f-hero" style={{ fontSize: 20, margin: "1px 0 0", color: "var(--gold)" }}>Counter Siege</h1>
           </div>
         </a>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <div className="hwh-nav" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           {/* Rank Accademia (21/12/2026): solo lo Speed Tuner. */}
           {!academy && <NavPill href="/defs" icon="⚔" accent="gold">Counters</NavPill>}
           {!academy && <NavPill href="/difese-gilda" icon="🛡" accent="blue">Difese Gilda</NavPill>}
@@ -162,6 +179,7 @@ export default function Header({ user }) {
             <NavPill href="/admin" icon="⚙" accent="ember">{user.role === "admin" ? "Admin" : "Gestione"}</NavPill>
           )}
           {!academy && <NavPill href="https://sw-guild-site.vercel.app" icon="🎁" accent="gold" external>Redeem codici</NavPill>}
+          <span className="hwh-nav-me" style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
           <span className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", marginLeft: 4 }}><NicknameHeart isOwn>{user?.nickname}</NicknameHeart></span>
           <span className="f-mono" title={devilmonRank || "Devilmon catturati"} style={{ fontSize: 11, color: devilmonColor, display: "inline-flex", alignItems: "center", gap: 3 }}>
             <Sticker name="saltella" size={32} alt="" />
@@ -172,6 +190,7 @@ export default function Header({ user }) {
               🔥{streak}
             </span>
           )}
+          </span>
           <NavPill icon="↪" accent="red" onClick={logout}>Esci</NavPill>
         </div>
       </div>

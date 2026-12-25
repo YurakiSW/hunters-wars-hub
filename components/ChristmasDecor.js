@@ -81,47 +81,107 @@ export default function ChristmasDecor() {
 // pergamene (disegno nostro, generico). A ogni passaggio cambiano lato,
 // altezza, inclinazione e grandezza: piccolo e lento = lontano, grande e
 // veloce = vicino, come se si avvicinasse e si allontanasse.
+// Tutti gli sprite sono disegnati rivolti a DESTRA; per il volo verso
+// sinistra si specchia l'intero gruppo.
 const PAL = {
-  b: "#8a5a2b", d: "#5e3b1a", a: "#c9a46a", r: "#e8322f", w: "#f4f4f4", p: "#f2c9a0", k: "#222",
-  s: "#c0262d", g: "#e3b23c", y: "#d9a520", t: "#e9d8a6", u: "#7b5cd6", e: "#3b2a6e",
+  b: "#8b5a2b", B: "#6b4220", c: "#d9b88a", d: "#3a2412", a: "#e9d3a8",
+  k: "#1b1b1b", R: "#ff3b30", g: "#f2c14e", G: "#2f8f46", H: "#1f6b34", L: "#45b35f",
+  r: "#d6283b", q: "#a81c2c", w: "#ffffff", W: "#dfe7ef", p: "#f6c9a3", o: "#9a6a3a", O: "#7a4f27",
+  S: "#b3202f", s: "#8c1825", y: "#f0c043", Y: "#ffe27a",
+  t: "#f3e2b8", T: "#d9bf86", D: "#7a4f27", m: "#5fcf7a", M: "#3fa45a", n: "#ff8fb1",
+  u: "#4aa3ff", v: "#ff6b3d", e: "#9a7cff", z: "#ffd84a",
 };
-const REINDEER = [
-  "a.a.........",
-  ".aa.........",
-  ".ddb........",
-  "rbbbbbbbbb..",
-  "..bbbbbbbbb.",
-  "..bbbbbbbbb.",
-  "..b.b...b.b.",
-  "..d.d...d.d.",
+// Renna, due fotogrammi di galoppo. N = naso (k nero, R rosso per Rudolph).
+const DEER_TOP = [
+  "............a..a..",
+  "...........aa.aa..",
+  "............aaa...",
+  "............bbbb..",
+  "............bkbbbN",
+  "............bbcc..",
+  "...........gbbb...",
+  "..bbbbbbbbbbbbb...",
+  ".wbbbbbbbbbbbbb...",
+  "..Bccccccccccbb...",
+];
+const DEER_A = [...DEER_TOP,
+  "..BB........bb....",
+  ".BB..........bb...",
+  ".d............d...",
+];
+const DEER_B = [...DEER_TOP,
+  "....bb....bb......",
+  "....Bb....bB......",
+  "....dd....dd......",
 ];
 const SLEIGH = [
-  "......ww..........",
-  ".....rrrr.........",
-  "....rrrrrr........",
-  "....pkpkp.........",
-  "....wwwww.........",
-  "...rrrrrrr........",
-  "gggrrrrrrrgggggg..",
-  "ssssssssssssssssg.",
-  ".ssssssssssssssg..",
-  "y..............y..",
-  "yyyyyyyyyyyyyyyyy.",
+  "..........ww.............",
+  ".........rrrw............",
+  "........rrrq.............",
+  ".......rrrrrr............",
+  ".......wwwwww............",
+  ".......pkppkp............",
+  "...oo..pwwwwpp...........",
+  "..oOoo.wwwwwwrp.........y",
+  "..ooOorrwwwwrrr.........y",
+  ".ooooOorrrrrrrr........yy",
+  "SSSSSSSSSSSSSSSSSSSSSSSy.",
+  "SggggggggggggggggggggggS.",
+  ".SSSSSSSSSSSSSSSSSSSSSs..",
+  "..y......y........y......",
+  "yyyyyyyyyyyyyyyyyyyyyyyy.",
 ];
 const SCROLL = [
-  ".tttttt.",
-  "teuuuuet",
-  "tuuuuuut",
-  "teuuuuet",
-  ".tttttt.",
+  ".DD......DD.",
+  "DttTTTTTTttD",
+  "DttTTrrTTttD",
+  "DttTTrrTTttD",
+  "DttTTTTTTttD",
+  ".DD......DD.",
 ];
-function Pixels({ map, px, flip = false, style }) {
-  const w = map[0].length, h = map.length;
-  const rects = [];
-  map.forEach((row, y) => [...row].forEach((c, x) => {
-    if (c !== "." && PAL[c]) rects.push(<rect key={`${x}-${y}`} x={flip ? w - 1 - x : x} y={y} width="1.02" height="1.02" fill={PAL[c]} />);
+function rectsOf(map, ox = 0, oy = 0, sub = {}) {
+  const out = [];
+  map.forEach((row, y) => [...row].forEach((ch, x) => {
+    const c = sub[ch] || ch;
+    if (c !== "." && PAL[c]) out.push(<rect key={`${ox}-${oy}-${x}-${y}`} x={ox + x} y={oy + y} width="1.03" height="1.03" fill={PAL[c]} />);
   }));
-  return <svg width={w * px} height={h * px} viewBox={`0 0 ${w} ${h}`} shapeRendering="crispEdges" style={style}>{rects}</svg>;
+  return out;
+}
+export function Pixels({ map, px, style, className }) {
+  return (
+    <svg className={className} width={map[0].length * px} height={map.length * px} viewBox={`0 0 ${map[0].length} ${map.length}`} shapeRendering="crispEdges" style={style}>
+      {rectsOf(map)}
+    </svg>
+  );
+}
+function svgString(map, px) {
+  let r = "";
+  map.forEach((row, y) => [...row].forEach((c, x) => { if (c !== "." && PAL[c]) r += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${PAL[c]}"/>`; }));
+  return `<svg width="${map[0].length * px}" height="${map.length * px}" viewBox="0 0 ${map[0].length} ${map.length}" shape-rendering="crispEdges">${r}</svg>`;
+}
+
+// Gruppo completo: slitta + 2 renne (davanti Rudolph), redini dorate.
+const TEAM_W = 70, TEAM_H = 17;
+function Deer({ x, y, rudolph, phase }) {
+  const sub = { N: rudolph ? "R" : "k" };
+  return (
+    <g className={phase ? "hwh-bob2" : "hwh-bob1"}>
+      <g className="hwh-fa">{rectsOf(DEER_A, x, y, sub)}</g>
+      <g className="hwh-fb">{rectsOf(DEER_B, x, y, sub)}</g>
+      {rudolph && <circle className="hwh-nose" cx={x + 17.5} cy={y + 4.5} r="1.8" fill="#ff3b30" />}
+    </g>
+  );
+}
+function Team({ px }) {
+  return (
+    <svg width={TEAM_W * px} height={TEAM_H * px} viewBox={`0 0 ${TEAM_W} ${TEAM_H}`} shapeRendering="crispEdges" style={{ overflow: "visible" }}>
+      {/* redini: dalla mano di Babbo ai collari */}
+      <path d={`M14.5 8.5 Q 24 5, 39.5 6.5 L 47 5.5 Q 52 4.5, 59.5 4.5`} stroke="#f2c14e" strokeWidth="0.45" fill="none" shapeRendering="geometricPrecision" />
+      {rectsOf(SLEIGH, 0, 2)}
+      <Deer x={28} y={1} phase={0} />
+      <Deer x={48} y={-1} rudolph phase={1} />
+    </svg>
+  );
 }
 
 function SantaFlyby() {
@@ -131,10 +191,10 @@ function SantaFlyby() {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     let t = setTimeout(function next() {
       if (!document.hidden) {
-        const scale = 0.55 + Math.random() * 1.9;           // lontano … vicino
+        const scale = 0.5 + Math.random() * 1.8;              // lontano … vicino
         const ltr = Math.random() < 0.5;
-        const y0 = 6 + Math.random() * 45, y1 = Math.max(3, Math.min(70, y0 + (Math.random() * 30 - 15)));
-        setRun({ id: Date.now(), scale, ltr, y0, y1, dur: 15000 / Math.sqrt(scale) });
+        const y0 = 5 + Math.random() * 45, y1 = Math.max(3, Math.min(70, y0 + (Math.random() * 34 - 17)));
+        setRun({ id: Date.now(), scale, ltr, y0, y1, dur: 14000 / Math.sqrt(scale) });
       }
       t = setTimeout(next, 40000 + Math.random() * 70000);   // ogni 40–110 secondi
     }, 6000 + Math.random() * 8000);
@@ -147,47 +207,145 @@ function SantaFlyby() {
     const vw = window.innerWidth, vh = window.innerHeight;
     const width = el.offsetWidth;
     const from = run.ltr ? -width - 20 : vw + 20, to = run.ltr ? vw + 20 : -width - 20;
+    const midY = ((run.y0 + run.y1) / 2 - 5) / 100 * vh;
     const anim = el.animate([
       { transform: `translate(${from}px, ${(run.y0 / 100) * vh}px)` },
-      { transform: `translate(${(from + to) / 2}px, ${(((run.y0 + run.y1) / 2 - 4) / 100) * vh}px)` },
+      { transform: `translate(${(from + to) / 2}px, ${midY}px)` },
       { transform: `translate(${to}px, ${(run.y1 / 100) * vh}px)` },
     ], { duration: run.dur, easing: "linear" });
-    // Pergamene: ne cadono alcune durante il passaggio, da dove si trova la slitta.
-    const drops = [];
+    const px = Math.max(2, Math.round(3 * run.scale));
+    const spawn = (html, fx, fy, keyframes, dur) => {
+      const r = el.getBoundingClientRect();
+      if (r.right < 0 || r.left > vw) return;
+      const d = document.createElement("div");
+      d.style.cssText = `position:fixed;left:${r.left + r.width * fx}px;top:${r.top + r.height * fy}px;pointer-events:none;z-index:31;`;
+      d.innerHTML = html;
+      document.body.appendChild(d);
+      d.animate(keyframes, { duration: dur, easing: "cubic-bezier(.3,.1,.7,1)" }).onfinish = () => d.remove();
+    };
+    const rear = run.ltr ? 0.06 : 0.94; // il sacco è dietro
+    // Pergamene che cadono dal sacco.
+    const timers = [];
     const n = 3 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
-      drops.push(setTimeout(() => {
-        const r = el.getBoundingClientRect();
-        if (r.right < 0 || r.left > vw) return;
-        const sc = document.createElement("div");
-        sc.style.cssText = `position:fixed;left:${r.left + r.width * (run.ltr ? 0.82 : 0.18)}px;top:${r.top + r.height * 0.75}px;pointer-events:none;z-index:31;`;
-        sc.innerHTML = scrollSvg(Math.max(2, Math.round(3 * run.scale)));
-        document.body.appendChild(sc);
-        const fall = sc.animate([
-          { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
-          { transform: `translate(${(Math.random() * 80 - 40) * run.scale}px, ${(35 + Math.random() * 40) * window.innerHeight / 100}px) rotate(${Math.random() * 540 - 270}deg)`, opacity: 0 },
-        ], { duration: 2600 + Math.random() * 1600, easing: "cubic-bezier(.3,.1,.7,1)" });
-        fall.onfinish = () => sc.remove();
-      }, run.dur * (0.2 + 0.6 * (i + Math.random() * 0.8) / n)));
+      timers.push(setTimeout(() => spawn(svgString(SCROLL, px), rear, 0.55, [
+        { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+        { transform: `translate(${(Math.random() * 90 - 45) * run.scale}px, ${(35 + Math.random() * 40) * vh / 100}px) rotate(${Math.random() * 540 - 270}deg)`, opacity: 0 },
+      ], 2600 + Math.random() * 1600), run.dur * (0.15 + 0.7 * (i + Math.random() * 0.8) / n)));
     }
+    // Scia di scintille dorate dietro la slitta.
+    const sparkle = setInterval(() => {
+      const sz = Math.max(2, Math.round(px * (0.6 + Math.random() * 0.8)));
+      const col = Math.random() < 0.5 ? "#ffe27a" : "#ffffff";
+      spawn(`<div style="width:${sz}px;height:${sz}px;background:${col};box-shadow:0 0 ${sz * 2}px ${col}"></div>`, rear, 0.75 + Math.random() * 0.2, [
+        { transform: "translate(0,0) scale(1)", opacity: 0.95 },
+        { transform: `translate(${(run.ltr ? -1 : 1) * (10 + Math.random() * 25)}px, ${8 + Math.random() * 20}px) scale(.2)`, opacity: 0 },
+      ], 900 + Math.random() * 500);
+    }, 110);
     anim.onfinish = () => setRun(null);
-    return () => { anim.cancel(); drops.forEach(clearTimeout); };
+    return () => { anim.cancel(); timers.forEach(clearTimeout); clearInterval(sparkle); };
   }, [run]);
 
   if (!run) return null;
   const px = Math.max(2, Math.round(3 * run.scale));
   return (
-    <div ref={ref} aria-hidden="true" style={{ position: "fixed", left: 0, top: 0, zIndex: 31, pointerEvents: "none", display: "flex", alignItems: "flex-end", gap: px, flexDirection: run.ltr ? "row" : "row-reverse", opacity: 0.55 + Math.min(0.45, run.scale * 0.25), filter: run.scale < 0.9 ? "brightness(.8)" : "none" }}>
-      <Pixels map={SLEIGH} px={px} flip={!run.ltr} />
-      <svg width={px * 4} height={px * 8} viewBox="0 0 4 8" style={{ marginBottom: px * 4 }}><line x1="0" y1="4" x2="4" y2="3" stroke="#d9a520" strokeWidth="0.3" /></svg>
-      <Pixels map={REINDEER} px={px} flip={!run.ltr} style={{ marginBottom: px * 3 }} />
-      <Pixels map={REINDEER} px={px} flip={!run.ltr} style={{ marginBottom: px * 4 }} />
+    <div ref={ref} aria-hidden="true" style={{ position: "fixed", left: 0, top: 0, zIndex: 31, pointerEvents: "none", opacity: 0.6 + Math.min(0.4, run.scale * 0.25), filter: run.scale < 0.9 ? "brightness(.8) saturate(.85)" : "drop-shadow(0 0 6px rgba(255,226,122,.25))" }}>
+      <div style={{ transform: run.ltr ? "none" : "scaleX(-1)" }}><Team px={px} /></div>
     </div>
   );
 }
-function scrollSvg(px) {
-  const w = SCROLL[0].length, h = SCROLL.length;
-  let r = "";
-  SCROLL.forEach((row, y) => [...row].forEach((c, x) => { if (c !== "." && PAL[c]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${PAL[c]}"/>`; }));
-  return `<svg width="${w * px}" height="${h * px}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges">${r}</svg>`;
+
+// ---------------- Scena in fondo alla pagina: albero + amichetti ----------------
+// Personaggi originali nostri (pupazzo di neve, slime, pinguino) col
+// cappello di Natale, accanto all'albero con le palline che lampeggiano.
+const SNOWMAN = [
+  "....kkkk....",
+  "....kkkk....",
+  "...kkkkkk...",
+  "....wwww....",
+  "...wkwwkw...",
+  "...wwwvvv...",
+  "....wwww....",
+  "...rrrrrrr..",
+  "..wwwwwwrw..",
+  "..wwwkwwrw..",
+  "..wwwwwwww..",
+  "..wwwkwwww..",
+  "...wwwwww...",
+];
+const SLIME = [
+  "......w.....",
+  ".....rr.....",
+  "....rrrr....",
+  "...wwwwww...",
+  "...mmmmmm...",
+  "..mmmmmmmm..",
+  ".mmkmmmmkmm.",
+  ".mmmmmmmmmm.",
+  ".mmmmnnmmmm.",
+  "mmmmmmmmmmmm",
+  "mMmmmmmmmmMm",
+  ".MMMMMMMMMM.",
+];
+const PENGUIN = [
+  "......w.....",
+  ".....rr.....",
+  "....rrrr....",
+  "...wwwwww...",
+  "...kkkkkk...",
+  "..kkwkkwkk..",
+  "..kkkvvkkk..",
+  "..kwwwwwwk..",
+  ".kkwwwwwwkk.",
+  "..kwwwwwwk..",
+  "..kwwwwwwk..",
+  "...vv..vv...",
+];
+const GIFT1 = ["...yy...", "..y..y..", "rrrryrrr", "rrrryrrr", "yyyyyyyy", "rrrryrrr", "rrrryrrr"];
+const GIFT2 = ["..zz..", "eeezee", "eeezee", "zzzzzz", "eeezee", "eeezee"];
+function Tree({ px }) {
+  const W = 25, H = 34, cx = 12;
+  const rects = [];
+  const tiers = [[3, 9, 1, 7], [9, 17, 3, 10], [16, 26, 5, 12]]; // [y0, y1, halfTop, halfBottom]
+  for (const [y0, y1, h0, h1] of tiers) {
+    for (let y = y0; y < y1; y++) {
+      const half = Math.round(h0 + (h1 - h0) * (y - y0) / (y1 - y0 - 1));
+      for (let x = cx - half; x <= cx + half; x++) {
+        const edge = x === cx - half || x === cx + half || y === y1 - 1;
+        rects.push(<rect key={`t${x}-${y}`} x={x} y={y} width="1.03" height="1.03" fill={edge ? PAL.H : ((x + y) % 7 === 0 ? PAL.L : PAL.G)} />);
+      }
+    }
+  }
+  for (let y = 26; y < 30; y++) for (let x = cx - 2; x <= cx + 2; x++) rects.push(<rect key={`k${x}-${y}`} x={x} y={y} width="1.03" height="1.03" fill={x === cx + 2 ? PAL.O : PAL.o} />);
+  // ghirlanda dorata
+  const garland = [[8, 7], [9, 8], [10, 8], [11, 9], [12, 9], [13, 10], [14, 10], [15, 11], [6, 15], [7, 15], [8, 14], [9, 14], [10, 14], [11, 13], [12, 13], [13, 13], [14, 14], [15, 14], [16, 15], [17, 15], [5, 23], [6, 22], [7, 22], [8, 21], [9, 21], [10, 21], [11, 20], [12, 20], [13, 20], [14, 21], [15, 21], [16, 21], [17, 22], [18, 22], [19, 23]];
+  garland.forEach(([x, y]) => rects.push(<rect key={`g${x}-${y}`} x={x} y={y} width="1.03" height="1.03" fill={PAL.g} />));
+  const balls = [[10, 6, "R"], [14, 7, "u"], [9, 11, "z"], [15, 12, "R"], [12, 15, "e"], [7, 18, "u"], [17, 18, "z"], [10, 23, "R"], [14, 24, "u"], [6, 24, "z"], [19, 24, "e"], [12, 11, "w"]];
+  return (
+    <svg width={W * px} height={H * px} viewBox={`0 0 ${W} ${H}`} shapeRendering="crispEdges" style={{ overflow: "visible" }}>
+      {rects}
+      {balls.map(([x, y, c], i) => <rect key={`b${i}`} className="hwh-twinkle" style={{ animationDelay: `${(i * 0.37) % 2}s` }} x={x} y={y} width="1.03" height="1.03" fill={PAL[c]} />)}
+      {/* stella */}
+      <g className="hwh-star">
+        {[[12, 0], [11, 1], [12, 1], [13, 1], [10, 2], [11, 2], [12, 2], [13, 2], [14, 2], [11, 3], [13, 3]].map(([x, y]) => <rect key={`s${x}-${y}`} x={x} y={y} width="1.03" height="1.03" fill={PAL.Y} />)}
+      </g>
+      <g>{rectsOf(GIFT1, 1, 27)}</g>
+      <g>{rectsOf(GIFT2, 18, 28)}</g>
+    </svg>
+  );
+}
+export function ChristmasScene() {
+  const [on, setOn] = useState(false);
+  useEffect(() => { setOn(isXmas()); }, []);
+  if (!on) return null;
+  const px = 4;
+  return (
+    <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 18, margin: "36px auto 0", padding: "0 12px", pointerEvents: "none", position: "relative" }}>
+      <Pixels map={SNOWMAN} px={px} className="hwh-hop" style={{ animationDelay: "0s" }} />
+      <Pixels map={SLIME} px={px} className="hwh-squish" />
+      <Tree px={px + 1} />
+      <Pixels map={PENGUIN} px={px} className="hwh-hop" style={{ animationDelay: ".7s" }} />
+      <div style={{ position: "absolute", left: "50%", bottom: -6, transform: "translateX(-50%)", width: "min(520px, 92%)", height: 12, borderRadius: "50%", background: "radial-gradient(ellipse at center, rgba(255,255,255,.55), rgba(255,255,255,0) 70%)" }} />
+    </div>
+  );
 }

@@ -191,3 +191,29 @@ button {
 @media (min-width: 3000px) { :root { --hwh-zoom: 1.9; } }
 @media (min-width: 3600px) { :root { --hwh-zoom: 2.3; } }
 .hwh-scale { zoom: var(--hwh-zoom); }
+
+/* Bottoni del menu allineati su cellulare: griglia a 2 colonne uguali (25/12/2026) */
+@media (max-width: 640px) {
+  .hwh-nav { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; gap: 8px !important; }
+  .hwh-nav > a, .hwh-nav > button { width: 100%; box-sizing: border-box; justify-content: flex-start; }
+  .hwh-nav > .hwh-nav-me { justify-content: center; }
+}
+/* Natale: animazioni pixel art */
+.hwh-fa { animation: hwhFa .34s steps(1) infinite; }
+.hwh-fb { animation: hwhFb .34s steps(1) infinite; }
+@keyframes hwhFa { 0% { opacity: 1 } 50% { opacity: 0 } }
+@keyframes hwhFb { 0% { opacity: 0 } 50% { opacity: 1 } }
+.hwh-bob1 { animation: hwhBob .34s steps(1) infinite; }
+.hwh-bob2 { animation: hwhBob .34s steps(1) infinite reverse; }
+@keyframes hwhBob { 0% { transform: translateY(0) } 50% { transform: translateY(-1px) } }
+.hwh-nose { opacity: .35; animation: hwhNose 1s ease-in-out infinite; filter: blur(.6px); }
+@keyframes hwhNose { 50% { opacity: .85 } }
+.hwh-twinkle { animation: hwhTw 2s steps(2) infinite; }
+@keyframes hwhTw { 50% { opacity: .35 } }
+.hwh-star { animation: hwhStar 1.6s ease-in-out infinite; filter: drop-shadow(0 0 2px #ffe27a); }
+@keyframes hwhStar { 50% { opacity: .7 } }
+.hwh-hop { animation: hwhHop 1.4s ease-in-out infinite; }
+@keyframes hwhHop { 0%, 60%, 100% { transform: translateY(0) } 30% { transform: translateY(-6px) } }
+.hwh-squish { animation: hwhSq 1.2s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes hwhSq { 50% { transform: scale(1.08, .9) } }
+@media (prefers-reduced-motion: reduce) { .hwh-fa, .hwh-fb, .hwh-bob1, .hwh-bob2, .hwh-hop, .hwh-squish, .hwh-twinkle { animation: none; } .hwh-fb { opacity: 0; } }

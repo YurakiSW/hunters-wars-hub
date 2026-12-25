@@ -7,7 +7,7 @@ import KonamiCode from "../components/KonamiCode";
 import TabTitleTease from "../components/TabTitleTease";
 import ConsoleEasterEgg from "../components/ConsoleEasterEgg";
 import ScrollToTop from "../components/ScrollToTop";
-import ChristmasDecor from "../components/ChristmasDecor";
+import ChristmasDecor, { ChristmasScene } from "../components/ChristmasDecor";
 
 export const metadata = {
   title: "Hunters Wars — Counter Siege",
@@ -29,6 +29,7 @@ export default function RootLayout({ children }) {
         {/* Contenuto che si adatta alla risoluzione (vedi .hwh-scale in globals.css) */}
         <div className="hwh-scale">
           {children}
+          <ChristmasScene />
           <Footer />
         </div>
         <CookieNotice />
