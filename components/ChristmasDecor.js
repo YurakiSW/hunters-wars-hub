@@ -90,6 +90,8 @@ const PAL = {
   S: "#b3202f", s: "#8c1825", y: "#f0c043", Y: "#ffe27a",
   t: "#f3e2b8", T: "#d9bf86", D: "#7a4f27", m: "#5fcf7a", M: "#3fa45a", n: "#ff8fb1",
   u: "#4aa3ff", v: "#ff6b3d", e: "#9a7cff", z: "#ffd84a",
+  C: "#8fd8ff", E: "#3f86e0", F: "#d3dae4", I: "#8a95a6", P: "#7a5ad6", Q: "#4a2f90",
+  U: "#7ee08a", V: "#2e9a4a", X: "#9ff4ff", f: "#ff9a3d", j: "#ff8fa8", K: "#3a7d4f",
 };
 // Renna, due fotogrammi di galoppo. N = naso (k nero, R rosso per Rudolph).
 const DEER_TOP = [
@@ -283,50 +285,64 @@ function SantaFlyby() {
 }
 
 // ---------------- Scena in fondo alla pagina: albero + amichetti ----------------
-// Personaggi originali nostri (pupazzo di neve, slime, pinguino) col
+// Personaggi originali nostri in stile fantasy (maga, cavaliere, draghetto) col
 // cappello di Natale, accanto all'albero con le palline che lampeggiano.
-const SNOWMAN = [
-  "....kkkk....",
-  "....kkkk....",
-  "...kkkkkk...",
-  "....wwww....",
-  "...wkwwkw...",
-  "...wwwvvv...",
-  "....wwww....",
-  "...rrrrrrr..",
-  "..wwwwwwrw..",
-  "..wwwkwwrw..",
-  "..wwwwwwww..",
-  "..wwwkwwww..",
-  "...wwwwww...",
+// Maga del ghiaccio
+const MAGE = [
+  ".......w......",
+  "......rr......",
+  ".....rrrr.....",
+  "....rrrrrr....",
+  "...wwwwwwww...",
+  "..CCCCCCCCCC..",
+  "..CEppppppEC..",
+  "..CpkppppkpC..",
+  "..CpjppppjpCX.",
+  "..CEpppppEECXX",
+  "..CEPPPPPPECX.",
+  "...PPPwwPPP.F.",
+  "..pPPPPPPPPpF.",
+  "...PPPPPPPP.F.",
+  "...QPPPPPPQ.F.",
+  "...QQQQQQQQ.F.",
+  "....kk..kk..F.",
 ];
-const SLIME = [
-  "......w.....",
-  ".....rr.....",
-  "....rrrr....",
-  "...wwwwww...",
-  "...mmmmmm...",
-  "..mmmmmmmm..",
-  ".mmkmmmmkmm.",
-  ".mmmmmmmmmm.",
-  ".mmmmnnmmmm.",
-  "mmmmmmmmmmmm",
-  "mMmmmmmmmmMm",
-  ".MMMMMMMMMM.",
+// Cavalierino col mantello
+const KNIGHT = [
+  "........w.....",
+  ".......rr.....",
+  "......rrrr....",
+  ".....wwwwww...",
+  "....FFFFFFF...",
+  "...FFFFFFFFF..",
+  "...FkkkkkkkF..",
+  "...FkXkkkXkF..",
+  "F..IFFFFFFFI..",
+  "F.rFFFFgFFFr..",
+  "F.rIFFggFFIr..",
+  "yyrFFFFgFFFr..",
+  ".yrFFFFFFFFrr.",
+  "..rIIFFFFIIrr.",
+  "..rrFF..FFrr..",
+  "....FF..FF....",
+  "....II..II....",
 ];
-const PENGUIN = [
-  "......w.....",
-  ".....rr.....",
-  "....rrrr....",
-  "...wwwwww...",
-  "...kkkkkk...",
-  "..kkwkkwkk..",
-  "..kkkvvkkk..",
-  "..kwwwwwwk..",
-  ".kkwwwwwwkk.",
-  "..kwwwwwwk..",
-  "..kwwwwwwk..",
-  "...vv..vv...",
+// Draghetto con sciarpa
+const DRAGON = [
+  ".........w....",
+  "........rr....",
+  ".......rrrr...",
+  "......wwwwww..",
+  "......UUUUU...",
+  ".....UUkUUUUU.",
+  ".....UUUUUUUUf",
+  "..KK.UUjUUUnU.",
+  ".KVVK.rrrrrr..",
+  ".KVVKUUUrUUU..",
+  "..KUUUcccUUU..",
+  "...UUUcccUUUUV",
+  "....UUcccUU.VV",
+  "....VV...VV...",
 ];
 const GIFT1 = ["...yy...", "..y..y..", "rrrryrrr", "rrrryrrr", "yyyyyyyy", "rrrryrrr", "rrrryrrr"];
 const GIFT2 = ["..zz..", "eeezee", "eeezee", "zzzzzz", "eeezee", "eeezee"];
@@ -377,10 +393,10 @@ export function ChristmasScene() {
     <div aria-hidden="true" style={{ position: "relative", width: "min(520px, 96%)", margin: "36px auto 0", paddingBottom: 18, pointerEvents: "none" }}>
       <svg viewBox={`0 0 ${SW} ${SH}`} preserveAspectRatio="none" shapeRendering="crispEdges" style={{ position: "absolute", left: 0, bottom: 0, width: "100%", height: 36 }}>{snow}</svg>
       <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 16 }}>
-        <Pixels map={SNOWMAN} px={px} className="hwh-hop" style={{ animationDelay: "0s", marginBottom: 4 }} />
-        <Pixels map={SLIME} px={px} className="hwh-squish" style={{ marginBottom: -2 }} />
+        <Pixels map={MAGE} px={px} className="hwh-hop" style={{ animationDelay: "0s", marginBottom: 2 }} />
+        <Pixels map={KNIGHT} px={px} className="hwh-hop" style={{ animationDelay: ".45s", marginBottom: 6 }} />
         <Tree px={px + 1} />
-        <Pixels map={PENGUIN} px={px} className="hwh-hop" style={{ animationDelay: ".7s", marginBottom: 4 }} />
+        <Pixels map={DRAGON} px={px} className="hwh-squish" style={{ marginBottom: 2 }} />
       </div>
     </div>
   );
