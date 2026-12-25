@@ -215,6 +215,90 @@ function Team({ px }) {
   );
 }
 
+// Striscione "BUON NATALE" trainato dalla slitta: stoffa rossa con bordo
+// dorato, scritta pixel bianca con ombra, coda a rondine, sventola.
+const FONT = {
+  B: ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
+  U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+  O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+  N: ["#...#", "##..#", "#.#.#", "#.#.#", "#..##", "#...#", "#...#"],
+  A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+  T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+  L: ["#....", "#....", "#....", "#....", "#....", "#....", "#####"],
+  E: ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
+  "*": [".....", "..#..", ".###.", "#####", ".###.", ".#.#.", "....."],
+};
+function bannerLayout() {
+  const text = "* BUON NATALE *";
+  const px = []; // [x, y, kind] kind: t = testo, s = stella
+  let x = 0;
+  for (const ch of text) {
+    if (ch === " ") { x += 4; continue; }
+    const g = FONT[ch];
+    g.forEach((row, y) => [...row].forEach((c, dx) => { if (c === "#") px.push([x + dx, y, ch === "*" ? "s" : "t"]); }));
+    x += 6;
+  }
+  return { glyphs: px, w: x - 1 };
+}
+const BANNER = bannerLayout();
+function Banner({ px, ropeRight }) {
+  const pad = 4, clothW = BANNER.w + pad * 2, tail = 5, rope = 9;
+  const top = 2, h = 11; // stoffa da y=2 a y=12
+  const W = clothW + tail + rope;
+  // colonne della stoffa (x relativo alla stoffa, 0 = lato verso la slitta)
+  const cols = [];
+  for (let cx = 0; cx < clothW + tail; cx++) {
+    const rects = [];
+    for (let y = 0; y < h; y++) {
+      // coda a rondine: tacca triangolare sul lato lontano
+      if (cx >= clothW) {
+        const k = cx - clothW; // 0..tail-1
+        const notch = Math.round((k + 1) * (h / 2) / tail);
+        if (y > (h - 1) / 2 - notch && y < (h - 1) / 2 + notch) continue;
+      }
+      const border = y === 0 || y === h - 1 || cx === 0;
+      let fill = border ? "#f2c14e" : (y === 1 || y === h - 2) ? "#b81f2e" : "#d6283b";
+      if (!border && (cx + y) % 9 === 0) fill = "#c42232";
+      rects.push(<rect key={y} x={0} y={top + y} width="1.03" height="1.03" fill={fill} />);
+    }
+    // testo: posizionato sullo schermo, così si legge sempre da sinistra a destra
+    const sx = ropeRight ? clothW + tail - 1 - cx : cx;
+    const tStart = (ropeRight ? tail : 1) + Math.floor((clothW - 1 - BANNER.w) / 2);
+    BANNER.glyphs.forEach(([gx, gy, kind], i) => {
+      if (gx + tStart === sx) {
+        rects.push(<rect key={`sh${i}`} x={0.0} y={top + 2 + gy + 0.5} width="1.03" height="1.03" fill="#7a1220" opacity=".7" />);
+        rects.push(<rect key={`g${i}`} x={0} y={top + 2 + gy} width="1.03" height="1.03" fill={kind === "s" ? "#ffe27a" : "#ffffff"} />);
+      }
+    });
+    cols.push(rects);
+  }
+  const baseX = ropeRight ? 0 : rope;
+  return (
+    <svg width={W * px} height={TEAM_H * px} viewBox={`0 0 ${W} ${TEAM_H}`} shapeRendering="crispEdges" style={{ overflow: "visible", marginRight: ropeRight ? -px : 0, marginLeft: ropeRight ? 0 : -px }}>
+      {/* corde: due capi dalla stoffa che si uniscono e vanno al retro della slitta */}
+      {ropeRight ? (
+        <g stroke="#e9d3a8" strokeWidth="0.35" shapeRendering="geometricPrecision">
+          <line x1={clothW + tail} y1={top + 0.5} x2={W} y2={13.5} /><line x1={clothW + tail} y1={top + h - 0.5} x2={W} y2={13.5} />
+        </g>
+      ) : (
+        <g stroke="#e9d3a8" strokeWidth="0.35" shapeRendering="geometricPrecision">
+          <line x1={rope} y1={top + 0.5} x2={0} y2={13.5} /><line x1={rope} y1={top + h - 0.5} x2={0} y2={13.5} />
+        </g>
+      )}
+      {cols.map((rects, cx) => {
+        // l'onda parte dal lato della corda e va verso la coda
+        const vx = ropeRight ? clothW + tail - 1 - cx : cx;
+        const x = ropeRight ? baseX + (clothW + tail - 1 - cx) : baseX + cx;
+        return (
+          <g key={cx} transform={`translate(${x} 0)`}>
+            <g className="hwh-wave" style={{ animationDelay: `${-vx * 0.05}s` }}>{rects}</g>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 function SantaFlyby() {
   const ref = useRef(null);
   const [run, setRun] = useState(null); // parametri del passaggio in corso
@@ -257,7 +341,9 @@ function SantaFlyby() {
       document.body.appendChild(d);
       d.animate(keyframes, { duration: dur, easing: "cubic-bezier(.3,.1,.7,1)" }).onfinish = () => d.remove();
     };
-    const rear = run.ltr ? 0.06 : 0.94; // il sacco è dietro
+    // il sacco è sul retro della slitta, subito dopo lo striscione
+    const bannerFrac = el.firstChild?.firstChild ? el.firstChild.firstChild.getBoundingClientRect().width / Math.max(1, el.getBoundingClientRect().width) : 0;
+    const rear = run.ltr ? bannerFrac + 0.03 : 1 - bannerFrac - 0.03;
     // Pergamene che cadono dal sacco.
     const timers = [];
     const n = 3 + Math.floor(Math.random() * 3);
@@ -271,7 +357,7 @@ function SantaFlyby() {
     const sparkle = setInterval(() => {
       const sz = Math.max(2, Math.round(px * (0.6 + Math.random() * 0.8)));
       const col = Math.random() < 0.5 ? "#ffe27a" : "#ffffff";
-      spawn(`<div style="width:${sz}px;height:${sz}px;background:${col};box-shadow:0 0 ${sz * 2}px ${col}"></div>`, rear, 0.75 + Math.random() * 0.2, [
+      spawn(`<div style="width:${sz}px;height:${sz}px;background:${col};box-shadow:0 0 ${sz * 2}px ${col}"></div>`, run.ltr ? 0.01 : 0.99, 0.75 + Math.random() * 0.2, [
         { transform: "translate(0,0) scale(1)", opacity: 0.95 },
         { transform: `translate(${(run.ltr ? -1 : 1) * (10 + Math.random() * 25)}px, ${8 + Math.random() * 20}px) scale(.2)`, opacity: 0 },
       ], 900 + Math.random() * 500);
@@ -284,7 +370,10 @@ function SantaFlyby() {
   const px = Math.max(2, Math.round(3 * run.scale));
   return (
     <div ref={ref} aria-hidden="true" style={{ position: "fixed", left: 0, top: 0, zIndex: 31, pointerEvents: "none", opacity: 0.6 + Math.min(0.4, run.scale * 0.25), filter: run.scale < 0.9 ? "brightness(.8) saturate(.85)" : "drop-shadow(0 0 6px rgba(255,226,122,.25))" }}>
-      <div style={{ transform: run.ltr ? "none" : "scaleX(-1)" }}><Team px={px} /></div>
+      <div style={{ display: "flex", alignItems: "flex-start", flexDirection: run.ltr ? "row" : "row-reverse" }}>
+        <Banner px={px} ropeRight={run.ltr} />
+        <div style={{ transform: run.ltr ? "none" : "scaleX(-1)" }}><Team px={px} /></div>
+      </div>
     </div>
   );
 }

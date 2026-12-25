@@ -214,6 +214,8 @@ button {
 @keyframes hwhStar { 50% { opacity: .7 } }
 .hwh-hop { animation: hwhHop 1.4s ease-in-out infinite; }
 @keyframes hwhHop { 0%, 60%, 100% { transform: translateY(0) } 30% { transform: translateY(-6px) } }
+.hwh-wave { animation: hwhWave 1.1s ease-in-out infinite; }
+@keyframes hwhWave { 0%, 100% { transform: translateY(-.6px) } 50% { transform: translateY(.6px) } }
 .hwh-float { animation: hwhFloat 2.2s ease-in-out infinite; filter: drop-shadow(0 0 3px #c9f0ff); }
 @keyframes hwhFloat { 50% { transform: translateY(-8px) } }
 .hwh-squish { animation: hwhSq 1.2s ease-in-out infinite; transform-origin: 50% 100%; }
