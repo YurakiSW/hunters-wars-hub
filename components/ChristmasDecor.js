@@ -139,6 +139,33 @@ const SCROLL = [
   "DttTTTTTTttD",
   ".DD......DD.",
 ];
+// Pergamene per tipo (disegno nostro, colori per riconoscerle).
+// [peso, chiaro, ombra, sigillo, bordi]; "ld" = metà luce e metà buio.
+const SCROLL_TYPES = [
+  { w: 28, t: "#c9b896", T: "#9c8b6a", r: "#5a4632", D: "#5a4632" },              // sconosciuta
+  { w: 28, t: "#7cc4ff", T: "#3f86e0", r: "#e9f6ff", D: "#1f4f99" },              // mistica
+  { w: 14, ld: true, r: "#ffe27a", D: "#2a1d4f" },                                // luce e buio
+  { w: 18, t: "#ffd84a", T: "#e0a21a", r: "#c0262d", D: "#8a5a10" },              // leggendaria
+  { w: 7, t: "#ff8be0", T: "#9b6bff", r: "#fff3a6", D: "#5a2fa0" },               // trascendenza
+  { w: 5, t: "#ff7a6b", T: "#d43c3c", r: "#ffe27a", D: "#7a1a1a" },               // fuoco/acqua/vento: una a caso
+];
+const ELEM = [["#ff7a6b", "#d43c3c", "#7a1a1a"], ["#6fd0ff", "#2f8fd6", "#16507a"], ["#ffe07a", "#e0b020", "#7a5a10"]];
+function randomScroll(px) {
+  let x = Math.random() * SCROLL_TYPES.reduce((n, t) => n + t.w, 0);
+  let ty = SCROLL_TYPES[0];
+  for (const t of SCROLL_TYPES) { if ((x -= t.w) < 0) { ty = t; break; } }
+  if (ty === SCROLL_TYPES[5]) { const e = ELEM[Math.floor(Math.random() * 3)]; ty = { t: e[0], T: e[1], r: "#fff3c4", D: e[2] }; }
+  let r = "";
+  SCROLL.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === ".") return;
+    let col;
+    if (ty.ld && c !== "r" && c !== "D") col = x < 6 ? (c === "t" ? "#fff6d0" : "#e8d48e") : (c === "t" ? "#6a4bc0" : "#3e2a80");
+    else col = ty[c];
+    r += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${col}"/>`;
+  }));
+  const glow = ty.ld || ty === SCROLL_TYPES[3] || ty === SCROLL_TYPES[4] ? `filter:drop-shadow(0 0 ${px * 2}px ${ty.ld ? "#c9b6ff" : ty.t});` : "";
+  return `<svg style="${glow}" width="${12 * px}" height="${6 * px}" viewBox="0 0 12 6" shape-rendering="crispEdges">${r}</svg>`;
+}
 function rectsOf(map, ox = 0, oy = 0, sub = {}) {
   const out = [];
   map.forEach((row, y) => [...row].forEach((ch, x) => {
@@ -228,7 +255,7 @@ function SantaFlyby() {
     const timers = [];
     const n = 3 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
-      timers.push(setTimeout(() => spawn(svgString(SCROLL, px), rear, 0.55, [
+      timers.push(setTimeout(() => spawn(randomScroll(px), rear, 0.55, [
         { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
         { transform: `translate(${(Math.random() * 90 - 45) * run.scale}px, ${(35 + Math.random() * 40) * vh / 100}px) rotate(${Math.random() * 540 - 270}deg)`, opacity: 0 },
       ], 2600 + Math.random() * 1600), run.dur * (0.15 + 0.7 * (i + Math.random() * 0.8) / n)));
@@ -339,13 +366,22 @@ export function ChristmasScene() {
   useEffect(() => { setOn(isXmas()); }, []);
   if (!on) return null;
   const px = 4;
+  // Collinetta di neve in pixel su cui stanno albero e amichetti.
+  const SW = 130, SH = 9;
+  const snow = [];
+  for (let x = 0; x < SW; x++) {
+    const h = Math.round(3 + 6 * (1 - ((x - SW / 2) / (SW / 2)) ** 2));
+    for (let y = SH - h; y < SH; y++) snow.push(<rect key={`${x}-${y}`} x={x} y={y} width="1.03" height="1.03" fill={y === SH - h ? "#ffffff" : (x * 7 + y * 3) % 11 === 0 ? "#c9d8e8" : "#e8f0f8"} />);
+  }
   return (
-    <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 18, margin: "36px auto 0", padding: "0 12px", pointerEvents: "none", position: "relative" }}>
-      <Pixels map={SNOWMAN} px={px} className="hwh-hop" style={{ animationDelay: "0s" }} />
-      <Pixels map={SLIME} px={px} className="hwh-squish" />
-      <Tree px={px + 1} />
-      <Pixels map={PENGUIN} px={px} className="hwh-hop" style={{ animationDelay: ".7s" }} />
-      <div style={{ position: "absolute", left: "50%", bottom: -6, transform: "translateX(-50%)", width: "min(520px, 92%)", height: 12, borderRadius: "50%", background: "radial-gradient(ellipse at center, rgba(255,255,255,.55), rgba(255,255,255,0) 70%)" }} />
+    <div aria-hidden="true" style={{ position: "relative", width: "min(520px, 96%)", margin: "36px auto 0", paddingBottom: 18, pointerEvents: "none" }}>
+      <svg viewBox={`0 0 ${SW} ${SH}`} preserveAspectRatio="none" shapeRendering="crispEdges" style={{ position: "absolute", left: 0, bottom: 0, width: "100%", height: 36 }}>{snow}</svg>
+      <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 16 }}>
+        <Pixels map={SNOWMAN} px={px} className="hwh-hop" style={{ animationDelay: "0s", marginBottom: 4 }} />
+        <Pixels map={SLIME} px={px} className="hwh-squish" style={{ marginBottom: -2 }} />
+        <Tree px={px + 1} />
+        <Pixels map={PENGUIN} px={px} className="hwh-hop" style={{ animationDelay: ".7s", marginBottom: 4 }} />
+      </div>
     </div>
   );
 }
