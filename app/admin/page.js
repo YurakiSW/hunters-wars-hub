@@ -644,7 +644,7 @@ function MonstersTab() {
     }
     setSyncingMon(false);
     if (!res) { setSyncMonMsg(data.error); return; }
-    setSyncMonMsg(res.ok ? `Bestiario aggiornato: ${data.count} mostri sincronizzati da swarfarm.` : data.error);
+    setSyncMonMsg(res.ok ? `Bestiario aggiornato: ${data.count} mostri sincronizzati da swarfarm.${data.doppioniSistemati?.length ? ` Doppioni sistemati da soli: ${data.doppioniSistemati.length}.` : ""}${data.collabAuto?.added ? ` Collab nuovi abbinati: ${data.collabAuto.added}.` : ""}` : data.error);
     setSyncNewMonsters(res.ok ? (data.newSinceLastSync || []) : []);
     if (res.ok) {
       invalidateMonsterCache();

@@ -43,7 +43,7 @@ async function fetchAllPages(firstUrl, pageSize, maxPages) {
 // chiamate a ogni sync). Si salvano SOLO risposte vere (pagina letta), mai
 // i fallimenti di rete: quelli si riprovano alla sync dopo.
 const SECOND_AWAKENING_CACHE = "monsters:2a-checked";
-import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds, getTwins, setTwinsBulk, getTwinsRejected, setTwinsAutoLast, getTwinsAutoLast, removeTwinQuiet } from "../../../../lib/monsters";
+import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds, addNeverCleanId, getTwins, setTwinsBulk, getTwinsRejected, setTwinsAutoLast, getTwinsAutoLast, removeTwinQuiet } from "../../../../lib/monsters";
 import { detectTwins, isCandidate } from "../../../../lib/collabDetect";
 
 // Chiamata da cron-job.org (stesso meccanismo usato per SW Auto Redeemer):
@@ -212,6 +212,8 @@ async function fetchBaseStatsAndLeaderSkills() {
         element: m.element || null,
         // Speed tuner (21/12/2026): speed base e id delle skill.
         baseSpeed: typeof m.speed === "number" ? m.speed : null,
+        // Ottenibile in gioco: serve a capire quale doppione deve avere il nome pulito.
+        obtainable: typeof m.obtainable === "boolean" ? m.obtainable : null,
         // Stat base per riconoscere i collab dal kit identico (26/12/2026).
         sig: { hp: m.base_hp ?? m.raw_hp ?? null, atk: m.base_attack ?? m.raw_attack ?? null, def: m.base_defense ?? m.raw_defense ?? null, spd: m.speed ?? null, cr: m.crit_rate ?? null, cd: m.crit_damage ?? null, res: m.resistance ?? null, acc: m.accuracy ?? null, stars: m.natural_stars ?? null },
         // Famiglia e livello di awakening (Flora, 22/12/2026): nello Speed
@@ -300,6 +302,32 @@ export async function syncMonstersFromSwarfarm() {
   // chiamata fallisce la mappa resta vuota e si ricade sui valori vecchi,
   // esattamente come prima: mai peggio di adesso.
   const [extraByComId, skillFlags] = await Promise.all([fetchBaseStatsAndLeaderSkills(), fetchSkillFlags()]);
+  // Doppioni "invertiti" sistemati da soli (Flora, 26/12/2026): se per lo
+  // stesso nome+elemento la scheda che prenderebbe il nome pulito NON è
+  // ottenibile e un'altra SÌ, la prima si esclude dal nome pulito (come il
+  // tasto "Conferma" di "Controlla doppioni collab", ma senza doverlo
+  // premere). Solo i casi chiari: se "obtainable" manca, non si tocca niente.
+  const autoExcluded = [];
+  {
+    const groups = new Map();
+    for (const m of raws) {
+      const k = `${m.name}|${m.element}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(m);
+    }
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const sorted = [...list].sort((a, b) => a.com2usId - b.com2usId);
+      const clean = sorted.find((v) => !neverCleanIds.has(v.com2usId));
+      if (!clean) continue;
+      const ob = (v) => extraByComId.get(v.com2usId)?.obtainable;
+      if (ob(clean) !== false) continue;
+      if (!sorted.some((v) => v !== clean && ob(v) === true)) continue;
+      neverCleanIds.add(clean.com2usId);
+      autoExcluded.push({ name: clean.name, element: clean.element, com2usId: clean.com2usId });
+      try { await addNeverCleanId(clean.com2usId); } catch { /* vale comunque per questa sync */ }
+    }
+  }
   // Dungeon dello Speed Tuner in parallelo alle verifiche 2A (servono solo
   // gli id dei mostri, già noti qui); il risultato si aspetta alla fine.
   const dungeonsPromise = syncDungeonsForSpeedTuner(new Set(raws.map((m) => m.com2usId))).catch(() => ({ ok: false }));
@@ -494,7 +522,7 @@ export async function syncMonstersFromSwarfarm() {
   try { effectsResult = await effectsPromise; } catch { /* solo icone */ }
   const newSinceLastSync = finalList.filter((m) => !oldIds.has(m.com2usId)).map((m) => ({ name: m.name, com2usId: m.com2usId }));
   await setNewMonstersSinceLastSync(newSinceLastSync);
-  return { count: finalList.length, collabAuto: collabResult, skillAudit: auditResult, dungeonsForSpeedTuner: dungeonsResult, effectIcons: effectsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
+  return { count: finalList.length, doppioniSistemati: autoExcluded, collabAuto: collabResult, skillAudit: auditResult, dungeonsForSpeedTuner: dungeonsResult, effectIcons: effectsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
 }
 
 export async function GET(request) {
