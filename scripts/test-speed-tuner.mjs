@@ -1,0 +1,84 @@
+// Prove fisse dello Speed Tuner: casi VERIFICATI IN GIOCO da Roberto.
+// Si lanciano prima di ogni deploy:  node scripts/test-speed-tuner.mjs
+// Se una correzione rompe un caso già verificato, qui esce FALLITO.
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const tmp = mkdtempSync(join(tmpdir(), "st-"));
+copyFileSync(join(here, "../lib/speedTunerCalc.js"), join(tmp, "calc.mjs"));
+const { simulate, combatSpeed, liveSpeed, defIgnore } = await import(pathToFileURL(join(tmp, "calc.mjs")).href);
+
+const U = (key, team, order, o) => ({ key, team, order, name: o.name || key, eff: 0, receivesBuff: true, ...o, total: o.total ?? combatSpeed({ base: o.base, plus: o.plus, swift: !!o.swift, lead: o.lead || 0, tower: 15 }) });
+const firstTick = (rows, key) => rows.get(key).findIndex((c) => c.acted) + 1;
+const turnOrder = (rows, units) => [...units].filter((u) => firstTick(rows, u.key) > 0).sort((a, b) => firstTick(rows, a.key) - firstTick(rows, b.key)).map((u) => u.key);
+let ok = 0, ko = 0;
+function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " + name); } else { ko++; console.log("  FALLITO " + name + (info ? "  -> " + info : "")); } }
+
+// 1) Megan 2A / Belladeon 2A (26/12/2026, video di Roberto): con la barra +30% a
+//    tutti di Belladeon, Megan a 250 viene tagliata dal Belladeon nemico.
+{
+  const bell = (team) => U(team + "B", team, 1, { base: 108, plus: 230, swift: true, lead: 24, support: { atbAll: 30, atbAllCd: 4 } });
+  const lead = (team) => U(team + "L", team, 0, { base: 100, plus: 0, lead: 24 });
+  for (const [plus, swift, cut] of [[115, true, true], [161, false, false]]) {
+    const meg = U("gM", "green", 2, { base: 97, plus, swift, lead: 24, support: { atbAll: 20, atbAllCd: 4 } });
+    const units = [lead("green"), meg, bell("green"), lead("red"), bell("red")];
+    const o = turnOrder(simulate(units, {}, 40), units);
+    const megBeforeRed = o.indexOf("gM") < o.indexOf("redB");
+    check(`Megan ${meg.total} ${cut ? "tagliata" : "non tagliata"} dal Belladeon nemico 381`, megBeforeRed === !cut, o.join(" > "));
+  }
+}
+// 2) Chilling / Adriana (26/12/2026): Chilling con Swift, 2 buff in testa.
+//    204 -> 388 parte Adriana (389); 206 -> 390 parte Chilling.
+{
+  for (const [plus, chillFirst] of [[204, false], [206, true]]) {
+    const ch = U("gC", "green", 1, { name: "Chilling", base: 101, plus, swift: true, lead: 28, chilling: true, chillBuffs: 2 });
+    const ad = U("rA", "red", 1, { name: "Adriana", base: 111, plus: 230, swift: true, lead: 28 });
+    const units = [ch, ad];
+    const sp = liveSpeed(ch, false);
+    const o = turnOrder(simulate(units, {}, 10), units);
+    check(`Chilling ${plus} (+Swift) = ${sp}: ${chillFirst ? "parte Chilling" : "parte Adriana"}`, (o[0] === "gC") === chillFirst, `speed ${sp} vs ${liveSpeed(ad, false)}, ordine ${o.join(" > ")}`);
+  }
+}
+// 3) Rigna contro Adriana (26/12/2026): Rigna verde attacca prima che
+//    l'Adriana rossa si metta lo speed buff -> 69,92% al 1° turno.
+{
+  const team = (t, rignaPlus) => [
+    U(t + "M", t, 0, { base: 101, plus: 216, swift: true, lead: 28 }),
+    U(t + "A", t, 1, { base: 111, plus: 230, swift: true, lead: 28, support: { buff: true, buffCd: 4, buffTurns: 2 } }),
+    U(t + "R", t, 2, { base: 106, plus: rignaPlus, swift: true, lead: 28, defIgnoreSpd: true }),
+  ];
+  const g = team("g", 215), r = team("r", 216);
+  g[2].defTarget = "rA";
+  const units = [...g, ...r];
+  const rows = simulate(units, {}, 20);
+  const first = rows.get("gR").find((c) => c.acted && c.defIgn);
+  check("Rigna 1° turno contro Adriana non ancora buffata = 69,92%", first && Math.abs(first.defIgn.pct - 69.92) < 0.01, first ? String(first.defIgn.pct) : "nessun turno");
+}
+// 4) Speed buff: dura 2 turni di chi lo riceve; chi lo lancia non lo consuma al lancio.
+{
+  const giver = U("gA", "green", 0, { base: 111, plus: 230, support: { buff: true, buffCd: 4, buffTurns: 2 } });
+  const mate = U("gX", "green", 1, { base: 100, plus: 150 });
+  const units = [giver, mate];
+  const rows = simulate(units, {}, 60);
+  const buffedTurns = rows.get("gX").filter((c) => c.acted && c.buffed).length;
+  check("Speed buff: l'alleato ha 2 turni buffati per lancio (primo lancio)", buffedTurns >= 2, String(buffedTurns));
+}
+// 5) Barra a UN alleato fino a 100 (Konamiya -> Teshar): il bersaglio gioca
+//    subito dopo, anche se un nemico ha più barra.
+{
+  const kona = U("gK", "green", 0, { total: 300, support: { atbOne: 100, atbOneCd: 1, oneRule: "highest" } });
+  const tesh = U("gT", "green", 1, { total: 250 });
+  const foe = U("rL", "red", 0, { total: 290 });
+  const units = [kona, tesh, foe];
+  const o = turnOrder(simulate(units, {}, 20), units);
+  check("Barra piena a un alleato: gioca subito dopo chi gliel'ha data", o[0] === "gK" && o[1] === "gT", o.join(" > "));
+}
+// 6) DEF ignorata: 100% con +126 di speed sul bersaglio.
+{
+  check("DEF ignorata: +126 = 100%", defIgnore(515, 389).pct === 100 && Math.abs(defIgnore(477.1, 389).pct - 69.92) < 0.01);
+}
+console.log(`\n${ok} ok, ${ko} falliti`);
+process.exit(ko ? 1 : 0);
