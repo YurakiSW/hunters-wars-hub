@@ -949,6 +949,7 @@ function TwinPairsCard() {
   // le coppie già salvate restano dietro la spunta.
   const [onlyTodo, setOnlyTodo] = useState(true);
   const [autoLast, setAutoLast] = useState(null);
+  const [showAuto, setShowAuto] = useState(false);
 
   // Inserimento manuale: stesso salvataggio del resto della tabella, solo su
   // una riga sola. Dopo il salvataggio la coppia rientra nell'elenco normale
@@ -1074,14 +1075,15 @@ function TwinPairsCard() {
       <p style={{ fontSize: 12, color: "var(--text-faint)", margin: "6px 0 10px" }}>
         I mostri da collaborazione hanno un &quot;gemello&quot; normale con kit identico. Indicando qui la
         corrispondenza, il sito li tratta come <strong>lo stesso mostro</strong>: i counter non si duplicano più e le
-        statistiche si sommano. L&apos;elenco mostra le coppie già registrate — quando esce un nuovo collab va
-        aggiunto a mano qui sotto (non c&apos;è modo affidabile di riconoscerlo da solo dal nome).
+        statistiche si sommano. Dal 26/12/2026 i collab nuovi si riconoscono da soli a ogni &quot;Sincronizza
+        bestiario&quot; (stesso elemento, stesse stat, stesse skill): qui sotto restano solo quelli da sistemare a mano.
       </p>
 
       {autoLast && (
         <div style={{ background: "var(--bg-soft)", borderRadius: 8, padding: "8px 10px", fontSize: 12.5, marginBottom: 10 }}>
-          <strong>Riconosciute da sole</strong> all&apos;ultima sincronizzazione (stesso elemento, stesse stat, stesse skill): {autoLast.pairs?.length ? "" : "nessuna nuova."}
-          {autoLast.pairs?.map((p) => (
+          <strong>Collab riconosciuti da soli</strong> e già salvati: {autoLast.pairs?.length || 0}.{" "}
+          {autoLast.pairs?.length > 0 && <button type="button" className="btn btn-ghost" style={{ fontSize: 11, padding: "1px 8px" }} onClick={() => setShowAuto((v) => !v)}>{showAuto ? "Nascondi" : "Controlla"}</button>}
+          {showAuto && autoLast.pairs?.map((p) => (
             <div key={p.altName} style={{ marginTop: 3 }}>{p.altName} → {p.canonicalName}{" "}
               <button className="btn btn-ghost" style={{ fontSize: 11, padding: "1px 6px" }} onClick={() => removeOne(p.altName)}>✕ sbagliata</button>
             </div>

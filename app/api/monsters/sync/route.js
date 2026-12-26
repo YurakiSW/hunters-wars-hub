@@ -43,8 +43,8 @@ async function fetchAllPages(firstUrl, pageSize, maxPages) {
 // chiamate a ogni sync). Si salvano SOLO risposte vere (pagina letta), mai
 // i fallimenti di rete: quelli si riprovano alla sync dopo.
 const SECOND_AWAKENING_CACHE = "monsters:2a-checked";
-import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds, getTwins, setTwinsBulk, getTwinsRejected, setTwinsAutoLast } from "../../../../lib/monsters";
-import { detectTwins } from "../../../../lib/collabDetect";
+import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds, getTwins, setTwinsBulk, getTwinsRejected, setTwinsAutoLast, getTwinsAutoLast, removeTwinQuiet } from "../../../../lib/monsters";
+import { detectTwins, isCandidate } from "../../../../lib/collabDetect";
 
 // Chiamata da cron-job.org (stesso meccanismo usato per SW Auto Redeemer):
 // GET /api/monsters/sync?secret=CRON_SECRET
@@ -455,9 +455,18 @@ export async function syncMonstersFromSwarfarm() {
         const e = extraByComId.get(m.com2usId);
         return e ? { name: m.name, com2usId: m.com2usId, element: e.element, awaken: e.awaken, stats: Object.fromEntries(Object.entries(e.sig || {}).filter(([, v]) => v != null)), descs: (e.skillIds || []).map((id) => skillFlags.desc.get(id)).filter(Boolean) } : null;
       }).filter(Boolean);
+      // Pulizia: le coppie aggiunte da sole che con le regole nuove non valgono
+      // più (Imperfect, doppioni "(ID ...)") si tolgono.
+      const prevAuto = (await getTwinsAutoLast())?.pairs || [];
+      const keepPrev = [];
+      for (const p of prevAuto) {
+        if (!isCandidate(p.altName) || !isCandidate(p.canonicalName)) await removeTwinQuiet(p.altName);
+        else keepPrev.push(p);
+      }
       const found = detectTwins(entries, await getTwins(), new Set(await getTwinsRejected()));
       if (found.length) await setTwinsBulk(found);
-      await setTwinsAutoLast({ at: Date.now(), pairs: found });
+      // Elenco in Admin: quelle valide di prima + le nuove.
+      await setTwinsAutoLast({ at: Date.now(), pairs: [...keepPrev, ...found] });
       collabResult = { ok: true, added: found.length };
     }
   } catch { /* le coppie si possono sempre fare a mano */ }
