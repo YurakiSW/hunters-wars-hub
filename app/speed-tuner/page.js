@@ -261,9 +261,6 @@ export default function SpeedTunerPage() {
     if (!seg) return out;
     for (const [k, r] of seg.rows) {
       const list = r.filter((c) => c.acted && c.defIgn).map((c) => ({ n: c.acted, ...c.defIgn }));
-      // Nella timeline solo il primo turno (quello che deve shottare, Flora 26/12/2026).
-      let seen = false;
-      for (const c of r) if (c.acted && c.defIgn) { if (seen) c.defIgnHide = true; seen = true; }
       if (list.length) out.set(k, list);
     }
     return out;
@@ -934,7 +931,7 @@ function cellNote(c) {
   if (c.hostile) bits.push(<span key="h" style={{ color: "#ff8a8a" }}>{c.hostile.map((k) => (k === "stun" ? "stun" : "↓")).join(" ")}</span>);
   if (c.barOut) bits.push(<span key="o" style={{ color: "#ff8a8a" }}>−{c.barOut}</span>);
   if (c.stunIn) bits.push(<span key="s" style={{ color: "#ff8a8a" }}>stun</span>);
-  if (c.defIgn && !c.defIgnHide) bits.push(<span key="d" style={{ color: "#c9b6ff" }}>{Math.round(c.defIgn.pct)}%</span>);
+  if (c.defIgn) bits.push(<span key="d" style={{ color: "#c9b6ff" }}>{Math.round(c.defIgn.pct)}%</span>);
   if (c.buffIn) bits.push(<FxIcon key="f" kind="speed" title="Riceve lo speed buff" size={10} fallback={<span style={{ color: "#8fb8ff" }}>⏩</span>} />);
   if (!bits.length) return null;
   return <div style={{ fontSize: 8.5, lineHeight: 1, marginTop: 1, display: "flex", gap: 2, justifyContent: "center", whiteSpace: "nowrap" }}>{bits}</div>;
