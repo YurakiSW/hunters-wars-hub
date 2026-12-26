@@ -145,9 +145,11 @@ export default function SpeedTunerPage() {
           // quelli condizionali (Mihyang) partono spenti.
           buff: !!m.b && u.buffOn !== false, buffCd: m.bc ?? null, buffHas: !!m.b, buffTurns: m.bt || 2,
           // Barra solo a condizione (es. Mihyang: se toglie buff): spenta finché non la accendi.
-          atbAll: m.a > 0 && (u.atbAllOn ?? !m.ax) ? m.a : null, atbAllCd: m.ac ?? null,
+          // % a mano (Flora/Roberto 26/12/2026): in gioco la barra di Belladeon 2A
+          // si comporta da +33% invece di +30%; si può tarare sui test.
+          atbAll: m.a > 0 && (u.atbAllOn ?? !m.ax) ? (Number(u.atbAllPctOverride) > 0 ? Number(u.atbAllPctOverride) : m.a) : null, atbAllCd: m.ac ?? null,
           atbOne: m.o > 0 && (u.atbOneOn ?? !m.ox) ? m.o : null, atbOneCd: m.oc ?? null,
-          atbAllPct: m.a > 0 ? m.a : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
+          atbAllPct: m.a > 0 ? m.a : null, atbAllPctOverride: Number(u.atbAllPctOverride) > 0 ? Number(u.atbAllPctOverride) : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
           oneTarget: u.oneTarget || null, oneRule: m.or || null,
         }
         : null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
@@ -592,6 +594,15 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
               title={`Barra +${u.support.atbAllPct}% a tutti gli alleati${u.support.atbAllCd ? ` (ricarica ${u.support.atbAllCd})` : ""}${u.support.atbAllCond ? ". Solo a condizione (es. Mihyang: solo se con la seconda skill toglie buff): accendilo solo se succede" : ""}. Clic per ${u.support.atbAll != null ? "spegnere" : "accendere"}.`}>
               ATK bar
             </button>
+          )}
+          {u.support.atbAllPct != null && u.support.atbAll != null && (
+            <label title={`Barra data a tutti, in %. Dal bestiario: ${u.support.atbAllPct}%. Cambiala solo se i test in gioco dicono un valore diverso (es. Belladeon 2A: in gioco si comporta da 33).`}
+              style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: "var(--text-faint)" }}>
+              barra
+              <input type="number" min="1" max="100" value={u.atbAllPctOverride ?? ""} placeholder={String(u.support.atbAllPct)}
+                onChange={(e) => onUnit({ atbAllPctOverride: e.target.value === "" ? null : e.target.value })}
+                style={{ width: 42, padding: "1px 4px", fontSize: 11 }} />%
+            </label>
           )}
           {u.support.atbOnePct != null && (
             <button onClick={() => onUnit({ atbOneOn: u.support.atbOne == null })} style={chipStyle(u.support.atbOne != null, "var(--gold)")}

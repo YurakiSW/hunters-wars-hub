@@ -30,6 +30,19 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
     check(`Megan ${meg.total} ${cut ? "tagliata" : "non tagliata"} dal Belladeon nemico 381`, megBeforeRed === !cut, o.join(" > "));
   }
 }
+// 1b) Stesso caso tarato sui test in gioco (26/12/2026): Belladeon a 230 contro
+//     Belladeon a 230; in gioco Megan Swift 152 (287) passa, 151 (286) viene
+//     tagliata. Torna con la barra di Belladeon a 33% (campo "barra %").
+{
+  const bell = (team) => U(team + "B", team, 1, { base: 108, plus: 230, swift: true, lead: 24, support: { atbAll: 33, atbAllCd: 4 } });
+  const lead = (team) => U(team + "L", team, 0, { base: 104, plus: 0, lead: 24 });
+  for (const [plus, cut] of [[151, true], [152, false]]) {
+    const meg = U("gM", "green", 2, { base: 97, plus, swift: true, lead: 24, support: { atbAll: 20, atbAllCd: 4 } });
+    const units = [lead("green"), meg, bell("green"), lead("red"), bell("red")];
+    const o = turnOrder(simulate(units, {}, 40), units);
+    check(`Megan Swift ${plus} (${meg.total}) con barra Belladeon 33%: ${cut ? "tagliata" : "passa"}`, (o.indexOf("gM") < o.indexOf("redB")) === !cut, o.join(" > "));
+  }
+}
 // 2) Chilling / Adriana (26/12/2026): Chilling con Swift, 2 buff in testa.
 //    In gioco: 204 e 205 parte Adriana (389), 206 parte Chilling. 19,5 per buff in testa.
 {
