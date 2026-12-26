@@ -940,7 +940,9 @@ function TwinPairsCard() {
   const [iconKey, setIconKey] = useState(0);
   const [manualAlt, setManualAlt] = useState("");
   const [manualCanonical, setManualCanonical] = useState("");
-  const [onlyTodo, setOnlyTodo] = useState(false);
+  // Di base si vedono solo quelle ancora da confermare (Flora, 26/12/2026):
+  // le coppie già salvate restano dietro la spunta.
+  const [onlyTodo, setOnlyTodo] = useState(true);
 
   // Inserimento manuale: stesso salvataggio del resto della tabella, solo su
   // una riga sola. Dopo il salvataggio la coppia rientra nell'elenco normale
@@ -1079,17 +1081,20 @@ function TwinPairsCard() {
               {saving && <Spinner />}💾 Salva tutte le corrispondenze
             </button>
             <span className="f-mono" style={{ fontSize: 11.5, color: "var(--text-faint)" }}>
-              {compiled} compilate su {rows.length}
+              {rows.filter((r) => !pairs.some((p) => p.alts.includes(r.name))).length} da confermare
             </span>
             <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--text-muted)", cursor: "pointer" }}>
-              <input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} />
-              Nascondi già inserite
+              <input type="checkbox" checked={!onlyTodo} onChange={(e) => setOnlyTodo(!e.target.checked)} />
+              Mostra anche le già confermate ({rows.filter((r) => pairs.some((p) => p.alts.includes(r.name))).length})
             </label>
           </div>
           {msg && <p style={{ fontSize: 12.5, color: "var(--green)", marginBottom: 8 }}>{msg}</p>}
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {rows.map((r, i) => ({ r, i })).filter(({ r }) => !onlyTodo || !r.canonical.trim()).map(({ r, i }) => {
+            {onlyTodo && !rows.some((r) => !pairs.some((p) => p.alts.includes(r.name))) && (
+              <p style={{ fontSize: 12.5, color: "var(--green)" }}>✅ Nessuna coppia da confermare.</p>
+            )}
+            {rows.map((r, i) => ({ r, i })).filter(({ r }) => !onlyTodo || !pairs.some((p) => p.alts.includes(r.name))).map(({ r, i }) => {
               return (
                 <div key={r.name}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
