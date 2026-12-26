@@ -478,12 +478,68 @@ function UsageTab() {
         </table>
       )}
       <SpeedTunerUsage />
+      <SkillAudit />
     </div>
   );
 }
 
 // Utilizzo dello Speed Tuner (Flora, 24/12/2026): ultimi 30 giorni, membri
 // loggati con nome e numero, esterni solo numeri.
+// Controllo skill dello Speed Tuner (Flora, 26/12/2026): frasi delle skill
+// che parlano di barra/speed/stun e cosa ha capito il tool. Si aggiorna a
+// ogni "Sincronizza bestiario".
+const AUDIT_LABEL = { warn: "⚠ Non capite", nosim: "Capite ma non simulate", cond: "A condizione (partono spente)" };
+const AUDIT_COLOR = { warn: "var(--ember)", nosim: "#c9b6ff", cond: "var(--gold)" };
+function SkillAudit() {
+  const [d, setD] = useState(null);
+  const [tab, setTab] = useState("warn");
+  const [q, setQ] = useState("");
+  useEffect(() => { fetch("/api/admin/skill-audit").then((r) => r.json()).then(setD).catch(() => setD({ list: [] })); }, []);
+  if (!d) return <p style={{ color: "var(--text-faint)" }}>Caricamento controllo skill...</p>;
+  const c = d.counts;
+  const list = (d.list || []).filter((m) => m.w === tab || (tab === "nosim" && m.s.some((x) => x.s === "nosim")) || (tab === "cond" && m.s.some((x) => x.s === "cond")) || (tab === "warn" && m.s.some((x) => x.s === "warn")))
+    .filter((m) => !q || m.n.toLowerCase().includes(q.toLowerCase()) || m.s.some((x) => x.t.toLowerCase().includes(q.toLowerCase())));
+  return (
+    <div style={{ marginTop: 28 }}>
+      <h3 style={{ marginBottom: 6 }}>Speed Tuner — controllo skill</h3>
+      <p style={{ fontSize: 12.5, color: "var(--text-faint)", marginBottom: 10 }}>
+        Per ogni mostro, le frasi delle skill che parlano di barra, speed o stun e cosa ha capito il tool. Si aggiorna a ogni "Sincronizza bestiario".
+        {d.at ? ` Ultimo controllo: ${dataOraIt(new Date(d.at).toISOString())}.` : ""}
+      </p>
+      {!c ? <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Ancora nessun controllo: lancia "Sincronizza bestiario".</p> : (
+        <>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+            <div style={{ background: "var(--bg-soft)", borderRadius: 8, padding: "6px 10px" }}><div style={{ fontSize: 11, color: "var(--text-faint)" }}>✓ Capite e simulate</div><div style={{ fontSize: 18, fontWeight: 700 }}>{c.ok}</div></div>
+            {["warn", "nosim", "cond"].map((k) => (
+              <button key={k} type="button" onClick={() => setTab(k)} style={{ background: tab === k ? "var(--bg-card)" : "var(--bg-soft)", border: `1px solid ${tab === k ? AUDIT_COLOR[k] : "transparent"}`, borderRadius: 8, padding: "6px 10px", textAlign: "left", cursor: "pointer", color: "inherit" }}>
+                <div style={{ fontSize: 11, color: AUDIT_COLOR[k] }}>{AUDIT_LABEL[k]}</div><div style={{ fontSize: 18, fontWeight: 700 }}>{c[k]}</div>
+              </button>
+            ))}
+          </div>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca mostro o parola della skill…" style={{ width: "100%", maxWidth: 360, marginBottom: 10 }} />
+          <div style={{ display: "grid", gap: 8 }}>
+            {list.slice(0, 300).map((m) => (
+              <div key={m.n} style={{ background: "var(--bg-soft)", borderRadius: 8, padding: "8px 10px", fontSize: 12.5 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, marginBottom: 4 }}>
+                  {m.i && <img src={m.i} alt="" width={24} height={24} style={{ borderRadius: 4 }} />}{m.n}
+                </div>
+                {m.s.filter((x) => x.s === tab || tab === "warn" && x.s === "warn").map((x, i) => (
+                  <div key={i} style={{ marginTop: 3 }}>
+                    <span style={{ color: "var(--text-faint)" }}>“{x.t}”</span>{" "}
+                    <span style={{ color: AUDIT_COLOR[x.s], fontWeight: 600 }}>→ {x.k.length ? x.k.join(" · ") : "non capita"}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+            {!list.length && <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Niente in questa lista.</p>}
+            {list.length > 300 && <p style={{ color: "var(--text-faint)", fontSize: 12 }}>Mostrati i primi 300 di {list.length}: usa la ricerca.</p>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function SpeedTunerUsage() {
   const [d, setD] = useState(null);
   useEffect(() => { fetch("/api/admin/speed-tuner-stats").then((r) => r.json()).then(setD).catch(() => setD({ rows: [], members: [] })); }, []);

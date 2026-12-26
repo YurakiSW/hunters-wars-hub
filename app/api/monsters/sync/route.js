@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { flagsFromSkill, mergeFlags } from "../../../../lib/skillFlags";
-import { setDungeonsForSpeedTuner, setEffectIcons } from "../../../../lib/speedTunerData";
+import { setDungeonsForSpeedTuner, setEffectIcons, setSkillAudit } from "../../../../lib/speedTunerData";
+import { auditSkill, worst } from "../../../../lib/skillAudit";
 import { redis } from "../../../../lib/redis";
 
 export const maxDuration = 300;
@@ -231,7 +232,13 @@ async function fetchBaseStatsAndLeaderSkills() {
 async function fetchSkillFlags() {
   const bySkillId = new Map();
   const { results } = await fetchAllPages(`${SWARFARM_BASE}/api/v2/skills/?format=json&page_size=500`, 500, 60);
-  for (const sk of results) if (sk?.id != null) bySkillId.set(sk.id, flagsFromSkill(sk));
+  // Controllo skill (26/12/2026): cosa ha capito il tool, frase per frase.
+  bySkillId.audit = new Map();
+  for (const sk of results) if (sk?.id != null) {
+    bySkillId.set(sk.id, flagsFromSkill(sk));
+    const a = auditSkill(sk);
+    if (a.length) bySkillId.audit.set(sk.id, a);
+  }
   return bySkillId;
 }
 
@@ -434,13 +441,31 @@ export async function syncMonstersFromSwarfarm() {
   }
 
   await setSyncedMonsters(finalList);
+  // Controllo skill dello Speed Tuner: salvato a parte, se fallisce i mostri sono già salvati.
+  let auditResult = { ok: false };
+  try {
+    if (skillFlags.audit?.size) {
+      const counts = { ok: 0, cond: 0, nosim: 0, warn: 0 };
+      const list = [];
+      for (const m of finalList) {
+        const e = extraByComId.get(m.com2usId);
+        const sents = (e?.skillIds || []).flatMap((id) => skillFlags.audit.get(id) || []);
+        if (!sents.length) continue;
+        const w = worst(sents);
+        counts[w]++;
+        if (w !== "ok") list.push({ n: m.name, i: m.iconUrl || null, w, s: sents.filter((x) => x.s !== "ok") });
+      }
+      await setSkillAudit({ at: Date.now(), counts, list });
+      auditResult = { ok: true, ...counts };
+    }
+  } catch { /* solo controllo */ }
   let dungeonsResult = { ok: false };
   try { dungeonsResult = await dungeonsPromise; } catch { /* i mostri sono già salvati */ }
   let effectsResult = { ok: false };
   try { effectsResult = await effectsPromise; } catch { /* solo icone */ }
   const newSinceLastSync = finalList.filter((m) => !oldIds.has(m.com2usId)).map((m) => ({ name: m.name, com2usId: m.com2usId }));
   await setNewMonstersSinceLastSync(newSinceLastSync);
-  return { count: finalList.length, dungeonsForSpeedTuner: dungeonsResult, effectIcons: effectsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
+  return { count: finalList.length, skillAudit: auditResult, dungeonsForSpeedTuner: dungeonsResult, effectIcons: effectsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
 }
 
 export async function GET(request) {
