@@ -494,6 +494,7 @@ function SkillAudit() {
   const [d, setD] = useState(null);
   const [tab, setTab] = useState("warn");
   const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
   useEffect(() => { fetch("/api/admin/skill-audit").then((r) => r.json()).then(setD).catch(() => setD({ list: [] })); }, []);
   if (!d) return <p style={{ color: "var(--text-faint)" }}>Caricamento controllo skill...</p>;
   const c = d.counts;
@@ -516,8 +517,12 @@ function SkillAudit() {
               </button>
             ))}
           </div>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca mostro o parola della skill…" style={{ width: "100%", maxWidth: 360, marginBottom: 10 }} />
-          <div style={{ display: "grid", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+            <button type="button" className="btn btn-ghost" onClick={() => setOpen((v) => !v)}>{open ? "Chiudi lista" : "Apri lista"}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => { const b = new Blob([JSON.stringify(d, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "controllo-skill.json"; a.click(); }}>⬇ Scarica (.json)</button>
+          </div>
+          {open && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca mostro o parola della skill…" style={{ width: "100%", maxWidth: 360, marginBottom: 10 }} />}
+          {open && <div style={{ display: "grid", gap: 8 }}>
             {list.slice(0, 300).map((m) => (
               <div key={m.n} style={{ background: "var(--bg-soft)", borderRadius: 8, padding: "8px 10px", fontSize: 12.5 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, marginBottom: 4 }}>
@@ -533,7 +538,7 @@ function SkillAudit() {
             ))}
             {!list.length && <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Niente in questa lista.</p>}
             {list.length > 300 && <p style={{ color: "var(--text-faint)", fontSize: 12 }}>Mostrati i primi 300 di {list.length}: usa la ricerca.</p>}
-          </div>
+          </div>}
         </>
       )}
     </div>
@@ -1005,7 +1010,7 @@ function TwinPairsCard() {
           const n = normalizeMonsterName(name);
           return !alreadyTargets.has(n) || twins[n]; // resta se è a sua volta abbinato
         })
-        .map((name) => ({ name, canonical: twins[normalizeMonsterName(name)] || "" }))
+        .map((name) => ({ name, canonical: twins[normalizeMonsterName(name)] || "", saved: !!twins[normalizeMonsterName(name)] }))
         .sort((a, b) => {
           // Ordina per NOME del mostro, non per elemento: altrimenti le
           // varianti della stessa famiglia finiscono sparse nell'elenco
@@ -1041,6 +1046,7 @@ function TwinPairsCard() {
     setSaving(false);
     if (!res.ok) return setMsg(data.error);
     setPairs(data.pairs || []);
+    setRows((prev) => prev.map((r) => (r.canonical.trim() ? { ...r, saved: true } : r)));
     setMsg(`${data.saved} corrispondenze salvate (totale registrate: ${data.total}).`);
     invalidateTwinCache();
     setIconKey((k) => k + 1);
@@ -1053,7 +1059,7 @@ function TwinPairsCard() {
     const data = await res.json();
     if (!res.ok) return setMsg(data.error);
     setPairs(data.pairs || []);
-    setRows((prev) => prev.map((r) => (r.name === altName ? { ...r, canonical: "" } : r)));
+    setRows((prev) => prev.map((r) => (r.name === altName ? { ...r, canonical: "", saved: false } : r)));
     invalidateTwinCache();
     setIconKey((k) => k + 1);
   }
@@ -1081,20 +1087,20 @@ function TwinPairsCard() {
               {saving && <Spinner />}💾 Salva tutte le corrispondenze
             </button>
             <span className="f-mono" style={{ fontSize: 11.5, color: "var(--text-faint)" }}>
-              {rows.filter((r) => !pairs.some((p) => p.alts.includes(r.name))).length} da confermare
+              {rows.filter((r) => !r.saved).length} da confermare
             </span>
             <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--text-muted)", cursor: "pointer" }}>
               <input type="checkbox" checked={!onlyTodo} onChange={(e) => setOnlyTodo(!e.target.checked)} />
-              Mostra anche le già confermate ({rows.filter((r) => pairs.some((p) => p.alts.includes(r.name))).length})
+              Mostra anche le già confermate ({rows.filter((r) => r.saved).length})
             </label>
           </div>
           {msg && <p style={{ fontSize: 12.5, color: "var(--green)", marginBottom: 8 }}>{msg}</p>}
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {onlyTodo && !rows.some((r) => !pairs.some((p) => p.alts.includes(r.name))) && (
+            {onlyTodo && !rows.some((r) => !r.saved) && (
               <p style={{ fontSize: 12.5, color: "var(--green)" }}>✅ Nessuna coppia da confermare.</p>
             )}
-            {rows.map((r, i) => ({ r, i })).filter(({ r }) => !onlyTodo || !pairs.some((p) => p.alts.includes(r.name))).map(({ r, i }) => {
+            {rows.map((r, i) => ({ r, i })).filter(({ r }) => !onlyTodo || !r.saved).map(({ r, i }) => {
               return (
                 <div key={r.name}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -1109,7 +1115,7 @@ function TwinPairsCard() {
                         <MonsterPicker value={r.canonical} onChange={(v) => setRow(i, v)} placeholder="Versione normale corrispondente" />
                       </div>
                     </div>
-                    {pairs.some((p) => p.alts.includes(r.name)) && (
+                    {r.saved && (
                       <button className="btn btn-ghost" style={{ fontSize: 11 }} onClick={() => removeOne(r.name)}>✕</button>
                     )}
                   </div>
