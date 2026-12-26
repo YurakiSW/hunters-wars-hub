@@ -76,7 +76,10 @@ export async function GET() {
     // premuto avrebbe RIROTTO quello che era già corretto. Ora se è già a
     // posto sparisce dall'elenco, punto — niente più da fare, niente da
     // poter sbagliare per sbaglio.
-    .filter((c) => !c.alreadyCorrect);
+    .filter((c) => !c.alreadyCorrect)
+    // Nessuno dei due è ottenibile (es. Lord of Hell, boss): nessun giocatore
+    // può averli, quindi non c'è niente da decidere (Flora, 26/12/2026).
+    .filter((c) => !(c.cleanObtainable === false && c.dupObtainable === false));
 
   return NextResponse.json({ ok: true, candidates });
 }
