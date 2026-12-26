@@ -261,6 +261,9 @@ export default function SpeedTunerPage() {
     if (!seg) return out;
     for (const [k, r] of seg.rows) {
       const list = r.filter((c) => c.acted && c.defIgn).map((c) => ({ n: c.acted, ...c.defIgn }));
+      // Nella timeline solo il primo turno (quello che deve shottare, Flora 26/12/2026).
+      let seen = false;
+      for (const c of r) if (c.acted && c.defIgn) { if (seen) c.defIgnHide = true; seen = true; }
       if (list.length) out.set(k, list);
     }
     return out;
@@ -720,11 +723,16 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
         <input type="number" min="0" value={u.defTargetSpeed ?? ""} placeholder={enemySpeed != null ? String(Math.round(enemySpeed)) : "o speed"} title="Oppure scrivi la speed del nemico" onChange={(e) => onUnit({ defTargetSpeed: e.target.value })} style={{ width: 58, fontSize: 10, padding: "1px 3px" }} />
       </div>
       {turns?.length ? (
-        <div title="Calcolata a ogni turno di questo mostro nella timeline, con la speed del bersaglio in quel momento (buffato o no).">
-          {turns.slice(0, 3).map((x, i) => (
-            <div key={i}>{i + 1}° turno: <strong>{fmt(x.pct)}%</strong> <span style={{ color: "var(--text-faint)" }}>({x.foeName ? `${x.foeName} ` : ""}{fmt(x.foe)}{x.foeBuffed ? " buffata" : ""})</span></div>
-          ))}
-          <div style={{ color: "var(--text-faint)" }}>100% con {turns[0].needed}{turns.some((x) => x.foeBuffed) && turns.some((x) => !x.foeBuffed) ? " (senza buff)" : ""}</div>
+        <div title="Al primo turno di questo mostro nella timeline, con la speed del bersaglio in quel momento (buffato o no).">
+          <div>1° turno: <strong>{fmt(turns[0].pct)}%</strong> <span style={{ color: "var(--text-faint)" }}>({turns[0].foeName ? `${turns[0].foeName} ` : ""}{fmt(turns[0].foe)}{turns[0].foeBuffed ? " buffata" : ""}) · 100% con {turns[0].needed}</span></div>
+          {turns.length > 1 && (
+            <details style={{ marginTop: 1 }}>
+              <summary style={{ cursor: "pointer", color: "var(--text-faint)", fontSize: 9 }}>turni dopo</summary>
+              {turns.slice(1, 4).map((x, i) => (
+                <div key={i}>{i + 2}° turno: <strong>{fmt(x.pct)}%</strong> <span style={{ color: "var(--text-faint)" }}>({x.foeName ? `${x.foeName} ` : ""}{fmt(x.foe)}{x.foeBuffed ? " buffata" : ""})</span></div>
+              ))}
+            </details>
+          )}
         </div>
       ) : r && <div>Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>}
       <div style={{ color: "var(--text-faint)", fontSize: 9 }}>100% della DEF con +126 di speed sul bersaglio</div>
@@ -926,7 +934,7 @@ function cellNote(c) {
   if (c.hostile) bits.push(<span key="h" style={{ color: "#ff8a8a" }}>{c.hostile.map((k) => (k === "stun" ? "stun" : "↓")).join(" ")}</span>);
   if (c.barOut) bits.push(<span key="o" style={{ color: "#ff8a8a" }}>−{c.barOut}</span>);
   if (c.stunIn) bits.push(<span key="s" style={{ color: "#ff8a8a" }}>stun</span>);
-  if (c.defIgn) bits.push(<span key="d" style={{ color: "#c9b6ff" }}>{Math.round(c.defIgn.pct)}%</span>);
+  if (c.defIgn && !c.defIgnHide) bits.push(<span key="d" style={{ color: "#c9b6ff" }}>{Math.round(c.defIgn.pct)}%</span>);
   if (c.buffIn) bits.push(<FxIcon key="f" kind="speed" title="Riceve lo speed buff" size={10} fallback={<span style={{ color: "#8fb8ff" }}>⏩</span>} />);
   if (!bits.length) return null;
   return <div style={{ fontSize: 8.5, lineHeight: 1, marginTop: 1, display: "flex", gap: 2, justifyContent: "center", whiteSpace: "nowrap" }}>{bits}</div>;
