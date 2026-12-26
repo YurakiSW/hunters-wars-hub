@@ -36,6 +36,8 @@ const newKey = () => `u${Date.now().toString(36)}${keySeq++}`;
 
 // Icone degli effetti del gioco (da SWARFARM, vedi sync): speed buff,
 // Immunity, Shield. Se un'icona manca o non si carica resta il simbolo/lettera.
+// DEF ignorata turno per turno dalla timeline: key del mostro -> [{ n, pct, foe, foeBuffed, foeName }].
+const DefCtx = createContext(new Map());
 const FxCtx = createContext(null);
 function FxIcon({ kind, fallback, title, size = 13 }) {
   const fx = useContext(FxCtx);
@@ -253,6 +255,17 @@ export default function SpeedTunerPage() {
     return { segments: [segment(all, {})] };
   }, [computed, state]);
 
+  const defTurns = useMemo(() => {
+    const out = new Map();
+    const seg = sim.segments[0];
+    if (!seg) return out;
+    for (const [k, r] of seg.rows) {
+      const list = r.filter((c) => c.acted && c.defIgn).map((c) => ({ n: c.acted, ...c.defIgn }));
+      if (list.length) out.set(k, list);
+    }
+    return out;
+  }, [sim]);
+
   // ----- modifiche allo stato -----
   const setTeam = (tid, patch) => setState((s) => ({ ...s, [tid]: { ...s[tid], ...patch } }));
   const setUnit = (tid, key, patch) => setState((s) => ({
@@ -312,7 +325,7 @@ export default function SpeedTunerPage() {
   const enemyOf = (tid) => (tid === "green" ? "red" : "green");
 
   return (
-    <FxCtx.Provider value={db?.fx || null}>
+    <FxCtx.Provider value={db?.fx || null}><DefCtx.Provider value={defTurns}>
     <div>
       {user ? <Header user={user} /> : (
         <div style={{ borderBottom: "1px solid var(--border-soft)", background: "var(--bg-soft)", padding: "10px 20px", display: "flex", alignItems: "center", gap: 10 }}>
@@ -434,7 +447,7 @@ export default function SpeedTunerPage() {
         )}
       </div>
     </div>
-    </FxCtx.Provider>
+    </DefCtx.Provider></FxCtx.Provider>
   );
 }
 
@@ -693,6 +706,7 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
   const enemySpeed = pick ? (enemies.hasBuffGiver && pick.receivesBuff ? pick.buffed : pick.start) : null;
   const target = u.defTargetSpeed !== "" && u.defTargetSpeed != null ? num(u.defTargetSpeed) : enemySpeed;
   const r = target != null ? defIgnore(mySpeed, target) : null;
+  const turns = useContext(DefCtx).get(u.key);
   return (
     <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)", lineHeight: 1.35 }}>
       <div style={{ fontWeight: 700, marginBottom: 2 }} title="Più sei veloce del nemico, più DEF ignori. Scegli il nemico dal Red team oppure scrivi a mano la sua speed.">
@@ -705,7 +719,14 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
         </select>
         <input type="number" min="0" value={u.defTargetSpeed ?? ""} placeholder={enemySpeed != null ? String(Math.round(enemySpeed)) : "o speed"} title="Oppure scrivi la speed del nemico" onChange={(e) => onUnit({ defTargetSpeed: e.target.value })} style={{ width: 58, fontSize: 10, padding: "1px 3px" }} />
       </div>
-      {r && <div>Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>}
+      {turns?.length ? (
+        <div title="Calcolata a ogni turno di questo mostro nella timeline, con la speed del bersaglio in quel momento (buffato o no).">
+          {turns.slice(0, 3).map((x, i) => (
+            <div key={i}>{i + 1}° turno: <strong>{fmt(x.pct)}%</strong> <span style={{ color: "var(--text-faint)" }}>({x.foeName ? `${x.foeName} ` : ""}{fmt(x.foe)}{x.foeBuffed ? " buffata" : ""})</span></div>
+          ))}
+          <div style={{ color: "var(--text-faint)" }}>100% con {turns[0].needed}{turns.some((x) => x.foeBuffed) && turns.some((x) => !x.foeBuffed) ? " (senza buff)" : ""}</div>
+        </div>
+      ) : r && <div>Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>}
       <div style={{ color: "var(--text-faint)", fontSize: 9 }}>100% della DEF con +126 di speed sul bersaglio</div>
     </div>
   );
@@ -905,6 +926,7 @@ function cellNote(c) {
   if (c.hostile) bits.push(<span key="h" style={{ color: "#ff8a8a" }}>{c.hostile.map((k) => (k === "stun" ? "stun" : "↓")).join(" ")}</span>);
   if (c.barOut) bits.push(<span key="o" style={{ color: "#ff8a8a" }}>−{c.barOut}</span>);
   if (c.stunIn) bits.push(<span key="s" style={{ color: "#ff8a8a" }}>stun</span>);
+  if (c.defIgn) bits.push(<span key="d" style={{ color: "#c9b6ff" }}>{Math.round(c.defIgn.pct)}%</span>);
   if (c.buffIn) bits.push(<FxIcon key="f" kind="speed" title="Riceve lo speed buff" size={10} fallback={<span style={{ color: "#8fb8ff" }}>⏩</span>} />);
   if (!bits.length) return null;
   return <div style={{ fontSize: 8.5, lineHeight: 1, marginTop: 1, display: "flex", gap: 2, justifyContent: "center", whiteSpace: "nowrap" }}>{bits}</div>;
@@ -921,6 +943,7 @@ function cellTitle(c, u) {
   if (c.stunned) t.push("Stordito: salta il turno (se lo stun è entrato)");
   if (c.barOut) t.push(`Perde ${c.barOut}% di barra (se il pushback è entrato)`);
   if (c.stunIn) t.push("Viene stordito (se entra)");
+  if (c.defIgn) t.push(`Ignora il ${fmt(c.defIgn.pct)}% della DEF${c.defIgn.foeName ? ` di ${c.defIgn.foeName}` : ""} (${fmt(c.defIgn.me)} contro ${fmt(c.defIgn.foe)}${c.defIgn.foeBuffed ? ", buffata" : ""})`);
   return t.length ? t.join(" · ") : undefined;
 }
 
