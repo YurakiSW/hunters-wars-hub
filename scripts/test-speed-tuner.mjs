@@ -31,9 +31,9 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   }
 }
 // 2) Chilling / Adriana (26/12/2026): Chilling con Swift, 2 buff in testa.
-//    204 -> 388 parte Adriana (389); 206 -> 390 parte Chilling.
+//    In gioco: 204 e 205 parte Adriana (389), 206 parte Chilling. 19,5 per buff in testa.
 {
-  for (const [plus, chillFirst] of [[204, false], [206, true]]) {
+  for (const [plus, chillFirst] of [[204, false], [205, false], [206, true]]) {
     const ch = U("gC", "green", 1, { name: "Chilling", base: 101, plus, swift: true, lead: 28, chilling: true, chillBuffs: 2 });
     const ad = U("rA", "red", 1, { name: "Adriana", base: 111, plus: 230, swift: true, lead: 28 });
     const units = [ch, ad];
