@@ -948,6 +948,7 @@ function TwinPairsCard() {
   // Di base si vedono solo quelle ancora da confermare (Flora, 26/12/2026):
   // le coppie già salvate restano dietro la spunta.
   const [onlyTodo, setOnlyTodo] = useState(true);
+  const [autoLast, setAutoLast] = useState(null);
 
   // Inserimento manuale: stesso salvataggio del resto della tabella, solo su
   // una riga sola. Dopo il salvataggio la coppia rientra nell'elenco normale
@@ -1022,6 +1023,7 @@ function TwinPairsCard() {
         });
       setRows(found);
       setPairs(tw.pairs || []);
+      setAutoLast(tw.autoLast || null);
     });
   }, []);
 
@@ -1076,6 +1078,16 @@ function TwinPairsCard() {
         aggiunto a mano qui sotto (non c&apos;è modo affidabile di riconoscerlo da solo dal nome).
       </p>
 
+      {autoLast && (
+        <div style={{ background: "var(--bg-soft)", borderRadius: 8, padding: "8px 10px", fontSize: 12.5, marginBottom: 10 }}>
+          <strong>Riconosciute da sole</strong> all&apos;ultima sincronizzazione (stesso elemento, stesse stat, stesse skill): {autoLast.pairs?.length ? "" : "nessuna nuova."}
+          {autoLast.pairs?.map((p) => (
+            <div key={p.altName} style={{ marginTop: 3 }}>{p.altName} → {p.canonicalName}{" "}
+              <button className="btn btn-ghost" style={{ fontSize: 11, padding: "1px 6px" }} onClick={() => removeOne(p.altName)}>✕ sbagliata</button>
+            </div>
+          ))}
+        </div>
+      )}
       {rows.length === 0 ? (
         <p style={{ fontSize: 12.5, color: "var(--text-faint)" }}>
           Nessuna coppia registrata — aggiungine una qui sotto.

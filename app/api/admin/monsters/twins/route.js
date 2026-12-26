@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, canManage } from "../../../../../lib/auth";
-import { getTwinPairs, setTwin, setTwinsBulk, removeTwin } from "../../../../../lib/monsters";
+import { getTwinPairs, setTwin, setTwinsBulk, removeTwin, getTwinsAutoLast } from "../../../../../lib/monsters";
 import { safeJson } from "../../../../../lib/apiUtils";
 
 // GET: elenco delle coppie collab <-> versione normale. Lettura libera per
@@ -10,7 +10,7 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Non autenticato." }, { status: 401 });
   const pairs = await getTwinPairs();
-  return NextResponse.json({ ok: true, pairs });
+  return NextResponse.json({ ok: true, pairs, autoLast: await getTwinsAutoLast() });
 }
 
 // POST: aggiunge o rimuove una coppia. Solo Admin/Revisori: cambiare queste

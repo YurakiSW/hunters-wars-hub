@@ -43,7 +43,8 @@ async function fetchAllPages(firstUrl, pageSize, maxPages) {
 // chiamate a ogni sync). Si salvano SOLO risposte vere (pagina letta), mai
 // i fallimenti di rete: quelli si riprovano alla sync dopo.
 const SECOND_AWAKENING_CACHE = "monsters:2a-checked";
-import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds } from "../../../../lib/monsters";
+import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds, getTwins, setTwinsBulk, getTwinsRejected, setTwinsAutoLast } from "../../../../lib/monsters";
+import { detectTwins } from "../../../../lib/collabDetect";
 
 // Chiamata da cron-job.org (stesso meccanismo usato per SW Auto Redeemer):
 // GET /api/monsters/sync?secret=CRON_SECRET
@@ -211,6 +212,8 @@ async function fetchBaseStatsAndLeaderSkills() {
         element: m.element || null,
         // Speed tuner (21/12/2026): speed base e id delle skill.
         baseSpeed: typeof m.speed === "number" ? m.speed : null,
+        // Stat base per riconoscere i collab dal kit identico (26/12/2026).
+        sig: { hp: m.base_hp ?? m.raw_hp ?? null, atk: m.base_attack ?? m.raw_attack ?? null, def: m.base_defense ?? m.raw_defense ?? null, spd: m.speed ?? null, cr: m.crit_rate ?? null, cd: m.crit_damage ?? null, res: m.resistance ?? null, acc: m.accuracy ?? null, stars: m.natural_stars ?? null },
         // Famiglia e livello di awakening (Flora, 22/12/2026): nello Speed
         // Tuner cercando "Werewolf" si vedono anche Eshir ed Eshir 2A.
         family: m.family_id ?? null,
@@ -234,8 +237,10 @@ async function fetchSkillFlags() {
   const { results } = await fetchAllPages(`${SWARFARM_BASE}/api/v2/skills/?format=json&page_size=500`, 500, 60);
   // Controllo skill (26/12/2026): cosa ha capito il tool, frase per frase.
   bySkillId.audit = new Map();
+  bySkillId.desc = new Map();
   for (const sk of results) if (sk?.id != null) {
     bySkillId.set(sk.id, flagsFromSkill(sk));
+    bySkillId.desc.set(sk.id, `${sk.cooltime ?? ""} ${sk.passive ? "P" : ""} ${sk.description || ""}`);
     const a = auditSkill(sk);
     if (a.length) bySkillId.audit.set(sk.id, a);
   }
@@ -441,6 +446,21 @@ export async function syncMonstersFromSwarfarm() {
   }
 
   await setSyncedMonsters(finalList);
+  // Collab nuovi riconosciuti da soli (kit identico): salvati come coppie.
+  // Quelli tolti a mano in Admin non si riaggiungono.
+  let collabResult = { ok: false };
+  try {
+    if (skillFlags.desc?.size) {
+      const entries = finalList.map((m) => {
+        const e = extraByComId.get(m.com2usId);
+        return e ? { name: m.name, com2usId: m.com2usId, element: e.element, awaken: e.awaken, stats: Object.fromEntries(Object.entries(e.sig || {}).filter(([, v]) => v != null)), descs: (e.skillIds || []).map((id) => skillFlags.desc.get(id)).filter(Boolean) } : null;
+      }).filter(Boolean);
+      const found = detectTwins(entries, await getTwins(), new Set(await getTwinsRejected()));
+      if (found.length) await setTwinsBulk(found);
+      await setTwinsAutoLast({ at: Date.now(), pairs: found });
+      collabResult = { ok: true, added: found.length };
+    }
+  } catch { /* le coppie si possono sempre fare a mano */ }
   // Controllo skill dello Speed Tuner: salvato a parte, se fallisce i mostri sono già salvati.
   let auditResult = { ok: false };
   try {
@@ -465,7 +485,7 @@ export async function syncMonstersFromSwarfarm() {
   try { effectsResult = await effectsPromise; } catch { /* solo icone */ }
   const newSinceLastSync = finalList.filter((m) => !oldIds.has(m.com2usId)).map((m) => ({ name: m.name, com2usId: m.com2usId }));
   await setNewMonstersSinceLastSync(newSinceLastSync);
-  return { count: finalList.length, skillAudit: auditResult, dungeonsForSpeedTuner: dungeonsResult, effectIcons: effectsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
+  return { count: finalList.length, collabAuto: collabResult, skillAudit: auditResult, dungeonsForSpeedTuner: dungeonsResult, effectIcons: effectsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
 }
 
 export async function GET(request) {
