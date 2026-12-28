@@ -76,6 +76,11 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   const o = turnOrder(simulate(units, {}, 20), units);
   check("Barra piena a un alleato: gioca subito dopo chi gliel'ha data", o[0] === "gK" && o[1] === "gT", o.join(" > "));
 }
+// 6b) Agrius: 100% della DEF con +201 sul bersaglio (Roberto, DB12, 28/12/2026).
+{
+  const { defIgnore: di, defFullAtFor } = await import(pathToFileURL(join(tmp, "calc.mjs")).href);
+  check("Agrius: soglia 201, Ciri 126", defFullAtFor("Agrius") === 201 && defFullAtFor("Water Ciri") === 126 && di(400, 199, 201).pct === 100 && Math.abs(di(300, 199, 201).pct - 50.25) < 0.01);
+}
 // 6) DEF ignorata: 100% con +126 di speed sul bersaglio.
 {
   check("DEF ignorata: +126 = 100%", defIgnore(515, 389).pct === 100 && Math.abs(defIgnore(477.1, 389).pct - 69.92) < 0.01);

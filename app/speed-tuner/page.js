@@ -5,8 +5,7 @@ import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
 import {
   combatSpeed, speedBuffPct, liveSpeed, autoLead, leadFor, simulate, defIgnore,
-  isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance,
-} from "../../lib/speedTunerCalc";
+  isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance, defFullAtFor, spdDmgBonus } from "../../lib/speedTunerCalc";
 
 // SPEED TUNER (21/12/2026, Flora + Roberto). Impaginazione ispirata a SWCalc:
 // due squadre (verde = noi, rossa = nemico), schede mostro, timeline a tick.
@@ -151,6 +150,8 @@ export default function SpeedTunerPage() {
           oneTarget: u.oneTarget || null, oneRule: m.or || null,
         }
         : null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
+        defFullAt: defFullAtFor(u.name),
+        spdDmgMax: m.dm || null,
       // Pushback / stun sui nemici: solo con l'opzione "Effetti" accesa, e
       // solo quelli attivati a mano sulla carta ("e se entra").
       hostileAll: u.fixed != null || u.fixedSpeed || !m.hx ? null : m.hx.map((h, i) => ({ id: i, kind: h.k, pct: h.p, turns: h.t, chance: h.c, aoe: !!h.a, resist: h.r !== 0, cond: !!h.q, hits: h.h || 1, cd: h.cd })),
@@ -630,7 +631,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           </span>
         )}
       </div>
-      {u.defIgnoreSpd && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
+      {(u.defIgnoreSpd || u.spdDmgMax) && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
     </div>
   );
 }
@@ -705,12 +706,14 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
   const pick = enemies.units.find((e) => e.key === u.defTarget);
   const enemySpeed = pick ? (enemies.hasBuffGiver && pick.receivesBuff ? pick.buffed : pick.start) : null;
   const target = u.defTargetSpeed !== "" && u.defTargetSpeed != null ? num(u.defTargetSpeed) : enemySpeed;
-  const r = target != null ? defIgnore(mySpeed, target) : null;
-  const turns = useContext(DefCtx).get(u.key);
+  const r = target != null && u.defIgnoreSpd ? defIgnore(mySpeed, target, u.defFullAt) : null;
+  const dmg = target != null && u.spdDmgMax ? spdDmgBonus(mySpeed, target, u.spdDmgMax) : null;
+  const defMap = useContext(DefCtx);
+  const turns = u.defIgnoreSpd ? defMap.get(u.key) : null;
   return (
     <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)", lineHeight: 1.35 }}>
       <div style={{ fontWeight: 700, marginBottom: 2 }} title="Più sei veloce del nemico, più DEF ignori. Scegli il nemico dal Red team oppure scrivi a mano la sua speed.">
-        DEF ignorata contro:
+        {u.defIgnoreSpd ? "DEF ignorata contro:" : "Bonus danno contro:"}
       </div>
       <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
         <select value={u.defTarget || ""} onChange={(e) => onUnit({ defTarget: e.target.value, defTargetSpeed: "" })} style={{ flex: 1, fontSize: 10, padding: "1px 2px", minWidth: 0 }}>
@@ -732,7 +735,8 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
           )}
         </div>
       ) : r && <div>Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>}
-      <div style={{ color: "var(--text-faint)", fontSize: 9 }}>100% della DEF con +126 di speed sul bersaglio</div>
+      {dmg && <div title="Stima della community: +50% di danno ogni 25 di speed in più del nemico. Da verificare in gioco.">Danno <strong>+{fmt(dmg.pct)}%</strong> · massimo (+{dmg.max}%) con {dmg.needed} <span style={{ color: "var(--text-faint)" }}>(stima)</span></div>}
+      {u.defIgnoreSpd && <div style={{ color: "var(--text-faint)", fontSize: 9 }}>100% della DEF con +{u.defFullAt || 126} di speed sul bersaglio</div>}
     </div>
   );
 }
