@@ -150,8 +150,8 @@ export default function SpeedTunerPage() {
           atbAllPct: m.a > 0 ? m.a : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
           oneTarget: u.oneTarget || null, oneRule: m.or || null,
           // Fast Pace: skill a scelta dell'Homunculus Luce (percorso Alpha), parte spenta.
-          fastPaceHas: isFastPaceMon(u.name), fastPace: isFastPaceMon(u.name) && !!u.fastPaceOn, fastPaceCd: 4, fastPaceTarget: u.fastPaceTarget || null, fastPaceTarget2: u.fastPaceTarget2 || null,
-          resetHas: isJamire(u.name), resetCdTurn: isJamire(u.name) && u.resetOn ? (u.resetTurn || 2) : null,
+          fastPaceHas: isFastPaceMon(u.name), fastPace: isFastPaceMon(u.name) && !!u.fastPaceOn, fastPaceCd: 4, fastPaceTarget: u.fastPaceTarget || null, fastPaceTarget2: (state.advanced || state.effects) ? u.fastPaceTarget2 || null : null,
+          resetHas: isJamire(u.name), resetCdTurn: (state.advanced || state.effects) && isJamire(u.name) && u.resetOn ? (u.resetTurn || 2) : null,
           homo: homoSkillsOf(u.name),
           // Barra a sé: senza condizioni accesa, con condizioni spenta (si accende a mano).
           selfAtbPct: m.sa?.pct ?? null, selfAtbCond: !!m.sa?.cond,
@@ -469,7 +469,7 @@ export default function SpeedTunerPage() {
                         </div>
                         <EffectsRow u={u} enemies={computed[enemyOf(t.id)]} foeLabel={t.id === "green" ? "Red" : "Green"} onUnit={(p) => setUnit(t.id, u.key, p)} />
                         <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--text-faint)", margin: "6px 0 0", borderTop: "1px solid var(--border)", paddingTop: 4 }}>Eventi in battaglia</div>
-                        <AdvancedRow u={u} enemies={computed[enemyOf(t.id)]} onUnit={(p) => setUnit(t.id, u.key, p)} />
+                        <AdvancedRow u={u} mates={list.filter((x) => x.key !== u.key)} enemies={computed[enemyOf(t.id)]} onUnit={(p) => setUnit(t.id, u.key, p)} />
                       </div>
                     ))}
                   </div>
@@ -672,24 +672,6 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
               <option value={u.key}>speed buff a: sé stesso</option>
             </select>
           )}
-          {u.support.fastPace && (
-            <select value={u.fastPaceTarget2 || ""} onChange={(e) => onUnit({ fastPaceTarget2: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="Se Fast Pace torna pronta (es. reset di Jamire), a chi va lo speed buff dalla seconda volta">
-              <option value="">2ª volta: come la 1ª</option>
-              {mates.map((x) => <option key={x.key} value={x.key}>2ª volta a: {x.name}</option>)}
-              <option value={u.key}>2ª volta a: sé stesso</option>
-            </select>
-          )}
-          {u.support.resetHas && (
-            <button onClick={() => onUnit({ resetOn: !u.resetOn })} style={chipStyle(u.resetOn, "var(--gold)")}
-              title="Illusion of Time (S3 di Jamire): azzera le ricariche di tutti gli alleati, così rifanno subito le skill (es. Fast Pace di Homunculus). Scegli a quale suo turno la usi.">
-              Reset ricariche
-            </button>
-          )}
-          {u.support.resetHas && u.resetOn && (
-            <select value={u.resetTurn || 2} onChange={(e) => onUnit({ resetTurn: Number(e.target.value) })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A quale turno di Jamire usa la S3">
-              {[1, 2, 3, 4].map((n) => <option key={n} value={n}>reset al suo {n}° turno</option>)}
-            </select>
-          )}
           {u.support.atbOne != null && (
             <select value={u.oneTarget || ""} onChange={(e) => onUnit({ oneTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A chi dà la barra. Auto = all'alleato con la barra più bassa in quel momento (come in autoplay)">
               <option value="">barra a: auto ({u.support.oneRule === "highest" ? "barra più alta" : "barra più bassa"})</option>
@@ -820,7 +802,7 @@ function advPushOf(u) {
   return at.slice(0, 10).map((n) => ({ at: n, pct, all: u.advPushTarget === "*", target: u.advPushTarget && u.advPushTarget !== "*" ? u.advPushTarget : null }));
 }
 
-function AdvancedRow({ u, enemies, onUnit }) {
+function AdvancedRow({ u, mates = [], enemies, onUnit }) {
   const ev = u.spdEvent;
   // Solo gli eventi che il mostro ha nelle skill (Flora, 29/12/2026); "altro"
   // apre tutto per chi vuole forzare un caso che il bestiario non riconosce.
@@ -828,7 +810,9 @@ function AdvancedRow({ u, enemies, onUnit }) {
   const hasBar = (u.support?.selfAtbPct != null && u.support?.selfAtbCond) || u.advBarOn;
   const hasPush = (u.hostileAll || []).some((h) => h.kind === "atb") || u.advPushOn;
   const all = !!u.advAll;
-  if (!all && !hasSpd && !hasBar && !hasPush) {
+  const hasFp = !!u.support?.fastPace;
+  const hasReset = !!u.support?.resetHas;
+  if (!all && !hasSpd && !hasBar && !hasPush && !hasFp && !hasReset) {
     return (
       <div style={{ marginTop: 3, fontSize: 10, color: "var(--text-faint)" }}>
         Nessun evento nelle sue skill.{" "}
@@ -867,6 +851,21 @@ function AdvancedRow({ u, enemies, onUnit }) {
         </select>
         <span style={small}>al turno</span>
         <input value={u.advPushAt ?? ""} placeholder="es. 2" onChange={(e) => onUnit({ advPushAt: e.target.value, advPushOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui succede, separati da virgola" />
+      </div>}
+      {hasReset && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+        <button onClick={() => onUnit({ resetOn: !u.resetOn })} style={chipStyle(!!u.resetOn, "var(--gold)")} title="Illusion of Time (S3 di Jamire): azzera le ricariche di tutti gli alleati, così rifanno subito le skill (es. Fast Pace di Homunculus)">Reset ricariche</button>
+        <span style={small}>al suo turno</span>
+        <select value={u.resetTurn || 2} onChange={(e) => onUnit({ resetTurn: Number(e.target.value), resetOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", height: 22 }}>
+          {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}°</option>)}
+        </select>
+      </div>}
+      {hasFp && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+        <span style={small}>Fast Pace, dalla 2ª volta buff a</span>
+        <select value={u.fastPaceTarget2 || ""} onChange={(e) => onUnit({ fastPaceTarget2: e.target.value })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 120, height: 22 }} title="Se Fast Pace torna pronta (es. reset di Jamire), a chi va lo speed buff dalla seconda volta">
+          <option value="">come la 1ª</option>
+          {mates.map((x) => <option key={x.key} value={x.key}>{x.displayName || x.name}</option>)}
+          <option value={u.key}>sé stesso</option>
+        </select>
       </div>}
       {!all && <button onClick={() => onUnit({ advAll: true })} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 10, padding: 0, cursor: "pointer", textAlign: "left" }}>+ altri eventi a mano</button>}
     </div>
@@ -1030,7 +1029,7 @@ function Events({ events }) {
   return events.map((e, i) => (
     <span key={i} style={{ fontSize: 11.5, color: e.kind === "buff" ? BLUE : e.kind === "push" || e.kind === "stun" || e.kind === "slow" || e.kind === "steal" ? "var(--red)" : "var(--gold)" }}>
       {e.tick > 0
-        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : e.kind === "all" ? `barra +${e.pct}% a tutti` : e.kind === "push" ? `toglie ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "stun" ? `stunna ${e.target || "tutti i nemici"} (se entra)` : e.kind === "slow" ? `slow a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "steal" ? `ruba ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : `barra ${e.pct >= 100 ? "piena" : `+${e.pct}%`} a ${e.target || "?"}`}`
+        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : e.kind === "fp" ? "Fast Pace: barra al 100% a tutti" : e.kind === "all" ? `barra +${e.pct}% a tutti` : e.kind === "push" ? `toglie ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "stun" ? `stunna ${e.target || "tutti i nemici"} (se entra)` : e.kind === "slow" ? `slow a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "steal" ? `ruba ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : `barra ${e.pct >= 100 ? "piena" : `+${e.pct}%`} a ${e.target || "?"}`}`
         : `${e.name} non agisce nei tick mostrati`}
     </span>
   ));
@@ -1127,8 +1126,11 @@ function Specs({ seg }) {
           sp.atbAllPct != null && `⤴ barra ${pct(sp.atbAllPct)} a tutti${sp.atbAllCd ? ` · ricarica ${sp.atbAllCd}` : ""}${sp.atbAllCond ? " · solo a condizione" : ""}${sp.atbAll != null ? "" : " (spento)"}`,
           sp.atbOnePct != null && `➚ barra ${pct(sp.atbOnePct)} a un alleato${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
           u.selfBuff && `§SPD§speed buff a sé${u.selfBuff.cd > 1 ? ` · ricarica ${u.selfBuff.cd}` : " ogni turno"}`,
+          sp.fastPace && `Fast Pace: barra al 100% a tutti · ricarica ${sp.fastPaceCd || 4}`,
+          sp.resetCdTurn && `⟲ azzera le ricariche degli alleati al suo ${sp.resetCdTurn}° turno`,
           u.stack && `↑ +${u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} ${u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max ${u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})`,
         ].filter(Boolean);
+        if (!bits.length) return null;
         return (
           <div key={u.key}>
             <strong style={{ color: u.team === "green" ? "var(--green)" : "var(--red)" }}>{u.displayName || u.name}</strong>: {bits.map((b, i) => (
