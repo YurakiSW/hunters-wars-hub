@@ -661,7 +661,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           ))}
           {u.support.fastPaceHas && (
             <button onClick={() => onUnit({ fastPaceOn: !u.support.fastPace })} style={chipStyle(u.support.fastPace, "var(--gold)")}
-              title="Fast Pace (Homunculus Luce, percorso Alpha): porta la barra di TUTTI al 100%, alleati e nemici, e dà lo speed buff per 2 turni all'alleato scelto. Ricarica 4 (al massimo delle skill-up). Accendilo solo se il tuo Homunculus ha questa skill.">
+              title="Fast Pace (Homunculus Luce, percorso Alpha): porta la barra di TUTTI al 100%, alleati e nemici e anche sé stesso (a barra uguale muove il più veloce), e dà lo speed buff per 2 turni all'alleato scelto. Ricarica 4 (al massimo delle skill-up). Accendilo solo se il tuo Homunculus ha questa skill.">
               Fast Pace
             </button>
           )}

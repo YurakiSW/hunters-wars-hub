@@ -85,5 +85,27 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
 {
   check("DEF ignorata: +126 = 100%", defIgnore(515, 389).pct === 100 && Math.abs(defIgnore(477.1, 389).pct - 69.92) < 0.01);
 }
+// Fast Pace di Homunculus Luce (Nicola, 29/12/2026, verificato in gioco):
+// barra al 100% a tutti, anche a chi la usa; a barra uguale muove il più
+// veloce. Sequenza in gioco: Drago, Homunculus, Ian, Drago, Homunculus, poi
+// il primo nemico (Ian viene tagliato).
+{
+  const units = [
+    U("gJ", "green", 0, { total: 377 }),
+    U("gH", "green", 1, { total: 369, support: { fastPace: true, fastPaceTarget: "gI", fastPaceCd: 4 } }),
+    U("gI", "green", 2, { total: 292 }),
+    U("rM", "red", 0, { total: 306 }), U("rD", "red", 1, { total: 291 }), U("rZ", "red", 2, { total: 289 }),
+  ];
+  const rows = simulate(units, null, 12);
+  const seq = [];
+  const n = rows.get("gJ").length;
+  for (let t = 0; t < n; t++) {
+    const acts = units.map((u) => [u.key, rows.get(u.key)[t].acted]).filter(([, a]) => a).sort((a, b) => a[1] - b[1]);
+    for (const [k] of acts) seq.push(k);
+  }
+  const got = seq.slice(0, 6).join(" ");
+  check("Fast Pace: Drago, Homunculus, Ian, Drago, Homunculus, nemico", got === "gJ gH gI gJ gH rM", got);
+}
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);
