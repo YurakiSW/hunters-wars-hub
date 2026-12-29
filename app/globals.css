@@ -221,3 +221,15 @@ button {
 .hwh-squish { animation: hwhSq 1.2s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes hwhSq { 50% { transform: scale(1.08, .9) } }
 @media (prefers-reduced-motion: reduce) { .hwh-fa, .hwh-fb, .hwh-bob1, .hwh-bob2, .hwh-hop, .hwh-squish, .hwh-twinkle { animation: none; } .hwh-fb { opacity: 0; } }
+
+/* ATK Deck: galleria dei deck (brief Preset Siege, 29/12/2026) */
+.deck-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 12px; }
+.deck-tile {
+  background: linear-gradient(180deg, #261d36 0%, #19132a 100%);
+  border: 1.5px solid rgba(211,169,79,.45);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 4px 14px rgba(0,0,0,.3);
+  transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+.deck-tile:hover { transform: translateY(-2px); border-color: #d3a94f; box-shadow: 0 0 0 1px rgba(211,169,79,.35), 0 8px 22px rgba(0,0,0,.45); }
+@media (max-width: 600px) { .deck-gallery { grid-template-columns: 1fr; gap: 10px; } }

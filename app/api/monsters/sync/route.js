@@ -215,6 +215,8 @@ async function fetchBaseStatsAndLeaderSkills() {
         // Ottenibile in gioco: serve a capire quale doppione deve avere il nome pulito.
         obtainable: typeof m.obtainable === "boolean" ? m.obtainable : null,
         // Stat base per riconoscere i collab dal kit identico (26/12/2026).
+        // Stat a 6★ lv40 (pagina ATK Deck: "valore base + bonus rune", 29/12/2026).
+        maxStats: { hp: m.max_lvl_hp ?? null, atk: m.max_lvl_attack ?? null, def: m.max_lvl_defense ?? null, spd: m.speed ?? null, critRate: m.crit_rate ?? null, critDmg: m.crit_damage ?? null, resistance: m.resistance ?? null, accuracy: m.accuracy ?? null },
         sig: { hp: m.base_hp ?? m.raw_hp ?? null, atk: m.base_attack ?? m.raw_attack ?? null, def: m.base_defense ?? m.raw_defense ?? null, spd: m.speed ?? null, cr: m.crit_rate ?? null, cd: m.crit_damage ?? null, res: m.resistance ?? null, acc: m.accuracy ?? null, stars: m.natural_stars ?? null },
         // Famiglia e livello di awakening (Flora, 22/12/2026): nello Speed
         // Tuner cercando "Werewolf" si vedono anche Eshir ed Eshir 2A.
@@ -355,7 +357,7 @@ export async function syncMonstersFromSwarfarm() {
   const oldTuner = new Map(); // dati speed tuner della sync precedente (ripiego)
   for (const m of await getSyncedMonsters()) {
     oldIds.add(m.com2usId);
-    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdDmgMax: m.spdDmgMax ?? null, selfAtb: m.selfAtb ?? null, spdEvent: m.spdEvent ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null, family: m.family ?? null, awaken: m.awaken ?? null, hostile: m.hostile ?? null });
+    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, maxStats: m.maxStats ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdDmgMax: m.spdDmgMax ?? null, selfAtb: m.selfAtb ?? null, spdEvent: m.spdEvent ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null, family: m.family ?? null, awaken: m.awaken ?? null, hostile: m.hostile ?? null });
     if (m.com2usId != null && m.baseAccuracy != null) oldByComId.set(m.com2usId, m.baseAccuracy);
   }
 
@@ -383,6 +385,7 @@ export async function syncMonstersFromSwarfarm() {
     const f = haveSkills ? mergeFlags(e.skillIds.map((id) => skillFlags.get(id))) : null;
     return {
       baseSpeed: e?.baseSpeed ?? old.baseSpeed ?? null,
+      maxStats: e?.maxStats?.hp ? e.maxStats : old.maxStats ?? null,
       spdBuff: f ? f.spdBuff : old.spdBuff ?? null,
       atbBoost: f ? f.atbBoost : old.atbBoost ?? null,
       defIgnoreSpd: f ? f.defIgnoreSpd : old.defIgnoreSpd ?? null,

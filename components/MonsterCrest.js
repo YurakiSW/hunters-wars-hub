@@ -8,7 +8,7 @@ import { normalizeMonsterName as normalize } from "../lib/textUtils";
 // quelli aggiunti a mano dall'Admin.
 let cache = null;
 let pending = null;
-function getMonsterList() {
+export function getMonsterList() {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
     pending = fetch("/api/admin/monsters")

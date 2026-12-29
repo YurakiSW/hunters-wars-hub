@@ -7,242 +7,97 @@ import ConfirmModal from "../../components/ConfirmModal";
 import CounterForm from "../../components/CounterForm";
 import AgainstDefPicker from "../../components/AgainstDefPicker";
 import CounterToDeckPicker from "../../components/CounterToDeckPicker";
-import MonsterCrest from "../../components/MonsterCrest";
 import { formatNickname, normalizeMonsterName, formatTeamForChat } from "../../lib/textUtils";
 import Sticker from "../../components/Sticker";
-import NicknameHeart from "../../components/NicknameHeart";
-import WhatsAppIcon from "../../components/WhatsAppIcon";
 import LoadingScreen from "../../components/LoadingScreen";
+import DeckSheet from "../../components/deck/DeckSheet";
+import { GameMonster, SetChip, Legend, useMonsterIndex } from "../../components/deck/GameBits";
+import { fallbackLook } from "../../components/deck/DeckGuide";
+import { STATUS_COLOR } from "../../components/deck/BuildChecker";
+import { evaluateTeam, STATUS_LABEL } from "../../lib/presetReq";
 
-function UnitBuildDetails({ u }) {
-  return (
-    <>
-      <div className="f-mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginBottom: 2 }}>
-        {/* Le rune ora possono essere indicate ANCHE con "set libero" spuntato
-            (16/08/2026, Flora): se scritte si mostrano sempre, "Set libero"
-            resta solo per quando il campo è vuoto. */}
-        Rune: <span style={{ color: "var(--text)" }}>{u.runes?.trim() || (u.statsFlexible ? "Set libero" : "—")}</span>
-      </div>
-      <div className="f-mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginBottom: 8 }}>
-        Stat: <span style={{ color: "var(--text)" }}>{u.statsFlexible ? `+ ${u.statsMinText || "—"}` : (u.stats || "—")}</span>
-      </div>
-      {u.artifactLeft?.length > 0 && (
-        <div style={{ marginBottom: 6 }}>
-          <div className="f-mono" style={{ fontSize: 10, color: "var(--text-faint)", textTransform: "uppercase" }}>
-            Art. Attributo{u.artifactLeftMainStat ? ` (${u.artifactLeftMainStat})` : ""}
-          </div>
-          <ol style={{ margin: "2px 0", paddingLeft: 16, fontSize: 11.5 }}>
-            {u.artifactLeft.map((a, i) => <li key={i}>{a}</li>)}
-          </ol>
-        </div>
-      )}
-      {u.artifactRight?.length > 0 && (
-        <div style={{ marginBottom: 6 }}>
-          <div className="f-mono" style={{ fontSize: 10, color: "var(--text-faint)", textTransform: "uppercase" }}>
-            Art. Tipo{u.artifactRightMainStat ? ` (${u.artifactRightMainStat})` : ""}
-          </div>
-          <ol style={{ margin: "2px 0", paddingLeft: 16, fontSize: 11.5 }}>
-            {u.artifactRight.map((a, i) => <li key={i}>{a}</li>)}
-          </ol>
-        </div>
-      )}
-      {u.relicMainStat && (
-        <div className="f-mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginBottom: 6 }}>
-          Relic: <span style={{ color: "var(--text)" }}>{u.relicMainStat}</span>
-        </div>
-      )}
-      {u.combatStats && Object.values(u.combatStats).some((v) => v != null) && (
-        <div style={{ marginBottom: 6 }}>
-          <div className="f-mono" style={{ fontSize: 10, color: "var(--text-faint)", textTransform: "uppercase", marginBottom: 3 }}>Combat Stats</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1px 12px", fontSize: 11.5 }}>
-            {[
-              ["HP", u.combatStats.hp], ["ATK", u.combatStats.atk], ["DEF", u.combatStats.def],
-              // Accanto alla SPD si mostra quanta ne arriva dalle rune: è il
-              // pezzo su cui si lavora quando si fa speed tuning, il resto è
-              // base del mostro e non si tocca (14/08/2026, Flora).
-              ["SPD", u.combatStats.spd ?? u.combatStats.spdCombat, u.combatStats.spdFromRunes],
-              ["CRI Rate", u.combatStats.critRate != null ? `${u.combatStats.critRate}%` : null],
-              ["CRI Dmg", u.combatStats.critDmg != null ? `${u.combatStats.critDmg}%` : null],
-              ["Resistance", u.combatStats.resistance != null ? `${u.combatStats.resistance}%` : null],
-              ["Accuracy", u.combatStats.accuracy != null ? `${u.combatStats.accuracy}%` : null],
-            ].map(([label, val, daRune]) => val != null && (
-              <div key={label} style={{ display: "flex", justifyContent: "space-between", color: "var(--text-muted)" }}>
-                <span>{label}</span>
-                <span style={{ color: "var(--text)" }}>
-                  {val}
-                  {daRune ? <span style={{ color: "var(--green)", opacity: 0.85 }}> (+{daRune})</span> : null}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {u.notes?.filter(Boolean).length > 0 && (
-        <div>
-          <div className="f-mono" style={{ fontSize: 10, color: "var(--text-faint)", textTransform: "uppercase" }}>Note</div>
-          <ul style={{ margin: "2px 0", paddingLeft: 16, fontSize: 11.5, color: "var(--text-muted)" }}>
-            {u.notes.filter(Boolean).map((n, i) => <li key={i}>{n}</li>)}
-          </ul>
-        </div>
-      )}
-    </>
-  );
-}
-
-function DeckRow({
-  deck, user, canManage, open, onToggleOpen, selected, onToggleSelect,
-  onEdit, onDelete, onDuplicate, onAddAgainst, onRemoveAgainst, onRefreshAgainst, refreshing,
+// Riquadro della galleria (brief Preset Siege, 29/12/2026): i 3 mostri
+// affiancati come una squadra pronta, leader come in gioco, set sotto
+// ognuno. Si apre la scheda del deck con un tocco.
+function DeckTile({
+  deck, idx, canManage, onOpen, selected, onToggleSelect,
   reorderMode, isDragging, isDragOver, onDragStart, onDragOverRow, onDrop, onDragEnd,
-  isFavorite, onToggleFavorite, onCopyDiscord,
+  isFavorite, onToggleFavorite,
 }) {
   const targetCount = deck.against?.length || 0;
+  const units = deck.units.slice(0, 3);
+  const mine = useMyCheck(deck);
   return (
     <div
-      className="card"
       draggable={reorderMode}
       onDragStart={onDragStart}
       onDragOver={(e) => { if (reorderMode) { e.preventDefault(); onDragOverRow(); } }}
       onDrop={(e) => { if (reorderMode) { e.preventDefault(); onDrop(); } }}
       onDragEnd={onDragEnd}
+      onClick={() => { if (!reorderMode) onOpen(); }}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === "Enter" && !reorderMode) onOpen(); }}
+      className="deck-tile"
       style={{
-        marginBottom: 10,
-        borderColor: isDragOver ? "var(--violet)" : open ? "var(--gold)" : undefined,
-        opacity: isDragging ? 0.4 : 1,
-        cursor: reorderMode ? "grab" : undefined,
+        position: "relative", cursor: reorderMode ? "grab" : "pointer", opacity: isDragging ? 0.4 : 1,
+        borderColor: isDragOver ? "var(--violet)" : isFavorite ? "var(--gold)" : undefined,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ position: "absolute", top: 6, left: 8, right: 8, display: "flex", alignItems: "center", gap: 6, zIndex: 2 }}>
         {canManage && !reorderMode && (
-          <input type="checkbox" checked={selected} onChange={onToggleSelect} style={{ width: 16, height: 16, flexShrink: 0 }} />
+          <input type="checkbox" checked={selected} onClick={(e) => e.stopPropagation()} onChange={onToggleSelect} style={{ width: 15, height: 15 }} title="Seleziona" />
         )}
-        {reorderMode && (
-          <span style={{ fontSize: 18, color: "var(--text-faint)", cursor: "grab", lineHeight: 1 }} title="Trascina per riordinare">⠿</span>
-        )}
-        <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-          {deck.units.slice(0, 3).map((u, i) => (
-            <MonsterCrest key={i} name={u.name} size={38} square lead={u.lead} />
-          ))}
-        </div>
-        <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span className="f-display" style={{ fontSize: 14 }}>{deck.units.slice(0, 3).map((u) => u.name).join(" / ")}</span>
-            <span className="badge" style={{ background: "var(--violet-soft)", color: "var(--violet)" }}>{deck.buildLabel}</span>
-            {targetCount > 0 && (
-              <span className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>{targetCount} difes{targetCount === 1 ? "a" : "e"}</span>
-            )}
-          </div>
-          {/* Si mostra chi ha GIOCATO davvero quella build nei log, non chi
-              ha premuto "crea deck": è a lui che si chiedono le rune. Se il
-              deck viene poi modificato a mano il campo si azzera e torna il
-              nome di chi l'ha modificato (14/08/2026, Flora). */}
-          <p className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)", margin: "2px 0 0" }}>
-            Deck by{" "}
-            {deck.logOwnerNickname
-              ? <span style={{ color: "var(--gold)" }}>{deck.logOwnerNickname}</span>
-              : <NicknameHeart isOwn={deck.authorId === user.id}>{formatNickname(deck.authorNickname)}</NicknameHeart>}
-          </p>
-        </div>
-        {!reorderMode && (
-          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-            <button className="btn btn-ghost" title={isFavorite ? "Togli dai preferiti" : "Aggiungi ai preferiti"} onClick={onToggleFavorite} style={{ color: isFavorite ? "var(--gold)" : undefined }}>
-              {isFavorite ? "★" : "☆"}
-            </button>
-            <button className="btn btn-ghost" title="Copia su chat esterna" onClick={onCopyDiscord}><WhatsAppIcon /></button>
-            <button className="btn btn-ghost" onClick={onToggleOpen}>{open ? "Nascondi dettagli ▲" : "Mostra dettagli completi ▼"}</button>
-            {canManage && <button className="btn btn-ghost" onClick={onEdit}>✎</button>}
-            {canManage && <button className="btn btn-ghost" onClick={onDuplicate}>⧉</button>}
-            {canManage && <button className="btn btn-danger" onClick={onDelete}>🗑</button>}
-          </div>
-        )}
+        {reorderMode && <span style={{ fontSize: 16, color: "var(--text-faint)" }}>⠿</span>}
+        <div style={{ flex: 1 }} />
+        <button onClick={(e) => { e.stopPropagation(); onToggleFavorite(); }} title={isFavorite ? "Togli dai preferiti" : "Aggiungi ai preferiti"}
+          style={{ background: "none", border: "none", fontSize: 17, color: isFavorite ? "var(--gold)" : "var(--text-faint)", cursor: "pointer", padding: 0 }}>{isFavorite ? "★" : "☆"}</button>
       </div>
-
-      {open && (
-        <div style={{ marginTop: 14 }}>
-          <div className="section-label">Squadra</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10, marginBottom: 14 }}>
-            {deck.units.slice(0, 3).map((u, i) => (
-              <div key={i} style={{ background: "var(--bg-soft)", border: "1px solid var(--border-soft)", borderRadius: 10, padding: 12 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                  <MonsterCrest name={u.name} size={40} square lead={u.lead} />
-                  <span className="f-display" style={{ fontSize: 14 }}>{u.name}</span>
-                </div>
-                <UnitBuildDetails u={u} />
-              </div>
-            ))}
-            {deck.units[3] && (
-              <div style={{ background: "var(--bg-soft)", border: "1px dashed var(--gold)", borderRadius: 10, padding: 12 }}>
-                <div className="f-mono" style={{ fontSize: 10, color: "var(--gold)", textTransform: "uppercase", marginBottom: 8 }}>
-                  In alternativa: {deck.units[3].name}
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                  <MonsterCrest name={deck.units[3].name} size={40} square />
-                  <span className="f-display" style={{ fontSize: 14 }}>{deck.units[3].name}</span>
-                </div>
-                <UnitBuildDetails u={deck.units[3]} />
-              </div>
-            )}
-          </div>
-
-          {deck.turnOrder?.length > 0 && (
-            <>
-              <div className="section-label">Speed Tuning</div>
-              <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 14, overflowX: "auto" }}>
-                {deck.turnOrder.map((name, i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 52 }}>
-                      <span className="f-mono" style={{ fontSize: 10, color: "var(--violet)", fontWeight: 700, marginBottom: 2 }}>Turno {i + 1}</span>
-                      <MonsterCrest name={name} size={44} square lead={deck.units.find((u) => u.name === name)?.lead} />
-                      <span style={{ fontSize: 11, marginTop: 4 }}>{name}</span>
-                    </div>
-                    {i < deck.turnOrder.length - 1 && <div style={{ width: 18, height: 0, borderTop: "2px dashed var(--border)", marginBottom: 22, alignSelf: "center" }} />}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          {deck.strategy && (
-            <div style={{ marginBottom: 12 }}>
-              <div className="section-label">Strategia</div>
-              <p style={{ fontSize: 13, lineHeight: 1.5 }}>{deck.strategy}</p>
+      <div style={{ display: "flex", justifyContent: "center", gap: 10, padding: "22px 6px 6px" }}>
+        {units.map((u, i) => {
+          const ru = deck.req?.units?.[i] || fallbackLook(u);
+          return (
+            <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, width: 78 }}>
+              <GameMonster name={u.name} lead={u.lead} idx={idx} size={56} showName />
+              <SetChip sets={ru.setsOpt} size={14} label={false} />
             </div>
-          )}
-
-          {deck.warning && (
-            <div style={{ background: "var(--red-soft)", border: "1px solid var(--red)", borderRadius: 8, padding: "8px 12px", color: "var(--red)", fontSize: 12.5, marginBottom: 12 }}>
-              ⚠ {deck.warning}
-            </div>
-          )}
-
-          <div className="section-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            Da usare contro
-            {canManage && (
-              <div style={{ display: "flex", gap: 6 }}>
-                <button className="btn btn-ghost" style={{ padding: "3px 10px", fontSize: 11.5 }} onClick={onRefreshAgainst} disabled={refreshing}>
-                  {refreshing ? "..." : "🔄 Aggiorna da Counter"}
-                </button>
-                <button className="btn btn-gold" style={{ padding: "3px 10px", fontSize: 11.5 }} onClick={onAddAgainst}>+ Aggiungi difesa</button>
-              </div>
-            )}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
-            {(deck.against || []).map((a) => (
-              <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bg-soft)", border: "1px solid var(--border-soft)", borderRadius: 8, padding: "6px 10px" }}>
-                <div style={{ display: "flex", gap: 3 }}>
-                  {a.monsters.map((m, i) => <MonsterCrest key={i} name={m} size={24} square lead={i === 0} />)}
-                </div>
-                <span style={{ flex: 1, fontSize: 12.5 }}>{a.monsters.join(" / ")}</span>
-                {canManage && (
-                  <button onClick={() => onRemoveAgainst(a.id)} style={{ background: "none", border: "none", color: "var(--red)", fontSize: 15, cursor: "pointer" }}>✕</button>
-                )}
-              </div>
-            ))}
-            {!(deck.against || []).length && <p style={{ color: "var(--text-faint)", fontSize: 12.5 }}>Nessuna difesa collegata.</p>}
-          </div>
-        </div>
-      )}
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px 9px", flexWrap: "wrap", borderTop: "1px solid rgba(211,169,79,.18)", marginTop: 4 }}>
+        <span className="badge" style={{ background: "var(--violet-soft)", color: "var(--violet)" }}>{deck.buildLabel}</span>
+        {targetCount > 0 && <span className="f-mono" style={{ fontSize: 10.5, color: "var(--text-faint)" }}>🛡 {targetCount}</span>}
+        <div style={{ flex: 1 }} />
+        {mine
+          ? <span style={{ fontSize: 10.5, fontWeight: 800, color: STATUS_COLOR[mine.status] }} title="Il tuo controllo build per questo deck">La tua: {STATUS_LABEL[mine.status]}{mine.score != null ? ` ${mine.score}` : ""}</span>
+          : !deck.req && <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>requisiti da inserire</span>}
+      </div>
     </div>
   );
+}
+
+// Esito del controllo build salvato nel browser (se il giocatore l'ha già fatto).
+function useMyCheck(deck) {
+  const [res, setRes] = useState(null);
+  useEffect(() => {
+    if (!deck.req) return setRes(null);
+    try {
+      const raw = localStorage.getItem(`hwh_deck_check_${deck.id}`);
+      if (!raw) return setRes(null);
+      const data = JSON.parse(raw);
+      if (!data.some((d) => Object.values(d.stats || {}).some((v) => v !== "" && v != null))) return setRes(null);
+      const players = deck.units.slice(0, 3).map((u, i) => {
+        const ru = deck.req.units?.[i];
+        const d = data[i] || {};
+        const sets = d.set === "acc" ? ru?.setsAcc || ru?.setsOpt : d.set === "other" ? ["__altro__"] : ru?.setsOpt;
+        const stats = {};
+        for (const [k, v] of Object.entries(d.stats || {})) if (v !== "" && v != null && Number.isFinite(Number(v))) stats[k] = Number(v);
+        return { sets: sets || [], stats };
+      });
+      setRes(evaluateTeam(deck.req, players, deck.units.slice(0, 3).map((u) => u.name)));
+    } catch { setRes(null); }
+  }, [deck]);
+  return res;
 }
 
 export default function DeckBuildPage() {
@@ -253,7 +108,9 @@ export default function DeckBuildPage() {
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState("none"); // none | against_desc | stars_4 | stars_5
   const [starsByName, setStarsByName] = useState(new Map());
-  const [openIds, setOpenIds] = useState(new Set());
+  const [openId, setOpenId] = useState(null);
+  const [reqAutoBusy, setReqAutoBusy] = useState(false);
+  const idx = useMonsterIndex();
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [reorderMode, setReorderMode] = useState(false);
   const [draggedId, setDraggedId] = useState(null);
@@ -343,13 +200,15 @@ export default function DeckBuildPage() {
     filtered.sort((a, b) => (favoriteDeckIds.has(b.id) ? 1 : 0) - (favoriteDeckIds.has(a.id) ? 1 : 0));
   }
 
-  function toggleOpen(id) {
-    setOpenIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
+  async function reqAutoAll() {
+    if (!confirm("Calcolare i requisiti dalla Siege per tutti i deck che non li hanno? Quelli scritti a mano non si toccano.")) return;
+    setReqAutoBusy(true);
+    const res = await fetch("/api/decks/req-auto", { method: "POST" });
+    const d = await res.json();
+    setReqAutoBusy(false);
+    if (res.ok) { load(); alert(`Requisiti calcolati per ${d.done} deck.`); } else alert(d.error || "Errore");
   }
+  const openDeck = openId ? decks.find((d) => d.id === openId) : null;
   function toggleSelect(id) {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -508,12 +367,15 @@ export default function DeckBuildPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 10 }}>
           <h1 className="f-display" style={{ fontSize: 22, margin: 0 }}>ATK Deck</h1>
           {canManage && (
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button className="btn btn-ghost" onClick={() => setReorderMode((r) => !r)}>{reorderMode ? "Fine riordino" : "Riordina"}</button>
               <button className="btn btn-primary" onClick={() => setShowNewForm(true)}>+ Nuovo deck</button>
               <button className="btn btn-ghost" onClick={() => setShowCounterPicker(true)}>+ Deck da counter</button>
               <button className="btn btn-ghost" onClick={refreshAllAgainst} disabled={refreshingAll}>
                 {refreshingAll ? "..." : "🔄 Aggiorna tutti"}
+              </button>
+              <button className="btn btn-ghost" onClick={reqAutoAll} disabled={reqAutoBusy} title="Requisiti dalle build che hanno vinto in Siege, per i deck che non li hanno">
+                {reqAutoBusy ? "..." : "📊 Requisiti da Siege"}
               </button>
             </div>
           )}
@@ -558,35 +420,53 @@ export default function DeckBuildPage() {
           </div>
         )}
 
-        {filtered.map((deck) => (
-          <DeckRow
-            key={deck.id}
-            deck={deck}
-            user={user}
+        {decksLoaded && filtered.length > 0 && (
+          <div style={{ marginBottom: 12, padding: "8px 12px", borderRadius: 10, background: "var(--bg-soft)", border: "1px solid var(--border-soft)" }}>
+            <Legend compact />
+          </div>
+        )}
+        <div className="deck-gallery">
+          {filtered.map((deck) => (
+            <DeckTile
+              key={deck.id}
+              deck={deck}
+              idx={idx}
+              canManage={canManage}
+              onOpen={() => setOpenId(deck.id)}
+              selected={selectedIds.has(deck.id)}
+              onToggleSelect={() => toggleSelect(deck.id)}
+              isFavorite={favoriteDeckIds.has(deck.id)}
+              onToggleFavorite={() => toggleFavoriteDeck(deck.id)}
+              reorderMode={reorderMode}
+              isDragging={draggedId === deck.id}
+              isDragOver={dragOverId === deck.id && draggedId !== deck.id}
+              onDragStart={() => setDraggedId(deck.id)}
+              onDragOverRow={() => setDragOverId(deck.id)}
+              onDrop={() => handleDrop(deck.id)}
+              onDragEnd={() => { setDraggedId(null); setDragOverId(null); }}
+            />
+          ))}
+        </div>
+        {openDeck && (
+          <DeckSheet
+            deck={openDeck}
+            idx={idx}
             canManage={canManage}
-            open={openIds.has(deck.id)}
-            onToggleOpen={() => toggleOpen(deck.id)}
-            selected={selectedIds.has(deck.id)}
-            onToggleSelect={() => toggleSelect(deck.id)}
-            onEdit={() => setEditingDeck(deck)}
-            onDelete={() => setConfirmDelete(deck)}
-            onDuplicate={() => duplicateDeck(deck.id)}
-            onAddAgainst={() => setAddingAgainstTo(deck.id)}
-            onRemoveAgainst={(entryId) => removeAgainst(deck.id, entryId)}
-            onRefreshAgainst={() => refreshAgainst(deck.id)}
-            isFavorite={favoriteDeckIds.has(deck.id)}
-            onToggleFavorite={() => toggleFavoriteDeck(deck.id)}
-            onCopyDiscord={() => copyDeckToDiscord(deck)}
-            refreshing={refreshingId === deck.id}
-            reorderMode={reorderMode}
-            isDragging={draggedId === deck.id}
-            isDragOver={dragOverId === deck.id && draggedId !== deck.id}
-            onDragStart={() => setDraggedId(deck.id)}
-            onDragOverRow={() => setDragOverId(deck.id)}
-            onDrop={() => handleDrop(deck.id)}
-            onDragEnd={() => { setDraggedId(null); setDragOverId(null); }}
+            onClose={() => setOpenId(null)}
+            onEdit={() => setEditingDeck(openDeck)}
+            onDelete={() => setConfirmDelete(openDeck)}
+            onDuplicate={() => duplicateDeck(openDeck.id)}
+            onAddAgainst={() => setAddingAgainstTo(openDeck.id)}
+            onRemoveAgainst={(entryId) => removeAgainst(openDeck.id, entryId)}
+            onRefreshAgainst={() => refreshAgainst(openDeck.id)}
+            refreshing={refreshingId === openDeck.id}
+            onDeckUpdated={(d) => setDecks((prev) => prev.map((x) => (x.id === d.id ? { ...x, ...d } : x)))}
+            isFavorite={favoriteDeckIds.has(openDeck.id)}
+            onToggleFavorite={() => toggleFavoriteDeck(openDeck.id)}
+            onCopy={() => copyDeckToDiscord(openDeck)}
+            author={openDeck.logOwnerNickname || formatNickname(openDeck.authorNickname)}
           />
-        ))}
+        )}
         {!decksLoaded ? (
           <div style={{ textAlign: "center", marginTop: 30 }}>
             <Sticker name="totem" size={170} />

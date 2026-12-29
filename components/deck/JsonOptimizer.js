@@ -1,0 +1,163 @@
+"use client";
+// Parte 3 del brief: il miglior runaggio con le rune del proprio account.
+// Il JSON di SWEX si legge nel browser e resta lì (salvato solo in questo
+// browser, in forma ridotta): non viene mai mandato al sito.
+import { useEffect, useRef, useState } from "react";
+import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, SetIcon, monsterOf, C } from "./GameBits";
+import { TeamResult, UnitBars, STATUS_COLOR } from "./BuildChecker";
+import { compactAccount, optimizeDeck, statLine } from "../../lib/runeOptimizer";
+import { evaluateTeam, STAT_CODE_LABEL, STATUS_LABEL } from "../../lib/presetReq";
+import { normalizeMonsterName } from "../../lib/textUtils";
+
+const KEY = "hwh_account_v1";
+let twinsCache = null;
+function getTwins() {
+  if (!twinsCache) twinsCache = fetch("/api/admin/monsters/twins").then((r) => r.json()).then((d) => d.pairs || []).catch(() => []);
+  return twinsCache;
+}
+
+export function loadAccount() {
+  try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+
+function RuneCard({ r, idx }) {
+  const main = statLine(r.pri), pre = statLine(r.pre);
+  const owner = r.onMid != null ? idx?.byComId?.get(r.onMid)?.name : null;
+  const f = (s) => `${s.label} +${s.value}${s.pct ? "%" : ""}`;
+  return (
+    <div style={{ background: "rgba(0,0,0,.25)", border: "1px solid rgba(211,169,79,.35)", borderRadius: 8, padding: "6px 8px", fontSize: 11.5, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 3 }}>
+        <SetIcon name={r.set} size={16} />
+        <b style={{ fontSize: 12 }}>{r.set} ({r.slot})</b>
+        <span style={{ color: "var(--text-faint)" }}>+{r.up}</span>
+        {r.siegeDef && <span title="Questa runa è in una tua difesa di Siege" style={{ marginLeft: "auto", fontSize: 10, color: "#ffb3b5", border: "1px solid #ff5a5f", borderRadius: 4, padding: "0 4px" }}>difesa Siege</span>}
+      </div>
+      {main && <div style={{ fontWeight: 800, color: C.gold }}>{f(main)}</div>}
+      {pre && <div style={{ color: "#cdb6ff" }}>{f(pre)}</div>}
+      {(r.sec || []).map((e, i) => { const s = statLine(e); return s && <div key={i} style={{ color: "var(--text-muted)" }}>{f(s)}{s.grind ? <span style={{ color: C.yellow }}> (macina {s.grind})</span> : null}{s.gem ? <span style={{ color: "#cdb6ff" }}> (gemma)</span> : null}</div>; })}
+      <div style={{ color: "var(--text-faint)", marginTop: 3, fontSize: 10.5 }}>{r.already ? "Già su questo mostro" : owner ? `Ora su: ${owner}` : "Nell'inventario"}</div>
+    </div>
+  );
+}
+
+export default function JsonOptimizer({ deck, idx }) {
+  const [acct, setAcct] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [exclude, setExclude] = useState(false);
+  const [res, setRes] = useState(null);
+  const [open, setOpen] = useState({});
+  const fileRef = useRef(null);
+  useEffect(() => { setAcct(loadAccount()); }, []);
+
+  async function onFile(e) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setErr(""); setBusy(true); setRes(null);
+    try {
+      const text = await f.text();
+      const c = compactAccount(JSON.parse(text));
+      setAcct(c);
+      try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* troppo grande: resta solo per questa visita */ }
+    } catch (x) {
+      setErr(x?.message?.includes("JSON") ? "Il file non è un JSON valido." : x.message || "File non leggibile.");
+    }
+    setBusy(false);
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  async function run() {
+    if (!acct || !deck.req) return;
+    setBusy(true); setRes(null); setErr("");
+    const pairs = await getTwins();
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      const idsByName = new Map();
+      for (const u of deck.units.slice(0, 3)) {
+        const n = normalizeMonsterName(u.name);
+        const ids = new Set();
+        const m = monsterOf(idx, u.name);
+        if (m?.com2usId != null) ids.add(m.com2usId);
+        const pair = pairs.find((p) => normalizeMonsterName(p.canonical) === n || p.alts.some((a) => normalizeMonsterName(a) === n));
+        if (pair) for (const nm of [pair.canonical, ...pair.alts]) { const mm = monsterOf(idx, nm); if (mm?.com2usId != null) ids.add(mm.com2usId); }
+        idsByName.set(n, [...ids]);
+      }
+      const out = optimizeDeck({ deckUnits: deck.units.slice(0, 3), req: deck.req, acct, idsByName, normalize: normalizeMonsterName, excludeSiegeDef: exclude });
+      if (out.status === "ok") {
+        const team = evaluateTeam(deck.req, out.units.map((u) => ({ sets: u.sets, stats: u.stats || {} })), out.units.map((u) => u.name));
+        setRes({ ...out, team });
+      } else setRes(out);
+    } catch (x) {
+      setErr("Errore nel calcolo: " + (x?.message || x));
+    }
+    setBusy(false);
+  }
+
+  if (!deck.req) return <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Questo deck non ha ancora i requisiti: serve che un admin o un deck manager li inserisca.</p>;
+
+  const verdict = res?.team ? (res.team.status === "opt" ? "Ottimale: le tue rune bastano per il runaggio migliore." : res.team.status === "acc" ? "Accettabile: il deck si può usare. Sotto cosa manca per l'ottimale." : "Non realizzabile con le rune attuali: questa è la combinazione più vicina.") : null;
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <GamePanel>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ flex: "1 1 240px", fontSize: 12.5, color: "var(--text-muted)" }}>
+            {acct
+              ? <>Account caricato{acct.wizard ? <> : <b style={{ color: "var(--text)" }}>{acct.wizard}</b></> : ""} · {Object.keys(acct.runes).length} rune · {new Date(acct.at).toLocaleDateString("it-IT")}</>
+              : <>Carica il <b>JSON dell'account</b> che crea SWEX. Resta solo in questo browser, il sito non lo riceve.</>}
+          </div>
+          <button className="btn btn-ghost" onClick={() => fileRef.current?.click()} disabled={busy}>{acct ? "Carica JSON nuovo" : "Carica JSON"}</button>
+          <input ref={fileRef} type="file" accept=".json,application/json" onChange={onFile} style={{ display: "none" }} />
+        </div>
+        {acct && (
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, cursor: "pointer" }}>
+              <input type="checkbox" checked={exclude} onChange={(e) => setExclude(e.target.checked)} style={{ width: 16, height: 16 }} />
+              Non toccare le rune delle mie difese di Siege ({Object.keys(acct.siegeDef || {}).length})
+            </label>
+            <div style={{ flex: 1 }} />
+            <button className="btn btn-primary" onClick={run} disabled={busy}>{busy ? "Calcolo…" : "Trova il runaggio migliore"}</button>
+          </div>
+        )}
+        {err && <div style={{ color: C.red, fontSize: 12.5, marginTop: 8 }}>{err}</div>}
+      </GamePanel>
+
+      {res?.status === "missing" && (
+        <GamePanel><div style={{ color: C.red, fontWeight: 800 }}>Non hai: {res.missing.join(", ")}</div><div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>Il deck si calcola solo se hai tutti e 3 i mostri.</div></GamePanel>
+      )}
+
+      {res?.status === "ok" && (
+        <>
+          <TeamResult deck={deck} team={res.team} idx={idx} title={verdict} />
+          {res.units.map((u, i) => {
+            const ru = deck.req.units?.[i];
+            const ev = res.team.units[i];
+            return (
+              <GamePanel key={i}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
+                  <GameMonster name={u.name} lead={deck.units[i].lead} idx={idx} size={42} />
+                  <div style={{ flex: 1, minWidth: 140 }}>
+                    <div className="f-display" style={{ fontSize: 15 }}>{u.name}</div>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: STATUS_COLOR[ev?.status] }}>{ev?.score} · {STATUS_LABEL[ev?.status]}{u.version === "acc" ? " · set accettabile" : ""}</div>
+                  </div>
+                  <SetChip sets={u.sets} size={18} />
+                </div>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
+                  <StatPanel reqUnit={ru} base={u.base} values={u.stats} />
+                  <RuneHex size={160} runes={u.runes.map((r) => ({ slot: r.slot, set: r.set, main: [2, 4, 6].includes(r.slot) ? STAT_CODE_LABEL[r.pri?.[0]] : null }))} />
+                  <div style={{ flex: "1 1 220px", minWidth: 0 }}><UnitBars reqUnit={ru} ev={ev} /></div>
+                </div>
+                <button onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 12, padding: "8px 0 0", cursor: "pointer" }}>{open[i] ? "▾ Nascondi le rune" : "▸ Vedi le 6 rune (stat, macine, dove sono ora)"}</button>
+                {open[i] && (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 6, marginTop: 6 }}>
+                    {u.runes.map((r) => <RuneCard key={r.id} r={r} idx={idx} />)}
+                  </div>
+                )}
+              </GamePanel>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+}
