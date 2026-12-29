@@ -32,7 +32,6 @@ function RuneCard({ r, idx }) {
         <SetIcon name={r.set} size={16} />
         <b style={{ fontSize: 12 }}>{r.set} ({r.slot})</b>
         <span style={{ color: "var(--text-faint)" }}>+{r.up}</span>
-        {r.siegeDef && <span title="Questa runa è in una tua difesa di Siege" style={{ marginLeft: "auto", fontSize: 10, color: "#ffb3b5", border: "1px solid #ff5a5f", borderRadius: 4, padding: "0 4px" }}>difesa Siege</span>}
       </div>
       {main && <div style={{ fontWeight: 800, color: C.gold }}>{f(main)}</div>}
       {pre && <div style={{ color: "#cdb6ff" }}>{f(pre)}</div>}
@@ -121,7 +120,9 @@ export default function JsonOptimizer({ deck, idx }) {
   const { acct, setAcct, meta, setMeta, loaded } = useAccount();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [exclude, setExclude] = useState(false);
+  // Le rune delle difese non contano: i team d'attacco salvati usano qualsiasi
+  // runa, basta che non stia su due mostri dello stesso team (Flora, 29/12/2026).
+  const exclude = false;
   const [res, setRes] = useState(null);
   const [open, setOpen] = useState({});
   const [showPanel, setShowPanel] = useState(false);
@@ -175,10 +176,6 @@ export default function JsonOptimizer({ deck, idx }) {
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12 }}>
           <span style={{ color: "var(--text-faint)" }}>Le tue rune{acct.wizard ? ` (${acct.wizard})` : ""} · aggiornate il {new Date(meta?.at || acct.at).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}</span>
           <button onClick={() => setShowPanel((v) => !v)} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 12, padding: 0, cursor: "pointer" }}>aggiorna</button>
-          <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer", marginLeft: "auto" }}>
-            <input type="checkbox" checked={exclude} onChange={(e) => setExclude(e.target.checked)} style={{ width: 15, height: 15 }} />
-            Non toccare le rune delle mie difese Siege
-          </label>
         </div>
       )}
       {showPanel && <GamePanel><AccountPanel acct={acct} meta={meta} onSaved={(c, m) => { setAcct(c); setMeta(m); setShowPanel(false); }} /></GamePanel>}
