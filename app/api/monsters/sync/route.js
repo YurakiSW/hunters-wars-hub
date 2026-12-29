@@ -468,6 +468,18 @@ export async function syncMonstersFromSwarfarm() {
   const confirmedIds = new Set(confirmed.map((c) => c.extra.com2usId));
 
   const finalList = [...safeEntries];
+  // Doppioni identici (Flora, 29/12/2026: "ancora sti mob con id a vista"):
+  // stesse skill e stesse stat base del mostro col nome pulito = è lo stesso
+  // mostro con un altro ID (collab/versione vecchia). Si tiene per riconoscere
+  // i log, ma con dupOf = nome pulito: nei log diventa quello, e nelle liste non si vede.
+  const sameKit = (a, b) => {
+    const ea = extraByComId.get(a), eb = extraByComId.get(b);
+    if (!ea || !eb || !ea.skillIds?.length || !eb.skillIds?.length) return false;
+    const da = ea.skillIds.map((id) => skillFlags.desc?.get(id) || "").join("|");
+    const db = eb.skillIds.map((id) => skillFlags.desc?.get(id) || "").join("|");
+    return da === db && JSON.stringify(ea.sig || {}) === JSON.stringify(eb.sig || {});
+  };
+  const baseByDisplay = new Map(safeEntries.map((m) => [m.name, m.com2usId]));
   for (const c of candidates) {
     // Confermata seconda awakening -> "Nome 2A". NON confermata (perché è
     // davvero qualcos'altro, O perché la verifica è fallita per un motivo
@@ -478,6 +490,7 @@ export async function syncMonstersFromSwarfarm() {
     const isConfirmed = confirmedIds.has(c.extra.com2usId);
     finalList.push({
       name: isConfirmed ? `${c.displayName} 2A` : `${c.displayName} (ID ${c.extra.com2usId})`,
+      ...(!isConfirmed && baseByDisplay.has(c.displayName) && sameKit(c.extra.com2usId, baseByDisplay.get(c.displayName)) ? { dupOf: c.displayName } : {}),
       iconUrl: c.extra.iconUrl,
       com2usId: c.extra.com2usId,
       ...extraFields(c.extra.com2usId),
@@ -517,6 +530,7 @@ export async function syncMonstersFromSwarfarm() {
       const counts = { ok: 0, cond: 0, nosim: 0, warn: 0 };
       const list = [];
       for (const m of finalList) {
+        if (/ \(ID \d+\)$/.test(m.name)) continue; // doppioni con ID: non si mostrano
         const e = extraByComId.get(m.com2usId);
         const sents = (e?.skillIds || []).flatMap((id) => skillFlags.audit.get(id) || []);
         if (!sents.length) continue;
@@ -529,6 +543,7 @@ export async function syncMonstersFromSwarfarm() {
       try {
         const raw = [];
         for (const m of finalList) {
+          if (/ \(ID \d+\)$/.test(m.name)) continue;
           const e = extraByComId.get(m.com2usId);
           const d = (e?.skillIds || []).map((id) => skillFlags.desc?.get(id)).filter((x) => x && /Attack Bar|Attack Speed/i.test(x));
           if (d.length) raw.push({ n: m.name, c: m.com2usId ?? null, s: d });
