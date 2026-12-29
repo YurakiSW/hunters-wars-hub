@@ -166,7 +166,7 @@ export function StatPanel({ reqUnit, version = "opt", base, values, renderInput,
         <span style={{ fontSize: compact ? 11.5 : 13, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 5, fontVariantNumeric: "tabular-nums" }}>
           <span style={{ color: C.white, minWidth: compact ? 34 : 46, textAlign: "right" }}>{b != null ? fmtVal(key, b) : ""}</span>
           {renderInput ? renderInput(key, rq) : showBonus && bonus != null && (
-            <span style={{ color, fontWeight: 800 }}>{b != null ? (bonus >= 0 ? "+" : "−") : ""}{fmtVal(key, Math.abs(bonus))}</span>
+            <span style={{ color, fontWeight: 800 }}>{b != null ? (bonus >= 0 ? "+" : "−") : ""}{fmtVal(key, Math.abs(bonus))}{!values && reqUnit?.stats?.[key]?.locked ? <span title="Soglia decisa a mano dalla gilda" style={{ fontSize: "0.75em", marginLeft: 3 }}>🔒</span> : null}</span>
           )}
         </span>
       </div>

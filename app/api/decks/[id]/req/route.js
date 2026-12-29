@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser, canManageDecks } from "../../../../../lib/auth";
 import { getDeck, updateDeck } from "../../../../../lib/decks";
 import { computeAutoReq } from "../../../../../lib/deckReq";
-import { STAT_KEYS, SET_NAMES, MAIN_OPTIONS } from "../../../../../lib/presetReq";
+import { STAT_KEYS, SET_NAMES, MAIN_OPTIONS, mergeReq } from "../../../../../lib/presetReq";
 import { safeJson } from "../../../../../lib/apiUtils";
 
 // Requisiti del deck (set + statistiche rosse/verdi/gialle). Li scrivono a
@@ -18,16 +18,22 @@ function clean(req) {
       for (const k of STAT_KEYS) {
         const r = u.stats?.[k];
         if (!r) continue;
-        if (r.lvl === "red" && num(r.min) != null) stats[k] = { lvl: "red", min: num(r.min) };
+        const locked = r.locked ? { locked: true } : {};
+        if (r.lvl === "red" && num(r.min) != null) stats[k] = { lvl: "red", min: num(r.min), ...locked };
         if (r.lvl === "range" && num(r.opt) != null) {
           const opt = num(r.opt), acc = num(r.acc) ?? opt;
-          stats[k] = { lvl: "range", opt: Math.max(opt, acc), acc: Math.min(opt, acc) };
+          stats[k] = { lvl: "range", opt: Math.max(opt, acc), acc: Math.min(opt, acc), ...locked };
         }
       }
       const main = {};
       for (const slot of [2, 4, 6]) main[slot] = MAIN_OPTIONS[slot].includes(u.main?.[slot]) ? u.main[slot] : null;
       const acc = sets(u.setsAcc);
-      return { setsOpt: sets(u.setsOpt), setsAcc: acc.length ? acc : null, main, stats };
+      const offLocks = Array.isArray(u.offLocks) ? u.offLocks.filter((k) => STAT_KEYS.includes(k) && !stats[k]) : [];
+      return {
+        setsOpt: sets(u.setsOpt), setsAcc: acc.length ? acc : null, main, stats,
+        ...(u.lockSets ? { lockSets: true } : {}), ...(u.lockMain ? { lockMain: true } : {}), ...(offLocks.length ? { offLocks } : {}),
+        ...(u.accBasis ? { accBasis: u.accBasis } : {}), ...(u.wins ? { wins: u.wins } : {}),
+      };
     }),
   };
 }
@@ -41,7 +47,9 @@ export async function PUT(request, { params }) {
   if (error) return NextResponse.json({ error }, { status: 400 });
   const req = clean(data.req);
   if (!req) return NextResponse.json({ error: "Requisiti non validi." }, { status: 400 });
-  const updated = await updateDeck(params.id, { req: { ...req, source: "manual", updatedAt: Date.now(), updatedBy: user.nickname } });
+  // le modifiche a mano restano bloccate; il resto continua a seguire la Siege
+  const source = deck.req?.source === "auto" ? "auto" : "manual";
+  const updated = await updateDeck(params.id, { req: { ...req, source, locks: true, builds: deck.req?.builds, updatedAt: Date.now(), updatedBy: user.nickname } });
   return NextResponse.json({ deck: updated });
 }
 
@@ -50,8 +58,8 @@ export async function POST(request, { params }) {
   if (!user || !canManageDecks(user)) return NextResponse.json({ error: "Solo Admin e Deck Manager possono cambiare i requisiti." }, { status: 403 });
   const deck = await getDeck(params.id);
   if (!deck) return NextResponse.json({ error: "Deck non trovato." }, { status: 404 });
-  const req = await computeAutoReq(deck);
-  if (!req) return NextResponse.json({ error: "Nessuna build vinta in Siege per questa squadra: i requisiti vanno messi a mano." }, { status: 400 });
-  const updated = await updateDeck(params.id, { req });
+  const auto = await computeAutoReq(deck);
+  if (!auto) return NextResponse.json({ error: "Nessuna build vinta in Siege per questa squadra: i requisiti vanno messi a mano." }, { status: 400 });
+  const updated = await updateDeck(params.id, { req: mergeReq(deck.req, auto) });
   return NextResponse.json({ deck: updated });
 }

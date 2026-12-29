@@ -3,7 +3,7 @@
 // main stat 2/4/6 e, per ogni statistica, rosso oppure verde+giallo.
 import { useState } from "react";
 import { GameMonster, SetIcon, monsterOf, C } from "./GameBits";
-import { STAT_KEYS, STAT_LABEL, STAT_PCT, SET_NAMES, MAIN_OPTIONS, setsPieces, parseSets, parseMains } from "../../lib/presetReq";
+import { STAT_KEYS, STAT_LABEL, STAT_PCT, SET_NAMES, MAIN_OPTIONS, setsPieces, parseSets, parseMains, DEFAULT_BASE } from "../../lib/presetReq";
 
 function emptyUnit(u) {
   return { setsOpt: parseSets(u?.runes), setsAcc: null, main: parseMains(u?.stats) || { 2: null, 4: null, 6: null }, stats: {} };
@@ -52,7 +52,7 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
     onSaved(d.deck);
   }
   async function auto() {
-    if (!confirm("Ricalcolare i requisiti dalle build che hanno vinto in Siege? Quelli scritti qui verranno sostituiti.")) return;
+    if (!confirm("Ricalcolare dalle build che hanno vinto in Siege? I valori 🔒 messi a mano restano.")) return;
     setBusy(true); setErr("");
     const res = await fetch(`/api/decks/${deck.id}/req`, { method: "POST" });
     const d = await res.json();
@@ -61,11 +61,11 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
     onSaved(d.deck);
   }
 
-  const inp = { width: 78, flex: "0 0 78px", padding: "2px 5px", height: 26, fontSize: 12.5 };
+  const inp = { width: 72, flex: "0 0 72px", padding: "2px 5px", height: 26, fontSize: 12.5 };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-        Valori della <b>scheda</b> del mostro (rune, set, artefatti, relic; senza torre e leader). <span style={{ color: C.red, fontWeight: 700 }}>Rosso</span> = obbligatorio, uguale in tutte e due le versioni. <span style={{ color: C.green, fontWeight: 700 }}>Verde</span> = ottimale, <span style={{ color: C.yellow, fontWeight: 700 }}>giallo</span> = accettabile (sotto non si builda).
+        Si scrive il <b style={{ color: C.green }}>bonus verde</b> come in gioco (accanto c'è il totale). Quello che cambi qui resta <b>🔒 a mano</b>: quando si ricalcola dalla Siege si aggiorna solo il resto. Valori della <b>scheda</b> del mostro (rune, set, artefatti, relic; senza torre e leader). <span style={{ color: C.red, fontWeight: 700 }}>Rosso</span> = obbligatorio, uguale in tutte e due le versioni. <span style={{ color: C.green, fontWeight: 700 }}>Verde</span> = ottimale, <span style={{ color: C.yellow, fontWeight: 700 }}>giallo</span> = accettabile (sotto non si builda).
         {deck.req?.source && <> Ora: <b>{deck.req.source === "auto" ? `calcolati dalla Siege (${deck.req.builds || 1} build)` : `scritti a mano da ${deck.req.updatedBy || "?"}`}</b>.</>}
       </div>
       {units.map((u, i) => {
@@ -78,13 +78,13 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
               <b>{u.name}</b>
             </div>
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 8 }}>
-              <SetsPicker label="Set ottimale" value={ru.setsOpt} onChange={(v) => upd(i, (x) => ({ ...x, setsOpt: v }))} />
-              <SetsPicker label="Set accettabile (vuoto = uguale)" value={ru.setsAcc} onChange={(v) => upd(i, (x) => ({ ...x, setsAcc: v.length ? v : null }))} />
+              <SetsPicker label={`Set ottimale${ru.lockSets ? " 🔒" : ""}`} value={ru.setsOpt} onChange={(v) => upd(i, (x) => ({ ...x, setsOpt: v, lockSets: true }))} />
+              <SetsPicker label={`Set accettabile (vuoto = uguale)${ru.lockSets ? " 🔒" : ""}`} value={ru.setsAcc} onChange={(v) => upd(i, (x) => ({ ...x, setsAcc: v.length ? v : null, lockSets: true }))} />
               <div>
                 <div style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 3 }}>Main stat slot 2 / 4 / 6</div>
-                <div style={{ display: "flex", gap: 4 }}>
+                <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                   {[2, 4, 6].map((slot) => (
-                    <select key={slot} value={ru.main?.[slot] || ""} onChange={(e) => upd(i, (x) => ({ ...x, main: { ...(x.main || {}), [slot]: e.target.value || null } }))} style={{ fontSize: 12, width: 112, padding: "2px 4px" }}>
+                    <select key={slot} value={ru.main?.[slot] || ""} onChange={(e) => upd(i, (x) => ({ ...x, main: { ...(x.main || {}), [slot]: e.target.value || null }, lockMain: true }))} style={{ fontSize: 12, width: 112, padding: "2px 4px" }}>
                       <option value="">{slot}: qualsiasi</option>
                       {MAIN_OPTIONS[slot].map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
@@ -92,32 +92,56 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
                 </div>
               </div>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 420px), 1fr))", gap: "6px 18px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 420px), 1fr))", gap: "0 18px" }}>
               {STAT_KEYS.map((k) => {
                 const r = ru.stats?.[k] || null;
                 const lvl = r?.lvl || "";
+                // ogni modifica a mano blocca il valore: i ricalcoli dalla Siege non lo toccano più
                 const setS = (patch) => upd(i, (x) => {
                   const st = { ...(x.stats || {}) };
-                  if (patch === null) delete st[k]; else st[k] = { ...(st[k] || {}), ...patch };
-                  return { ...x, stats: st };
+                  let off = (x.offLocks || []).filter((z) => z !== k);
+                  if (patch === null) { delete st[k]; off = [...off, k]; } else st[k] = { ...(st[k] || {}), ...patch, locked: true };
+                  return { ...x, stats: st, offLocks: off };
                 });
+                const isLocked = !!r?.locked || (ru.offLocks || []).includes(k);
+                const unlock = () => upd(i, (x) => {
+                  const st = { ...(x.stats || {}) };
+                  if (st[k]) { st[k] = { ...st[k] }; delete st[k].locked; }
+                  return { ...x, stats: st, offLocks: (x.offLocks || []).filter((z) => z !== k) };
+                });
+                // Come in gioco: si scrive il bonus verde, il totale lo calcola il sito (Flora, 29/12/2026).
+                const b0 = base[k] ?? DEFAULT_BASE[k] ?? null;
+                const pct = STAT_PCT[k] ? "%" : "";
+                const shown = (v) => (v === "" || v == null ? "" : b0 != null ? Number(v) - b0 : v);
+                const stored = (v) => (v === "" ? "" : b0 != null ? b0 + Number(v) : Number(v));
+                const field = (key, color, label) => (
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: "var(--text-faint)" }}>
+                    {label}
+                    <span style={{ color, fontWeight: 800, fontSize: 12.5 }}>{b0 != null ? "+" : ""}</span>
+                    <input type="number" inputMode="numeric" value={shown(r[key])} onChange={(e) => setS({ [key]: stored(e.target.value) })} style={{ ...inp, borderColor: color, color }} />
+                    {b0 != null && r[key] !== "" && r[key] != null && <span>= {Math.round(Number(r[key])).toLocaleString("it-IT")}{pct}</span>}
+                  </label>
+                );
                 return (
-                  <div key={k} style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", minHeight: 30 }}>
-                    <span style={{ width: 74, fontSize: 12.5, fontWeight: 600 }}>{STAT_LABEL[k]}</span>
-                    <select value={lvl} onChange={(e) => { const v = e.target.value; if (!v) setS(null); else if (v === "red") setS({ lvl: "red", min: r?.min ?? r?.acc ?? "" }); else setS({ lvl: "range", opt: r?.opt ?? r?.min ?? "", acc: r?.acc ?? r?.min ?? "" }); }}
-                      style={{ fontSize: 12, width: 160, flex: "0 0 160px", padding: "2px 4px", color: lvl === "red" ? C.red : lvl === "range" ? C.green : undefined }}>
-                      <option value="">libera</option>
-                      <option value="red">obbligatoria</option>
-                      <option value="range">ottimale / accettabile</option>
-                    </select>
-                    {lvl === "red" && <input type="number" value={r.min ?? ""} onChange={(e) => setS({ min: e.target.value })} placeholder="minimo" style={{ ...inp, borderColor: C.red }} />}
-                    {lvl === "range" && (
-                      <>
-                        <input type="number" value={r.opt ?? ""} onChange={(e) => setS({ opt: e.target.value })} placeholder="ottimale" title="Ottimale" style={{ ...inp, borderColor: C.green }} />
-                        <input type="number" value={r.acc ?? ""} onChange={(e) => setS({ acc: e.target.value })} placeholder="accettabile" title="Accettabile" style={{ ...inp, borderColor: C.yellow }} />
-                      </>
+                  <div key={k} style={{ padding: "4px 0", borderBottom: "1px solid rgba(255,255,255,.05)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span style={{ width: 74, fontSize: 12.5, fontWeight: 600 }}>{STAT_LABEL[k]}</span>
+                      <span style={{ width: 52, fontSize: 11, color: "var(--text-faint)" }}>{b0 != null ? `${b0}${pct}` : ""}</span>
+                      <select value={lvl} onChange={(e) => { const v = e.target.value; if (!v) setS(null); else if (v === "red") setS({ lvl: "red", min: r?.min ?? r?.acc ?? "" }); else setS({ lvl: "range", opt: r?.opt ?? r?.min ?? "", acc: r?.acc ?? r?.min ?? "" }); }}
+                        style={{ fontSize: 12, width: 150, flex: "0 0 150px", padding: "2px 4px", color: lvl === "red" ? C.red : lvl === "range" ? C.green : undefined }}>
+                        <option value="">libera</option>
+                        <option value="red">obbligatoria</option>
+                        <option value="range">ottimale / accettabile</option>
+                      </select>
+                      {isLocked && <button onClick={unlock} title="Messo a mano: i ricalcoli dalla Siege non lo cambiano. Clic per farlo tornare automatico." style={{ background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 6, fontSize: 10.5, padding: "0 5px", cursor: "pointer" }}>🔒 a mano</button>}
+                    </div>
+                    {lvl && (
+                      <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap", marginTop: 4, paddingLeft: 12 }}>
+                        {lvl === "red" && field("min", C.red, "minimo")}
+                        {lvl === "range" && field("opt", C.green, "ottimale")}
+                        {lvl === "range" && field("acc", C.yellow, "accettabile")}
+                      </div>
                     )}
-                    {lvl && base[k] != null && <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>base {base[k]}{STAT_PCT[k] ? "%" : ""}</span>}
                   </div>
                 );
               })}
