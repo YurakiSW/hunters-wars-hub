@@ -1,7 +1,9 @@
 "use client";
 // Parte 3 del brief: il miglior runaggio con le rune del proprio account.
-// Il JSON di SWEX si legge nel browser e resta lì (salvato solo in questo
-// browser, in forma ridotta): non viene mai mandato al sito.
+// Il JSON di SWEX si riduce nel browser (solo mostri e rune) e si salva sul
+// sito nel proprio account: si carica una volta e resta finché non lo si
+// aggiorna. Con il plugin personale di SWEX si aggiorna da solo a ogni login
+// (Flora, 29/12/2026).
 import { useEffect, useRef, useState } from "react";
 import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, SetIcon, monsterOf, C } from "./GameBits";
 import { TeamResult, UnitBars, STATUS_COLOR } from "./BuildChecker";
@@ -48,7 +50,18 @@ export default function JsonOptimizer({ deck, idx }) {
   const [res, setRes] = useState(null);
   const [open, setOpen] = useState({});
   const fileRef = useRef(null);
-  useEffect(() => { setAcct(loadAccount()); }, []);
+  const [meta, setMeta] = useState(null);
+  const [showAuto, setShowAuto] = useState(false);
+  useEffect(() => {
+    const local = loadAccount();
+    if (local) setAcct(local);
+    fetch("/api/account-json").then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (d?.account) {
+        setAcct(d.account); setMeta(d.meta);
+        try { localStorage.setItem(KEY, JSON.stringify(d.account)); } catch {}
+      }
+    }).catch(() => {});
+  }, []);
 
   async function onFile(e) {
     const f = e.target.files?.[0];
@@ -59,6 +72,10 @@ export default function JsonOptimizer({ deck, idx }) {
       const c = compactAccount(JSON.parse(text));
       setAcct(c);
       try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* troppo grande: resta solo per questa visita */ }
+      // salvato anche sul sito, così resta per tutti i dispositivi
+      const res = await fetch("/api/account-json", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account: c }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) setMeta(d.meta); else setErr(`Letto, ma non salvato sul sito: ${d.error || res.status}`);
     } catch (x) {
       setErr(x?.message?.includes("JSON") ? "Il file non è un JSON valido." : x.message || "File non leggibile.");
     }
@@ -103,8 +120,8 @@ export default function JsonOptimizer({ deck, idx }) {
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ flex: "1 1 240px", fontSize: 12.5, color: "var(--text-muted)" }}>
             {acct
-              ? <>Account caricato{acct.wizard ? <> : <b style={{ color: "var(--text)" }}>{acct.wizard}</b></> : ""} · {Object.keys(acct.runes).length} rune · {new Date(acct.at).toLocaleDateString("it-IT")}</>
-              : <>Carica il <b>JSON dell'account</b> che crea SWEX. Resta solo in questo browser, il sito non lo riceve.</>}
+              ? <>Account{acct.wizard ? <> <b style={{ color: "var(--text)" }}>{acct.wizard}</b></> : ""} · {Object.keys(acct.runes).length} rune · aggiornato il {new Date(meta?.at || acct.at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{meta?.source === "swex" ? " da SWEX (automatico)" : meta ? " (file caricato)" : ""}</>
+              : <>Carica il <b>JSON dell'account</b> che crea SWEX (il file col tuo nome, tipo Nome-123456.json). Resta salvato nel tuo profilo: lo aggiorni quando vuoi.</>}
           </div>
           <button className="btn btn-ghost" onClick={() => fileRef.current?.click()} disabled={busy}>{acct ? "Carica JSON nuovo" : "Carica JSON"}</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={onFile} style={{ display: "none" }} />
@@ -120,6 +137,19 @@ export default function JsonOptimizer({ deck, idx }) {
           </div>
         )}
         {err && <div style={{ color: C.red, fontSize: 12.5, marginTop: 8 }}>{err}</div>}
+        <div style={{ marginTop: 10, borderTop: "1px solid rgba(211,169,79,.2)", paddingTop: 8 }}>
+          <button onClick={() => setShowAuto((v) => !v)} style={{ background: "none", border: "none", color: C.gold, fontSize: 12.5, fontWeight: 700, padding: 0, cursor: "pointer" }}>{showAuto ? "▾" : "▸"} Aggiornamento automatico con SWEX</button>
+          {showAuto && (
+            <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6, lineHeight: 1.5 }}>
+              Se usi SWEX sul PC, scarica il <b>tuo</b> plugin e mettilo nella cartella <b>plugins</b> di SWEX, poi riavvia SWEX. Da lì, ogni volta che entri nel gioco con SWEX acceso, mostri e rune qui si aggiornano da soli.
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                <a className="btn btn-gold" href="/api/account-json/plugin" download="HuntersWarsAccount.js" style={{ textDecoration: "none" }}>⬇ Scarica il mio plugin SWEX</a>
+                <button className="btn btn-ghost" onClick={async () => { if (!confirm("Creare una chiave nuova? Il plugin già installato smette di funzionare finché non scarichi e metti quello nuovo.")) return; await fetch("/api/account-json/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ renew: true }) }); alert("Chiave cambiata: riscarica il plugin."); }}>Cambia chiave</button>
+              </div>
+              <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>Il plugin manda solo mostri e rune, nient'altro del profilo. Dentro c'è una chiave personale: non passarlo ad altri.</div>
+            </div>
+          )}
+        </div>
       </GamePanel>
 
       {res?.status === "missing" && (

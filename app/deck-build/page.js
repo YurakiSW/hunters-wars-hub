@@ -82,18 +82,10 @@ function useMyCheck(deck) {
   useEffect(() => {
     if (!deck.req) return setRes(null);
     try {
-      const raw = localStorage.getItem(`hwh_deck_check_${deck.id}`);
+      const raw = localStorage.getItem(`hwh_deck_check_tot_${deck.id}`);
       if (!raw) return setRes(null);
-      const data = JSON.parse(raw);
-      if (!data.some((d) => Object.values(d.stats || {}).some((v) => v !== "" && v != null))) return setRes(null);
-      const players = deck.units.slice(0, 3).map((u, i) => {
-        const ru = deck.req.units?.[i];
-        const d = data[i] || {};
-        const sets = d.set === "acc" ? ru?.setsAcc || ru?.setsOpt : d.set === "other" ? ["__altro__"] : ru?.setsOpt;
-        const stats = {};
-        for (const [k, v] of Object.entries(d.stats || {})) if (v !== "" && v != null && Number.isFinite(Number(v))) stats[k] = Number(v);
-        return { sets: sets || [], stats };
-      });
+      const players = JSON.parse(raw);
+      if (!Array.isArray(players) || !players.some((p) => Object.keys(p?.stats || {}).length)) return setRes(null);
       setRes(evaluateTeam(deck.req, players, deck.units.slice(0, 3).map((u) => u.name)));
     } catch { setRes(null); }
   }, [deck]);

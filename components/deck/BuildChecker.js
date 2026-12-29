@@ -4,9 +4,10 @@
 // runaggio e il risultato si aggiorna mentre scrive.
 import { useEffect, useMemo, useState } from "react";
 import { GameMonster, GamePanel, StatPanel, SetChip, monsterOf, C } from "./GameBits";
-import { evaluateTeam, STAT_KEYS, STAT_LABEL, STAT_PCT, STATUS_LABEL, setsLabel, effHp } from "../../lib/presetReq";
+import { evaluateTeam, STAT_KEYS, STAT_LABEL, STAT_PCT, STATUS_LABEL, setsLabel, DEFAULT_BASE } from "../../lib/presetReq";
 
-const STORE = (id) => `hwh_deck_check_${id}`;
+// v2 (29/12/2026): si scrive solo il bonus verde, come lo mostra il gioco.
+const STORE = (id) => `hwh_deck_check2_${id}`;
 export const STATUS_COLOR = { opt: C.green, acc: C.yellow, no: C.red, nd: "var(--text-faint)" };
 
 export function ScoreGauge({ score, status, size = 120 }) {
@@ -126,14 +127,26 @@ export default function BuildChecker({ deck, idx }) {
   const setStat = (i, k, v) => save(data.map((d, j) => (j === i ? { ...d, stats: { ...d.stats, [k]: v } } : d)));
   const setSet = (i, v) => save(data.map((d, j) => (j === i ? { ...d, set: v } : d)));
 
+  // base della scheda per ogni mostro: il giocatore scrive solo il numero verde
+  const bases = units.map((u) => monsterOf(idx, u.name)?.maxStats || null);
+  const baseOf = (i, k) => bases[i]?.[k] ?? DEFAULT_BASE[k] ?? null;
   const players = useMemo(() => units.map((u, i) => {
     const ru = deck.req?.units?.[i];
     const d = data[i] || {};
     const sets = d.set === "acc" ? ru?.setsAcc || ru?.setsOpt : d.set === "other" ? ["__altro__"] : ru?.setsOpt;
     const stats = {};
-    for (const k of STAT_KEYS) { const v = d.stats?.[k]; if (v !== "" && v != null && Number.isFinite(Number(v))) stats[k] = Number(v); }
+    for (const k of STAT_KEYS) {
+      const v = d.stats?.[k];
+      if (v === "" || v == null || !Number.isFinite(Number(v))) continue;
+      const b = baseOf(i, k);
+      stats[k] = b != null ? b + Number(v) : Number(v); // senza base nota si prende il numero com'è
+    }
     return { sets: sets || [], stats };
-  }), [data, deck]);
+  }), [data, deck, idx]);
+  // il totale serve anche al riquadro in galleria ("la tua: ...")
+  useEffect(() => {
+    try { localStorage.setItem(`hwh_deck_check_tot_${deck.id}`, JSON.stringify(players)); } catch {}
+  }, [players, deck.id]);
   const filled = data.some((d) => Object.values(d.stats || {}).some((v) => v !== "" && v != null));
   const team = useMemo(() => (deck.req ? evaluateTeam(deck.req, players, units.map((u) => u.name)) : null), [players, deck]);
 
@@ -142,7 +155,7 @@ export default function BuildChecker({ deck, idx }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ fontSize: 12.5, color: "var(--text-muted)", background: "rgba(255,210,74,.08)", border: "1px solid rgba(255,210,74,.35)", borderRadius: 8, padding: "7px 10px" }}>
-        Scrivi il <b>totale</b> che leggi nella <b>scheda del mostro</b> in gioco (base + bonus verde), fuori dalla battaglia: <b>senza torre e senza leader</b>. Anche la SPD: quella della scheda, non quella in battaglia.
+        Apri il mostro in gioco e scrivi solo il <b style={{ color: C.green }}>numero verde</b> accanto a ogni statistica (es. SPD 100 <b style={{ color: C.green }}>+139</b> → scrivi <b>139</b>). Il totale lo calcola il sito. Valori della scheda, fuori dalla battaglia: senza torre e senza leader.
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
         {units.map((u, i) => {
@@ -166,12 +179,25 @@ export default function BuildChecker({ deck, idx }) {
                     <option value="other">Un altro set</option>
                   </select>
                   <StatPanel reqUnit={ru} version="opt" base={base} compact
-                    renderInput={(k, rq) => rq ? (
-                      <input type="number" inputMode="numeric" value={data[i]?.stats?.[k] ?? ""} placeholder={String(rq.kind === "red" ? rq.value : ru.stats[k].acc)}
-                        onChange={(e) => setStat(i, k, e.target.value)}
-                        style={{ width: 70, padding: "1px 5px", height: 22, fontSize: 12, borderColor: rq.color, background: "rgba(0,0,0,.25)" }}
-                        title={rq.kind === "red" ? `Obbligatorio: almeno ${rq.value}` : `Accettabile ${ru.stats[k].acc} · ottimale ${ru.stats[k].opt}`} />
-                    ) : null} />
+                    renderInput={(k, rq) => {
+                      if (!rq) return null;
+                      const b = baseOf(i, k);
+                      const need = (x) => (b != null ? Math.max(0, x - b) : x);
+                      const hint = rq.kind === "red" ? need(rq.value) : need(ru.stats[k].acc);
+                      const v = data[i]?.stats?.[k];
+                      const tot = v !== "" && v != null && Number.isFinite(Number(v)) && b != null ? b + Number(v) : null;
+                      const pct = STAT_PCT[k] ? "%" : "";
+                      return (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <span style={{ color: C.green, fontWeight: 800 }}>+</span>
+                          <input type="number" inputMode="numeric" value={v ?? ""} placeholder={String(hint)}
+                            onChange={(e) => setStat(i, k, e.target.value)}
+                            style={{ width: 62, padding: "1px 5px", height: 22, fontSize: 12, borderColor: rq.color, background: "rgba(0,0,0,.25)", color: C.green }}
+                            title={rq.kind === "red" ? `Obbligatorio: almeno +${need(rq.value)}${pct} (totale ${rq.value}${pct})` : `Accettabile +${need(ru.stats[k].acc)}${pct} · ottimale +${need(ru.stats[k].opt)}${pct}`} />
+                          {tot != null && <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>= {Math.round(tot).toLocaleString("it-IT")}{pct}</span>}
+                        </span>
+                      );
+                    }} />
                   {filled && ev && <div style={{ marginTop: 10 }}><UnitBars reqUnit={ru} ev={ev} /></div>}
                 </>
               ) : <p style={{ fontSize: 12, color: "var(--text-faint)" }}>Nessun requisito per questo mostro.</p>}
