@@ -135,7 +135,8 @@ export default function SpeedTunerPage() {
       forms: u.fixedSpeed ? null : formsOf(m),
       leaderSkill: m.l ? { attribute: "Attack Speed", ...m.l } : null,
       // Speed buff a sé stesso e speed che si accumula in battaglia (da SWARFARM).
-      selfBuff: u.fixedSpeed ? null : m.sb || null,
+      // Agrius: tutta la passiva (speed buff a sé + DEF) solo contro i boss (Flora, 29/12/2026).
+      selfBuff: u.fixedSpeed || (defBossOnlyFor(u.name) && (state.mode || "siege") !== "dungeon") ? null : m.sb || null,
       stack: u.fixedSpeed ? null : m.st || null,
       // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
       support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0 || m.sa || isFastPaceMon(u.name) || homoSkillsOf(u.name))
@@ -166,7 +167,7 @@ export default function SpeedTunerPage() {
             return o;
           })(),
         }
-        : null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
+        : null, defIgnoreSpd: (!!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name)) && !(defBossOnlyFor(u.name) && (state.mode || "siege") !== "dungeon"),
         defFullAt: defFullAtFor(u.name),
         defBossOnly: defBossOnlyFor(u.name),
         dungeonMode: (state.mode || "siege") === "dungeon",
@@ -684,8 +685,8 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           </span>
         )}
       </div>
-      {u.defIgnoreSpd && u.defBossOnly && !u.dungeonMode
-        ? <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)" }} title="Testo di gioco: ignora la DEF in proporzione alla differenza di speed nelle battaglie contro i boss">DEF ignorata solo contro i <b>boss</b>: la vedi in modalità Dungeon.</div>
+      {u.defBossOnly && !u.dungeonMode
+        ? <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)" }} title="Testo di gioco: ignora la DEF in proporzione alla differenza di speed nelle battaglie contro i boss">Passiva (speed buff a sé e DEF ignorata) solo contro i <b>boss</b>: la vedi in modalità Dungeon.</div>
         : (u.defIgnoreSpd || u.spdDmgMax) && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
     </div>
   );
