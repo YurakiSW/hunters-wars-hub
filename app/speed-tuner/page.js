@@ -183,11 +183,13 @@ export default function SpeedTunerPage() {
       ],
       chilling: isChilling(u.name),
       // ADVANCED (Flora, 29/12/2026): eventi di battaglia messi a mano, solo se acceso.
-      spdEvent: m.ev || null,
-      advSpd: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advSpdOn ? advSpdOf(u, m.ev) : null,
-      advBar: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advBarOn ? advBarOf(u) : null,
+      spdEvent: m.ev || aeSpd(m.ae),
+      advEv: m.ae || null,
+      advSpd: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advSpdOn ? advSpdOf(u, m.ev || aeSpd(m.ae)) : null,
+      advBar: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advBarOn ? advBarOf(u, m.ae) : null,
       advAlly: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advAllyOn ? advAllyOf(u, m) : null,
-      advPush: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advPushOn ? advPushOf(u) : null,
+      advBuff: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advBuffOn ? advBuffOf(u, m.ae) : null,
+      advPush: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advPushOn ? advPushOf(u, m.ae) : null,
       fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
       teamSize: teamUnits.length,
     };
@@ -789,8 +791,16 @@ function advSpdOf(u, ev) {
   const from = Math.max(1, Math.round(Number(u.advSpdFrom) || 1));
   return unit === "pt" ? { flat: v, from } : { pct: v, from };
 }
-function advBarOf(u) {
-  const pct = Number(u.advBarPct || 100);
+// Eventi letti dalle frasi delle skill (sync): speed propria a condizione.
+function aeSpd(ae) {
+  const x = ae?.spd;
+  if (!x || (x.pct == null && x.flat == null)) return x ? { pct: null, flat: null, text: x.text } : null;
+  const sg = x.neg ? -1 : 1;
+  return x.pct != null ? { pct: sg * x.pct, text: x.text } : { flat: sg * x.flat, text: x.text };
+}
+const aeNum = (x, neg) => (x?.pct != null ? (x.neg && neg ? -x.pct : x.pct) : null);
+function advBarOf(u, ae) {
+  const pct = u.advBarPct !== "" && u.advBarPct != null ? Number(u.advBarPct) : aeNum(ae?.bar, true) ?? 100;
   const at = String(u.advBarAt || "").split(/[^\d]+/).map(Number).filter((n) => n >= 1);
   if (!pct || !at.length) return null;
   return at.slice(0, 10).map((n) => ({ at: n, pct }));
@@ -804,6 +814,13 @@ function advAllyOf(u, m) {
     if (!pct || !at.length) return null;
     return at.slice(0, 10).map((x) => ({ at: x, pct, one: true, target: u.advAllyTarget || null }));
   }
+  if (!(m?.a > 0 && m?.ax)) {
+    // Barra agli alleati letta dalle frasi (passive, condizioni...): a tutti o a uno.
+    const pct = u.advAllyPct !== "" && u.advAllyPct != null ? Number(u.advAllyPct) : m?.ae?.ally?.pct ?? 0;
+    const at = String(u.advAllyAt || "").split(/[^\d]+/).map(Number).filter((x) => x >= 1);
+    if (!pct || !at.length) return null;
+    return at.slice(0, 10).map((x) => ({ at: x, pct, one: !!u.advAllyTarget, target: u.advAllyTarget || null }));
+  }
   const step = m?.a > 0 ? m.a : 15;
   const n = Number(u.advAllyN || 1);
   const pct = u.advAllyPct !== "" && u.advAllyPct != null ? Number(u.advAllyPct) : step * n;
@@ -812,8 +829,15 @@ function advAllyOf(u, m) {
   return at.slice(0, 10).map((x) => ({ at: x, pct }));
 }
 
-function advPushOf(u) {
-  const pct = Number(u.advPushPct || 0);
+function advBuffOf(u, ae) {
+  const at = String(u.advBuffAt || "").split(/[^\d]+/).map(Number).filter((n) => n >= 1);
+  if (!at.length) return null;
+  const turns = Number((String(ae?.buff?.text || "").match(/for\s+(\d+)\s+turn/i) || [])[1] || 2);
+  return at.slice(0, 10).map((n) => ({ at: n, turns, target: u.advBuffTarget || null }));
+}
+
+function advPushOf(u, ae) {
+  const pct = u.advPushPct !== "" && u.advPushPct != null ? Number(u.advPushPct) : aeNum(ae?.push, false) ?? 0;
   const at = String(u.advPushAt || "").split(/[^\d]+/).map(Number).filter((n) => n >= 1);
   if (!(pct > 0) || !at.length) return null;
   return at.slice(0, 10).map((n) => ({ at: n, pct, all: u.advPushTarget === "*", target: u.advPushTarget && u.advPushTarget !== "*" ? u.advPushTarget : null }));
@@ -823,17 +847,20 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
   const ev = u.spdEvent;
   // Solo gli eventi che il mostro ha nelle skill (Flora, 29/12/2026); "altro"
   // apre tutto per chi vuole forzare un caso che il bestiario non riconosce.
-  const hasSpd = !!ev || u.advSpdOn;
-  const hasBar = (u.support?.selfAtbPct != null && u.support?.selfAtbCond) || u.advBarOn;
-  const hasPush = (u.hostileAll || []).some((h) => h.kind === "atb") || u.advPushOn;
+  const ae = u.advEv || {};
+  const hasSpd = !!ev || !!ae.spd || u.advSpdOn;
+  const hasBar = (u.support?.selfAtbPct != null && u.support?.selfAtbCond) || !!ae.bar || u.advBarOn;
+  const hasPush = (u.hostileAll || []).some((h) => h.kind === "atb") || !!ae.push || u.advPushOn;
+  const hasBuff = !!ae.buff || u.advBuffOn;
   const all = !!u.advAll;
   const hasFp = !!u.support?.fastPace;
   // Barra agli alleati solo a condizione (Mihyang: +15% per buff tolto).
   const oneOnly = !u.support?.atbAllCond && u.support?.atbOnePct != null && u.support?.atbOneCond;
-  const hasAlly = (u.support?.atbAllPct != null && u.support?.atbAllCond) || oneOnly || u.advAllyOn;
+  const hasAlly = (u.support?.atbAllPct != null && u.support?.atbAllCond) || oneOnly || !!ae.ally || u.advAllyOn;
+  const genAlly = !u.support?.atbAllCond && !oneOnly;
   const allyStep = u.support?.atbAllPct || 15;
   const hasReset = !!u.support?.resetHas;
-  if (!all && !hasSpd && !hasBar && !hasPush && !hasFp && !hasReset && !hasAlly) {
+  if (!all && !hasSpd && !hasBar && !hasPush && !hasFp && !hasReset && !hasAlly && !hasBuff) {
     return (
       <div style={{ marginTop: 3, fontSize: 10, color: "var(--text-faint)" }}>
         Nessun evento che cambia barra o speed nelle sue skill.{" "}
@@ -847,7 +874,9 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
   const inp = { width: 46, padding: "1px 3px", fontSize: 11, height: 22 };
   return (
     <div style={{ marginTop: 4, display: "grid", gap: 4 }}>
-      {ev?.text && <div style={{ ...small, fontStyle: "italic", lineHeight: 1.3 }} title={ev.text}>“{ev.text.length > 110 ? ev.text.slice(0, 110) + "…" : ev.text}”</div>}
+      {[...new Set([ev?.text, ae.spd?.text, ae.bar?.text, ae.push?.text, ae.ally?.text, ae.buff?.text].filter(Boolean))].map((tx, i) => (
+        <div key={i} style={{ ...small, fontStyle: "italic", lineHeight: 1.3 }} title={tx}>“{tx.length > 110 ? tx.slice(0, 110) + "…" : tx}”</div>
+      ))}
       {(all || hasSpd) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ advSpdOn: !u.advSpdOn })} style={chipStyle(!!u.advSpdOn, BLUE)} title="Speed in più (o in meno) da un evento della battaglia: stato speciale, HP, debuff addosso…">Speed extra</button>
         <input type="number" value={u.advSpdVal ?? ""} placeholder={def != null ? String(def) : "0"} onChange={(e) => onUnit({ advSpdVal: e.target.value, advSpdOn: true })} style={inp} />
@@ -859,13 +888,13 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
       </div>}
       {(all || hasBar) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ advBarOn: !u.advBarOn })} style={chipStyle(!!u.advBarOn, "var(--green)")} title="Barra in più a sé in un suo turno preciso: uccisione, critico, turno extra (100%)…">Barra a sé</button>
-        <input type="number" value={u.advBarPct ?? ""} placeholder="100" title="Anche negativo: barra persa" onChange={(e) => onUnit({ advBarPct: e.target.value, advBarOn: true })} style={inp} />
+        <input type="number" value={u.advBarPct ?? ""} placeholder={String(aeNum(ae.bar, true) ?? 100)} title="Anche negativo: barra persa" onChange={(e) => onUnit({ advBarPct: e.target.value, advBarOn: true })} style={inp} />
         <span style={small}>% al turno</span>
         <input value={u.advBarAt ?? ""} placeholder="es. 1, 3" onChange={(e) => onUnit({ advBarAt: e.target.value, advBarOn: true })} style={{ ...inp, width: 60 }} title="Suoi turni in cui succede, separati da virgola" />
       </div>}
       {(all || hasPush) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ advPushOn: !u.advPushOn })} style={chipStyle(!!u.advPushOn, "#c0392b")} title="Barra tolta al nemico in un suo turno preciso (pushback che scatta solo con un evento)">Toglie barra</button>
-        <input type="number" min={0} value={u.advPushPct ?? ""} placeholder="%" onChange={(e) => onUnit({ advPushPct: e.target.value, advPushOn: true })} style={inp} />
+        <input type="number" min={0} value={u.advPushPct ?? ""} placeholder={ae.push?.pct != null ? String(ae.push.pct) : "%"} onChange={(e) => onUnit({ advPushPct: e.target.value, advPushOn: true })} style={inp} />
         <select value={u.advPushTarget || ""} onChange={(e) => onUnit({ advPushTarget: e.target.value })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 110, height: 22 }}>
           {(enemies?.units || []).map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>a {x.displayName || x.name}</option>)}
           <option value="*">a tutti</option>
@@ -880,12 +909,24 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
             {[1, 2, 3].map((n) => <option key={n} value={n}>{n} buff = +{allyStep * n}%</option>)}
           </select>
         </>}
-        {!u.support?.atbAllCond && <input type="number" value={u.advAllyPct ?? ""} placeholder={oneOnly ? String(u.support.atbOnePct) : "%"} onChange={(e) => onUnit({ advAllyPct: e.target.value, advAllyOn: true })} style={inp} />}
+        {!u.support?.atbAllCond && <input type="number" value={u.advAllyPct ?? ""} placeholder={oneOnly ? String(u.support.atbOnePct) : ae.ally?.pct != null ? String(ae.ally.pct) : "%"} onChange={(e) => onUnit({ advAllyPct: e.target.value, advAllyOn: true })} style={inp} />}
+        {genAlly && <select value={u.advAllyTarget || ""} onChange={(e) => onUnit({ advAllyTarget: e.target.value, advAllyOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 110, height: 22 }}>
+          <option value="">a tutti</option>
+          {mates.map((x) => <option key={x.key} value={x.key}>a {x.displayName || x.name}</option>)}
+        </select>}
         {oneOnly && <select value={u.advAllyTarget || ""} onChange={(e) => onUnit({ advAllyTarget: e.target.value, advAllyOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 110, height: 22 }}>
           {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>a {x.displayName || x.name}</option>)}
         </select>}
         <span style={small}>al turno</span>
         <input value={u.advAllyAt ?? ""} placeholder="es. 1" onChange={(e) => onUnit({ advAllyAt: e.target.value, advAllyOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui succede, separati da virgola" />
+      </div>}
+      {(all || hasBuff) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+        <button onClick={() => onUnit({ advBuffOn: !u.advBuffOn })} style={chipStyle(!!u.advBuffOn, BLUE)} title="Speed buff a UN alleato in un suo turno preciso (es. Kovarci, Puppeteer, Harg)">Speed buff a</button>
+        <select value={u.advBuffTarget || ""} onChange={(e) => onUnit({ advBuffTarget: e.target.value, advBuffOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 110, height: 22 }}>
+          {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>{x.displayName || x.name}</option>)}
+        </select>
+        <span style={small}>al turno</span>
+        <input value={u.advBuffAt ?? ""} placeholder="es. 1" onChange={(e) => onUnit({ advBuffAt: e.target.value, advBuffOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui lo dà, separati da virgola" />
       </div>}
       {hasReset && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ resetOn: !u.resetOn })} style={chipStyle(!!u.resetOn, "var(--gold)")} title="Illusion of Time (S3 di Jamire): azzera le ricariche di tutti gli alleati, così rifanno subito le skill (es. Fast Pace di Homunculus)">Reset ricariche</button>

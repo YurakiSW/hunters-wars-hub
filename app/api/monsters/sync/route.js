@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { flagsFromSkill, mergeFlags } from "../../../../lib/skillFlags";
 import { setDungeonsForSpeedTuner, setEffectIcons, setSkillAudit } from "../../../../lib/speedTunerData";
-import { auditSkill, worst } from "../../../../lib/skillAudit";
+import { auditSkill, worst, advEventsFromSkill, mergeAdvEvents } from "../../../../lib/skillAudit";
 import { setSkillRaw } from "../../../../lib/speedTunerData";
 import { redis } from "../../../../lib/redis";
 
@@ -243,11 +243,14 @@ async function fetchSkillFlags() {
   // Controllo skill (26/12/2026): cosa ha capito il tool, frase per frase.
   bySkillId.audit = new Map();
   bySkillId.desc = new Map();
+  bySkillId.adv = new Map();
   for (const sk of results) if (sk?.id != null) {
     bySkillId.set(sk.id, flagsFromSkill(sk));
     bySkillId.desc.set(sk.id, `${sk.cooltime ?? ""} ${sk.passive ? "P" : ""} ${sk.description || ""}`);
     const a = auditSkill(sk);
     if (a.length) bySkillId.audit.set(sk.id, a);
+    const ev = advEventsFromSkill(sk);
+    if (ev) bySkillId.adv.set(sk.id, ev);
   }
   return bySkillId;
 }
@@ -358,7 +361,7 @@ export async function syncMonstersFromSwarfarm() {
   const oldTuner = new Map(); // dati speed tuner della sync precedente (ripiego)
   for (const m of await getSyncedMonsters()) {
     oldIds.add(m.com2usId);
-    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, maxStats: m.maxStats ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdDmgMax: m.spdDmgMax ?? null, selfAtb: m.selfAtb ?? null, spdEvent: m.spdEvent ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null, family: m.family ?? null, awaken: m.awaken ?? null, hostile: m.hostile ?? null });
+    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, maxStats: m.maxStats ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdDmgMax: m.spdDmgMax ?? null, selfAtb: m.selfAtb ?? null, spdEvent: m.spdEvent ?? null, advEv: m.advEv ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null, family: m.family ?? null, awaken: m.awaken ?? null, hostile: m.hostile ?? null });
     if (m.com2usId != null && m.baseAccuracy != null) oldByComId.set(m.com2usId, m.baseAccuracy);
   }
 
@@ -393,6 +396,8 @@ export async function syncMonstersFromSwarfarm() {
       spdDmgMax: f ? f.spdDmgMax ?? null : old.spdDmgMax ?? null,
       selfAtb: f ? f.selfAtb ?? null : old.selfAtb ?? null,
       spdEvent: f ? f.spdEvent ?? null : old.spdEvent ?? null,
+      // Eventi per ADVANCED da tutte le frasi delle skill (Flora, 29/12/2026).
+      advEv: haveSkills ? mergeAdvEvents(e.skillIds.map((id) => skillFlags.adv?.get(id))) : old.advEv ?? null,
       selfSpd: f ? f.selfSpd || null : old.selfSpd ?? null,
       supText: f ? f.supText || null : old.supText ?? null,
       selfBuff: f ? f.selfBuff || null : old.selfBuff ?? null,
