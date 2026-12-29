@@ -478,7 +478,6 @@ function UsageTab() {
         </table>
       )}
       <SpeedTunerUsage />
-      <SkillAudit />
     </div>
   );
 }
@@ -675,6 +674,8 @@ function MonstersTab() {
           nuovi o dopo un collab, altrimenti i nomi nuovi non vengono riconosciuti nei log.
         </p>
         {syncMonMsg && <p style={{ fontSize: 12.5, color: "var(--green)", marginTop: 8 }}>{syncMonMsg}</p>}
+        {/* Controllo skill dello Speed Tuner qui, accanto alla sync (Flora, 29/12/2026). */}
+        <SkillAudit key={syncMonMsg || "audit"} />
         {syncNewMonsters.length > 0 && (
           <div style={{ marginTop: 8, display: "flex", alignItems: "flex-start", gap: 8 }}>
             <Sticker name="saltella" size={52} style={{ flexShrink: 0 }} />
