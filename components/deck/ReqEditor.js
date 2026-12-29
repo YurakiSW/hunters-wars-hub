@@ -75,7 +75,7 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
         u.offLocks = (u.offLocks || []).filter((z) => z !== "spd");
         changed.push(`${units[j].name} ${r[key]}`);
       });
-      setTuneNote(changed.length ? `Turni accordati (${key === "sug" ? "suggerita" : "minimo"}, 1 di SPD in battaglia di differenza): ${changed.join(", ")}.` : "");
+      setTuneNote(changed.length ? `Turni accordati (${key === "sug" ? "ottimale" : "accettabile"}, 1 di SPD in battaglia di differenza): ${changed.join(", ")}.` : "");
       return next;
     });
   };
@@ -170,15 +170,15 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
                       <select value={lvl} onChange={(e) => { const v = e.target.value; if (!v) setS(null); else if (v === "red") setS({ lvl: "red", min: r?.min ?? r?.acc ?? "" }); else setS({ lvl: "range", opt: r?.opt ?? r?.min ?? "", acc: r?.acc ?? r?.min ?? "" }); }}
                         style={{ fontSize: 12, width: 150, flex: "0 0 150px", padding: "2px 4px", color: lvl === "red" ? C.red : lvl === "range" ? C.green : undefined }}>
                         <option value="">libera</option>
-                        <option value="red">obbligatoria</option>
+                        <option value="red">obbligatoria (SPD)</option>
                         <option value="range">ottimale / accettabile</option>
                       </select>
                       {isLocked && <button onClick={unlock} title="Messo a mano: i ricalcoli dalla Siege non lo cambiano. Clic per farlo tornare automatico." style={{ background: "none", border: `1px solid ${C.gold}`, color: C.gold, borderRadius: 6, fontSize: 10.5, padding: "0 5px", cursor: "pointer" }}>🔒 a mano</button>}
                     </div>
                     {lvl && (
                       <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap", marginTop: 4, paddingLeft: 12 }}>
-                        {lvl === "red" && field("min", C.red, "minimo")}
-                        {lvl === "red" && field("sug", C.green, "suggerita")}
+                        {lvl === "red" && field("sug", C.green, "ottimale")}
+                        {lvl === "red" && field("min", C.red, "accettabile (minimo)")}
                         {lvl === "range" && field("opt", C.green, "ottimale")}
                         {lvl === "range" && field("acc", C.yellow, "accettabile")}
                       </div>
