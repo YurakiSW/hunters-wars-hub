@@ -139,7 +139,7 @@ export default function SpeedTunerPage() {
       selfBuff: u.fixedSpeed || (defBossOnlyFor(u.name) && (state.mode || "siege") !== "dungeon") ? null : m.sb || null,
       stack: u.fixedSpeed ? null : m.st || null,
       // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
-      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0 || m.sa || isFastPaceMon(u.name) || homoSkillsOf(u.name))
+      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0 || m.sa || isFastPaceMon(u.name) || isJamire(u.name) || homoSkillsOf(u.name))
         ? {
           // Ogni effetto si può spegnere/accendere a mano (Roberto, 21/12/2026);
           // quelli condizionali (Mihyang) partono spenti.
@@ -150,7 +150,8 @@ export default function SpeedTunerPage() {
           atbAllPct: m.a > 0 ? m.a : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
           oneTarget: u.oneTarget || null, oneRule: m.or || null,
           // Fast Pace: skill a scelta dell'Homunculus Luce (percorso Alpha), parte spenta.
-          fastPaceHas: isFastPaceMon(u.name), fastPace: isFastPaceMon(u.name) && !!u.fastPaceOn, fastPaceCd: 4, fastPaceTarget: u.fastPaceTarget || null,
+          fastPaceHas: isFastPaceMon(u.name), fastPace: isFastPaceMon(u.name) && !!u.fastPaceOn, fastPaceCd: 4, fastPaceTarget: u.fastPaceTarget || null, fastPaceTarget2: u.fastPaceTarget2 || null,
+          resetHas: isJamire(u.name), resetCdTurn: isJamire(u.name) && u.resetOn ? (u.resetTurn || 2) : null,
           homo: homoSkillsOf(u.name),
           // Barra a sé: senza condizioni accesa, con condizioni spenta (si accende a mano).
           selfAtbPct: m.sa?.pct ?? null, selfAtbCond: !!m.sa?.cond,
@@ -671,6 +672,24 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
               <option value={u.key}>speed buff a: sé stesso</option>
             </select>
           )}
+          {u.support.fastPace && (
+            <select value={u.fastPaceTarget2 || ""} onChange={(e) => onUnit({ fastPaceTarget2: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="Se Fast Pace torna pronta (es. reset di Jamire), a chi va lo speed buff dalla seconda volta">
+              <option value="">2ª volta: come la 1ª</option>
+              {mates.map((x) => <option key={x.key} value={x.key}>2ª volta a: {x.name}</option>)}
+              <option value={u.key}>2ª volta a: sé stesso</option>
+            </select>
+          )}
+          {u.support.resetHas && (
+            <button onClick={() => onUnit({ resetOn: !u.resetOn })} style={chipStyle(u.resetOn, "var(--gold)")}
+              title="Illusion of Time (S3 di Jamire): azzera le ricariche di tutti gli alleati, così rifanno subito le skill (es. Fast Pace di Homunculus). Scegli a quale suo turno la usi.">
+              Reset ricariche
+            </button>
+          )}
+          {u.support.resetHas && u.resetOn && (
+            <select value={u.resetTurn || 2} onChange={(e) => onUnit({ resetTurn: Number(e.target.value) })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A quale turno di Jamire usa la S3">
+              {[1, 2, 3, 4].map((n) => <option key={n} value={n}>reset al suo {n}° turno</option>)}
+            </select>
+          )}
           {u.support.atbOne != null && (
             <select value={u.oneTarget || ""} onChange={(e) => onUnit({ oneTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A chi dà la barra. Auto = all'alleato con la barra più bassa in quel momento (come in autoplay)">
               <option value="">barra a: auto ({u.support.oneRule === "highest" ? "barra più alta" : "barra più bassa"})</option>
@@ -912,6 +931,8 @@ function chipStyle(on, color) {
 // Homunculus Luce: le skill si scelgono con l'evoluzione, il bestiario non le
 // conosce; Fast Pace si accende a mano (Nicola, 29/12/2026).
 function isFastPaceMon(name) { return /^light homunculus\b/i.test(String(name || "")); }
+// Jamire (drago Vento): Illusion of Time azzera le ricariche di tutti gli alleati.
+function isJamire(name) { return /^(wind dragon\b|jamire\b)/i.test(String(name || "")); }
 // Altre skill a scelta dell'Homunculus che cambiano i turni (testi di gioco,
 // al massimo delle skill-up).
 const HOMO_SKILLS = {
@@ -1090,7 +1111,7 @@ function TickTable({ seg }) {
 
 // Cosa succede in una cella della timeline (Flora, 21/12/2026: buff e barre
 // vanno sempre mostrati, quando si attivano e quando si possono attivare).
-const USED_ICON = { buff: "⏩", all: "⤴", one: "➚" };
+const USED_ICON = { buff: "⏩", all: "⤴", one: "➚", reset: "⟲" };
 // Specifiche delle skill (Flora, 21/12/2026): sulle carte solo i tasti,
 // i dettagli (quanto, ricarica, condizione) qui sotto la timeline.
 function Specs({ seg }) {
@@ -1140,6 +1161,7 @@ function cellTitle(c, u) {
   if (c.used?.includes("buff")) t.push(`${u.name} dà lo speed buff alla squadra`);
   if (c.used?.includes("all")) t.push(`${u.name} dà barra a tutti gli alleati`);
   if (c.used?.includes("one")) t.push(`${u.name} dà barra a un alleato`);
+  if (c.used?.includes("reset")) t.push(`${u.name} azzera le ricariche degli alleati`);
   if (c.cdLeft) t.push(`Skill di supporto in ricarica: pronta tra ${c.cdLeft} turn${c.cdLeft === 1 ? "o" : "i"}`);
   if (c.barIn) t.push(`Riceve +${Math.round(c.barIn)}% di barra`);
   if (c.buffIn) t.push("Riceve lo speed buff");
