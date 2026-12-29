@@ -5,7 +5,7 @@
 // aggiorna. Con il plugin personale di SWEX si aggiorna da solo a ogni login
 // (Flora, 29/12/2026).
 import { useEffect, useRef, useState } from "react";
-import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, SetIcon, monsterOf, C } from "./GameBits";
+import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, SetIcon, monsterOf, C, deckSpeedContext } from "./GameBits";
 import { TeamResult, UnitBars, STATUS_COLOR } from "./BuildChecker";
 import { compactAccount, optimizeDeck, statLine } from "../../lib/runeOptimizer";
 import { evaluateTeam, STAT_CODE_LABEL, STATUS_LABEL } from "../../lib/presetReq";
@@ -146,17 +146,9 @@ export default function JsonOptimizer({ deck, idx }) {
         if (pair) for (const nm of [pair.canonical, ...pair.alts]) { const mm = monsterOf(idx, nm); if (mm?.com2usId != null) ids.add(mm.com2usId); }
         idsByName.set(n, [...ids]);
       }
-      // ordine dei turni del deck e leader skill di SPD (Siege: area Guild/General)
       const three = deck.units.slice(0, 3);
-      const order = (deck.turnOrder || []).map((n) => three.findIndex((u) => normalizeMonsterName(u.name) === normalizeMonsterName(n))).filter((i) => i >= 0);
-      const leader = three.find((u) => u.lead) || three[0];
-      const ls = monsterOf(idx, leader?.name)?.leaderSkill;
-      const leadSpd = three.map((u) => {
-        if (!ls || ls.attribute !== "Attack Speed" || !["Guild", "General"].includes(ls.area)) return 0;
-        if (ls.element && String(ls.element).toLowerCase() !== String(monsterOf(idx, u.name)?.element || "").toLowerCase()) return 0;
-        return Number(ls.amount) || 0;
-      });
-      const out = optimizeDeck({ deckUnits: three, req: deck.req, acct, idsByName, normalize: normalizeMonsterName, excludeSiegeDef: exclude, turnOrder: order.length === 3 ? order : null, leadSpd });
+      const { order, leadSpd } = deckSpeedContext(deck, idx, normalizeMonsterName);
+      const out = optimizeDeck({ deckUnits: three, req: deck.req, acct, idsByName, normalize: normalizeMonsterName, excludeSiegeDef: exclude, turnOrder: order, leadSpd });
       if (out.status === "ok") {
         const team = evaluateTeam(deck.req, out.units.map((u) => ({ sets: u.sets, stats: u.stats || {} })), out.units.map((u) => u.name));
         setRes({ ...out, team });

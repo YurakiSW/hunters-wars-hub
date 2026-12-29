@@ -235,4 +235,26 @@ export function ArtifactsStrip({ u }) {
   );
 }
 
+// SPD in battaglia dalla SPD della scheda (Flora, 29/12/2026): la scheda ha
+// base + Swift + rune; in battaglia si aggiungono torre (15%) e leader, tutti
+// in un solo arrotondamento: base + ceil(base × (Swift + leader + 15) / 100) + rune.
+export function combatFromSheet(sheetSpd, baseSpd, swiftPct, leadPct) {
+  if (sheetSpd == null || baseSpd == null) return null;
+  const flat = sheetSpd - baseSpd - Math.ceil((baseSpd * swiftPct) / 100);
+  return baseSpd + Math.ceil((baseSpd * (swiftPct + leadPct + 15)) / 100) + flat;
+}
+export function deckSpeedContext(deck, idx, norm) {
+  const three = deck.units.slice(0, 3);
+  const n = norm || ((x) => String(x || "").toLowerCase().trim());
+  const order = (deck.turnOrder || []).map((nm) => three.findIndex((u) => n(u.name) === n(nm))).filter((i) => i >= 0);
+  const leader = three.find((u) => u.lead) || three[0];
+  const ls = monsterOf(idx, leader?.name)?.leaderSkill;
+  const leadSpd = three.map((u) => {
+    if (!ls || ls.attribute !== "Attack Speed" || !["Guild", "General"].includes(ls.area)) return 0;
+    if (ls.element && String(ls.element).toLowerCase() !== String(monsterOf(idx, u.name)?.element || "").toLowerCase()) return 0;
+    return Number(ls.amount) || 0;
+  });
+  return { order: order.length === 3 && new Set(order).size === 3 ? order : null, leadSpd };
+}
+
 export { setsLabel, fmtVal };

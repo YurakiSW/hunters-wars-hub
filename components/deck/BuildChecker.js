@@ -3,7 +3,8 @@
 // statistiche (solo quelle con un requisito) nello stesso pannello del
 // runaggio e il risultato si aggiorna mentre scrive.
 import { useEffect, useMemo, useState } from "react";
-import { GameMonster, GamePanel, StatPanel, SetChip, monsterOf, C } from "./GameBits";
+import { GameMonster, GamePanel, StatPanel, SetChip, monsterOf, C, combatFromSheet, deckSpeedContext } from "./GameBits";
+import { normalizeMonsterName } from "../../lib/textUtils";
 import { evaluateTeam, STAT_KEYS, STAT_LABEL, STAT_PCT, STATUS_LABEL, setsLabel, DEFAULT_BASE } from "../../lib/presetReq";
 
 // v2 (29/12/2026): si scrive solo il bonus verde, come lo mostra il gioco.
@@ -205,7 +206,50 @@ export default function BuildChecker({ deck, idx }) {
           );
         })}
       </div>
+      {filled && <TurnCheck deck={deck} idx={idx} players={players} />}
       {filled ? <TeamResult deck={deck} team={team} idx={idx} /> : <p style={{ fontSize: 12, color: "var(--text-faint)", textAlign: "center" }}>Inizia a scrivere: il risultato compare qui.</p>}
     </div>
+  );
+}
+
+// Controllo dell'ordine dei turni con la SPD scritta dal giocatore: in
+// battaglia (torre + leader) ognuno deve stare sotto quello prima di lui,
+// idealmente di 1 (Flora, 29/12/2026).
+function TurnCheck({ deck, idx, players }) {
+  const { order, leadSpd } = deckSpeedContext(deck, idx, normalizeMonsterName);
+  if (!order) return null;
+  const three = deck.units.slice(0, 3);
+  const combat = three.map((u, i) => {
+    const base = monsterOf(idx, u.name)?.maxStats?.spd;
+    const swift = (players[i]?.sets || []).filter((x) => x === "Swift").length ? 25 : 0;
+    return combatFromSheet(players[i]?.stats?.spd, base, swift, leadSpd[i] || 0);
+  });
+  if (order.some((k) => combat[k] == null)) return null;
+  const msgs = [];
+  let ok = true;
+  for (let j = 1; j < 3; j++) {
+    const a = order[j - 1], b = order[j];
+    if (combat[b] >= combat[a]) {
+      ok = false;
+      msgs.push(`${three[b].name} va più veloce di ${three[a].name}: deve stare sotto di almeno 1, togli ${combat[b] - combat[a] + 1} SPD a ${three[b].name} (o aggiungile a ${three[a].name}).`);
+    } else if (combat[a] - combat[b] > 1) {
+      msgs.push(`${three[b].name} può salire fino a ${combat[a] - 1} in battaglia (+${combat[a] - combat[b] - 1} SPD) restando dopo ${three[a].name}.`);
+    }
+  }
+  return (
+    <GamePanel>
+      <div style={{ fontSize: 12, color: "var(--text-faint)", marginBottom: 6 }}>Ordine dei turni (SPD in battaglia, con torre e leader)</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        {order.map((k, j) => (
+          <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {j > 0 && <span style={{ color: "var(--text-faint)" }}>›</span>}
+            <GameMonster name={three[k].name} lead={three[k].lead} idx={idx} size={30} />
+            <b style={{ color: C.red }}>{combat[k]}</b>
+          </span>
+        ))}
+        <span style={{ marginLeft: "auto", fontSize: 12, fontWeight: 700, color: ok ? C.green : C.red }}>{ok ? "✓ ordine giusto" : "✗ ordine sbagliato"}</span>
+      </div>
+      {msgs.map((m, i) => <div key={i} style={{ fontSize: 12, color: ok ? C.yellow : "#ffb3b5", marginTop: 6 }}>{m}</div>)}
+    </GamePanel>
   );
 }
