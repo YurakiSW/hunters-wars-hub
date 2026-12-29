@@ -73,7 +73,9 @@ export function MonsterGuide({ deck, i, idx }) {
   const u = deck.units[i];
   const reqUnit = unitReq(deck, i);
   const base = monsterOf(idx, u.name)?.maxStats || null;
-  const siege = sheetOf(u.combatStats);
+  const own = sheetOf(u.combatStats);
+  const best = reqUnit?.best?.stats && Object.keys(reqUnit.best.stats).length ? reqUnit.best : null;
+  const siege = own || best?.stats || null;
   const [showAcc, setShowAcc] = useState(false);
   const [showSiege, setShowSiege] = useState(false);
   return (
@@ -88,7 +90,7 @@ export function MonsterGuide({ deck, i, idx }) {
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         {reqUnit && <VersionPanel title="Runaggio ottimale" color={C.green} reqUnit={reqUnit} version="opt" base={base} u={u} note={deck.req?.source === "manual" ? "deciso dalla gilda" : "la build migliore che ha vinto in Siege"} />}
         {reqUnit && showAcc && <VersionPanel title="Runaggio accettabile" color={C.yellow} reqUnit={reqUnit} version="acc" base={base} u={u} note={accNote(deck, reqUnit)} />}
-        {siege && (showSiege || !reqUnit) && <SiegeBuildPanel u={u} reqUnit={reqUnit} base={base} stats={siege} owner={deck.logOwnerNickname} />}
+        {siege && (showSiege || !reqUnit) && <SiegeBuildPanel u={own ? u : { ...u, runes: (best.sets || []).join(" / "), stats: best.main ? [2, 4, 6].map((sl) => best.main[sl] || "").join(" / ") : u.stats }} reqUnit={reqUnit} base={base} stats={siege} owner={own ? deck.logOwnerNickname : null} />}
         {!reqUnit && !siege && <VersionPanel title="Runaggio" color={C.gold} reqUnit={null} version="opt" base={base} u={u} />}
       </div>
       <ArtifactsStrip u={u} />

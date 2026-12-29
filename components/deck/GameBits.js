@@ -129,7 +129,8 @@ export function runesForSets(sets, main) {
 export function reqFor(reqUnit, key, version) {
   const r = reqUnit?.stats?.[key];
   if (!r) return null;
-  if (r.lvl === "red") return { value: r.min, color: C.red, kind: "red" };
+  // SPD: nell'ottimale si mostra la suggerita, nell'accettabile il minimo (Flora, 29/12/2026)
+  if (r.lvl === "red") return { value: version === "opt" && r.sug != null ? r.sug : r.min, color: C.red, kind: "red" };
   return version === "acc" ? { value: r.acc, color: C.yellow, kind: "acc" } : { value: r.opt, color: C.green, kind: "opt" };
 }
 
@@ -167,9 +168,7 @@ export function StatPanel({ reqUnit, version = "opt", base, values, renderInput,
           <span style={{ color: C.white, minWidth: compact ? 34 : 46, textAlign: "right" }}>{b != null ? fmtVal(key, b) : ""}</span>
           {renderInput ? renderInput(key, rq) : showBonus && bonus != null && (<>
             <span style={{ color, fontWeight: 800 }}>{b != null ? (bonus >= 0 ? "+" : "−") : ""}{fmtVal(key, Math.abs(bonus))}{!values && reqUnit?.stats?.[key]?.locked ? <span title="Soglia decisa a mano dalla gilda" style={{ fontSize: "0.75em", marginLeft: 3 }}>🔒</span> : null}</span>
-            {!values && rq?.kind === "red" && reqUnit?.stats?.[key]?.sug != null && version === "opt" && (
-              <span title="Suggerita: quella della build migliore. Il minimo in rosso è obbligatorio." style={{ color: C.green, fontWeight: 700, fontSize: "0.9em" }}>→ {b != null ? "+" : ""}{fmtVal(key, b != null ? reqUnit.stats[key].sug - b : reqUnit.stats[key].sug)}</span>
-            )}
+
           </>)}
         </span>
       </div>

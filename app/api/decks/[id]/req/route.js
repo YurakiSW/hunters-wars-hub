@@ -33,6 +33,10 @@ function clean(req) {
         setsOpt: sets(u.setsOpt), setsAcc: acc.length ? acc : null, main, stats,
         ...(u.lockSets ? { lockSets: true } : {}), ...(u.lockMain ? { lockMain: true } : {}), ...(offLocks.length ? { offLocks } : {}),
         ...(u.accBasis ? { accBasis: u.accBasis } : {}), ...(u.wins ? { wins: u.wins } : {}),
+        ...(u.best && typeof u.best === "object" ? { best: {
+          stats: Object.fromEntries(STAT_KEYS.map((k) => [k, num(u.best.stats?.[k])]).filter(([, v]) => v != null)),
+          sets: sets(u.best.sets), main: u.best.main && typeof u.best.main === "object" ? Object.fromEntries([2, 4, 6].map((sl) => [sl, MAIN_OPTIONS[sl].includes(u.best.main[sl]) ? u.best.main[sl] : null])) : null,
+        } } : {}),
       };
     }),
   };
