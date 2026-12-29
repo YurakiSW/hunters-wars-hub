@@ -751,12 +751,27 @@ function chipStyle(on, color) {
 
 function AddMonster({ monsters, onAdd }) {
   const [q, setQ] = useState("");
-  const list = q.trim().length >= 2
-    ? monsters.filter((m) => [m.n, ...(m.alt || [])].some((x) => x.toLowerCase().includes(q.trim().toLowerCase()))).slice(0, 12)
+  // Ricerca (Nicola, 29/12/2026): prima chi INIZIA col testo, poi chi lo
+  // contiene; niente doppioni "(ID ...)" tra i suggerimenti (come nel resto
+  // del sito); più risultati, così con 2 lettere il nome giusto non resta fuori.
+  const qq = q.trim().toLowerCase();
+  const list = qq.length >= 2
+    ? monsters
+      .filter((m) => !/ \(ID \d+\)$/.test(m.n))
+      .map((m) => {
+        const names = [m.n, ...(m.alt || [])].map((x) => x.toLowerCase());
+        const starts = names.some((x) => x.startsWith(qq) || x.split(/\s+/).some((w) => w.startsWith(qq)));
+        return { m, hit: names.some((x) => x.includes(qq)), starts };
+      })
+      .filter((x) => x.hit)
+      .sort((a, b) => (a.starts === b.starts ? a.m.n.localeCompare(b.m.n) : a.starts ? -1 : 1))
+      .slice(0, 30)
+      .map((x) => x.m)
     : [];
   return (
     <div style={{ position: "relative", border: "1px dashed var(--border)", borderRadius: 8, padding: 7, minHeight: 60 }}>
-      <input placeholder="+ mostro" title="Nome in inglese, almeno 2 lettere" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", fontSize: 12 }} />
+      <input placeholder="+ mostro" title="Nome in inglese, almeno 2 lettere" value={q} onChange={(e) => setQ(e.target.value)}
+        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck="false" style={{ width: "100%", fontSize: 12 }} />
       {list.length > 0 && (
         // Risultati DENTRO il riquadro (Flora, 23/12/2026): sopra/sotto le
         // altre carte su telefono finivano dietro alle sezioni successive.
