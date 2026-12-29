@@ -75,7 +75,7 @@ export async function GET(request) {
       // Pushback / stun sui nemici (opzione "Effetti" dello Speed Tuner).
       hx: Array.isArray(m.hostile) && m.hostile.length ? m.hostile.map((h) => ({ k: h.kind, ab: h.absorb ? 1 : 0, p: h.pct ?? null, t: h.turns ?? null, c: h.chance, a: h.aoe ? 1 : 0, r: h.resist === false ? 0 : 1, q: h.cond ? 1 : 0, h: h.hits || 1, cd: h.cd ?? null })) : null,
       l: ls ? { amount: ls.amount, area: ls.area, element: ls.element || null } : null,
-      b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, dm: m.spdDmgMax ?? null, sa: m.selfAtb ?? null, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, bt: m.spdBuffTurns ?? null, or: m.atbOneRule ?? null, ...condOf(m),
+      b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, dm: m.spdDmgMax ?? null, sa: m.selfAtb ?? null, ev: m.spdEvent ?? null, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, bt: m.spdBuffTurns ?? null, or: m.atbOneRule ?? null, ...condOf(m),
     });
   }
   // Coppie collab <-> normale (Flora, 22/12/2026): le stesse dell'Admin che
