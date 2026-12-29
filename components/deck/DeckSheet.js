@@ -123,7 +123,7 @@ function DeckDetails({ deck, canManage, onAddAgainst, onRemoveAgainst, onRefresh
   return (
     <div>
       <div className="section-label">Squadra</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10, marginBottom: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 290px), 1fr))", gap: 10, marginBottom: 14 }}>
         {deck.units.slice(0, 3).map((u, i) => (
           <div key={i} style={{ background: "var(--bg-soft)", border: "1px solid var(--border-soft)", borderRadius: 10, padding: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>

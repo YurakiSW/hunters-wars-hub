@@ -142,7 +142,7 @@ function fmtVal(key, v) {
 // Pannello statistiche: nome e base in bianco, bonus colorato solo se richiesto.
 // mode "req": mostra i requisiti di `version`; mode "value": mostra `values`
 // (es. il runaggio trovato dal JSON) colorando come il requisito che rispetta.
-export function StatPanel({ reqUnit, version = "opt", base, values, renderInput, compact = false, extra }) {
+export function StatPanel({ reqUnit, version = "opt", base, values, renderInput, compact = false, extra, plainColor }) {
   const row = (key) => {
     const b = base?.[key] ?? DEFAULT_BASE[key] ?? null;
     const rq = reqFor(reqUnit, key, version);
@@ -154,7 +154,7 @@ export function StatPanel({ reqUnit, version = "opt", base, values, renderInput,
       if (r && v != null) {
         if (r.lvl === "red") color = v >= r.min ? C.red : "#8a8a8a";
         else color = v >= r.opt ? C.green : v >= r.acc ? C.yellow : "#ff8a8a";
-      } else color = "var(--text-muted)";
+      } else color = plainColor || "var(--text-muted)";
     } else if (rq) {
       bonus = b != null ? rq.value - b : rq.value;
       color = rq.color;
@@ -203,6 +203,31 @@ export function GamePanel({ title, titleColor, children, style }) {
     <div style={{ background: C.panel, border: `1.5px solid ${C.gold}`, borderRadius: 12, padding: "10px 12px 12px", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06), 0 4px 14px rgba(0,0,0,.35)", ...style }}>
       {title && <div style={{ textAlign: "center", fontWeight: 800, fontSize: 13.5, color: titleColor || C.gold, marginBottom: 8, letterSpacing: 0.3 }}>{title}</div>}
       {children}
+    </div>
+  );
+}
+
+// Artefatti e relic del deck, sempre sotto al runaggio (Flora, 29/12/2026).
+export function ArtifactsStrip({ u }) {
+  const left = u.artifactLeft || [], right = u.artifactRight || [];
+  if (!left.length && !right.length && !u.relicMainStat) return null;
+  const box = (title, main, list) => (
+    <div style={{ flex: "1 1 200px", minWidth: 0, background: "rgba(0,0,0,.22)", border: "1px solid rgba(211,169,79,.35)", borderRadius: 10, padding: "6px 10px" }}>
+      <div style={{ fontSize: 11.5, fontWeight: 800, color: C.gold, marginBottom: 2 }}>{title}{main ? <span style={{ color: "var(--text)", fontWeight: 700 }}> · {main}</span> : null}</div>
+      <ol style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: "var(--text-muted)" }}>
+        {list.map((a, i) => <li key={i}>{a}</li>)}
+      </ol>
+    </div>
+  );
+  return (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "stretch" }}>
+      {left.length > 0 && box("Artefatto Attributo", u.artifactLeftMainStat, left)}
+      {right.length > 0 && box("Artefatto Tipo", u.artifactRightMainStat, right)}
+      {u.relicMainStat && (
+        <div style={{ flex: "0 1 auto", background: "rgba(0,0,0,.22)", border: "1px solid rgba(211,169,79,.35)", borderRadius: 10, padding: "6px 10px", fontSize: 11.5 }}>
+          <span style={{ fontWeight: 800, color: C.gold }}>Relic</span> · {u.relicMainStat}
+        </div>
+      )}
     </div>
   );
 }
