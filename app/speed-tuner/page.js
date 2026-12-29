@@ -702,14 +702,17 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
   const small = { fontSize: 10, color: "var(--text-faint)" };
   return (
     <div style={{ marginTop: 4 }}>
+      {/* Solo quello che serve a QUESTO mostro (Flora, 29/12/2026): ACC se ha
+          effetti negativi o Despair, RES se gli avversari ne hanno. */}
+      {(() => { const myHx = (u.hostileAll || []).length > 0 || !!u.despair; const foeHx = foes.some((f) => (f.hostileAll || []).length > 0 || f.despair); return (myHx || foeHx) && (
       <div style={{ display: "flex", gap: 4 }}>
-        <label style={{ flex: 1, ...small, display: "flex", alignItems: "center", gap: 3 }}>ACC
+        {myHx && <label style={{ flex: 1, ...small, display: "flex", alignItems: "center", gap: 3 }}>ACC
           <input type="number" min={0} max={100} value={u.acc ?? ""} placeholder="0" onChange={(e) => onUnit({ acc: e.target.value })} style={{ width: "100%", padding: "1px 4px", fontSize: 11, height: 22 }} />
-        </label>
-        <label style={{ flex: 1, ...small, display: "flex", alignItems: "center", gap: 3 }}>RES
+        </label>}
+        {foeHx && <label style={{ flex: 1, ...small, display: "flex", alignItems: "center", gap: 3 }} title="Resistenza: conta solo contro gli effetti negativi degli avversari">RES
           <input type="number" min={0} max={100} value={u.res ?? ""} placeholder="100" onChange={(e) => onUnit({ res: e.target.value })} style={{ width: "100%", padding: "1px 4px", fontSize: 11, height: 22 }} />
-        </label>
-      </div>
+        </label>}
+      </div>); })()}
       {(() => {
         // Set Despair: lo accendi se il mostro lo monta (il tool non vede le rune).
         const tgtKey = u.despairTarget || foes[0]?.key || "";
@@ -720,7 +723,7 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
             <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
               <button onClick={() => onUnit({ despair: !u.despair })} style={{ ...chipStyle(!!u.despair, "var(--red)"), padding: "0 7px", fontSize: 10 }}
                 title="Set Despair: 25% di stun a ogni attacco (passa dalla resistenza). Accendilo se il mostro monta Despair: la timeline mostra lo stun se entra, a ogni suo turno.">Despair</button>
-              <span style={{ fontSize: 11, fontWeight: 700, color: p >= 0.6 ? "var(--green)" : p >= 0.3 ? "var(--gold)" : "var(--red)" }}>{Math.round(p * 100)}%</span>
+              {u.despair && <span style={{ fontSize: 11, fontWeight: 700, color: p >= 0.6 ? "var(--green)" : p >= 0.3 ? "var(--gold)" : "var(--red)" }}>{Math.round(p * 100)}%</span>}
             </div>
             {u.despair && foes.length > 0 && (
               <select value={tgtKey} onChange={(e) => onUnit({ despairTarget: e.target.value })} style={{ fontSize: 10, padding: "0 3px", width: "100%", marginTop: 2, height: 20 }}>
@@ -743,10 +746,10 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
                 title={`${h.kind === "stun" ? "Stun" : h.kind === "slow" ? "Slow (−30% di speed)" : h.absorb ? "Ruba barra (la toglie al nemico e la dà a te)" : "Pushback"}${h.aoe ? " a tutti i nemici" : ""} · probabilità della skill ${h.chance}%${h.hits > 1 ? ` × ${h.hits} colpi` : ""}${h.resist ? "" : " · ignora la resistenza"}${h.cond ? " · solo a una condizione" : ""}${h.cd ? ` · ricarica ${h.cd}` : ""}. Acceso = la timeline mostra cosa succede se entra.`}>
                 {label}{h.aoe ? " (tutti)" : ""}
               </button>
-              <span style={{ fontSize: 11, fontWeight: 700, color: p >= 0.6 ? "var(--green)" : p >= 0.3 ? "var(--gold)" : "var(--red)" }}>{Math.round(p * 100)}%</span>
+              {on && <span style={{ fontSize: 11, fontWeight: 700, color: p >= 0.6 ? "var(--green)" : p >= 0.3 ? "var(--gold)" : "var(--red)" }}>{Math.round(p * 100)}%</span>}
               {h.cond && <span style={small}>cond.</span>}
             </div>
-            {!h.aoe && foes.length > 0 && (
+            {on && !h.aoe && foes.length > 0 && (
               <select value={tgtKey} onChange={(e) => setArr("hxTarget", h.id, e.target.value)} style={{ fontSize: 10, padding: "0 3px", width: "100%", marginTop: 2, height: 20 }}>
                 {foes.map((f) => <option key={f.key} value={f.key}>bersaglio ({foeLabel}): {f.displayName || f.name}</option>)}
               </select>
@@ -783,6 +786,20 @@ function advPushOf(u) {
 
 function AdvancedRow({ u, enemies, onUnit }) {
   const ev = u.spdEvent;
+  // Solo gli eventi che il mostro ha nelle skill (Flora, 29/12/2026); "altro"
+  // apre tutto per chi vuole forzare un caso che il bestiario non riconosce.
+  const hasSpd = !!ev || u.advSpdOn;
+  const hasBar = (u.support?.selfAtbPct != null && u.support?.selfAtbCond) || u.advBarOn;
+  const hasPush = (u.hostileAll || []).some((h) => h.kind === "atb") || u.advPushOn;
+  const all = !!u.advAll;
+  if (!all && !hasSpd && !hasBar && !hasPush) {
+    return (
+      <div style={{ marginTop: 3, fontSize: 10, color: "var(--text-faint)" }}>
+        Nessun evento nelle sue skill.{" "}
+        <button onClick={() => onUnit({ advAll: true })} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 10, padding: 0, cursor: "pointer" }}>forza a mano</button>
+      </div>
+    );
+  }
   const unit = u.advSpdUnit || (ev && ev.flat != null && ev.pct == null ? "pt" : "%");
   const def = ev ? (unit === "pt" ? ev.flat : ev.pct) : null;
   const small = { fontSize: 10, color: "var(--text-faint)" };
@@ -790,7 +807,7 @@ function AdvancedRow({ u, enemies, onUnit }) {
   return (
     <div style={{ marginTop: 4, display: "grid", gap: 4 }}>
       {ev?.text && <div style={{ ...small, fontStyle: "italic", lineHeight: 1.3 }} title={ev.text}>“{ev.text.length > 110 ? ev.text.slice(0, 110) + "…" : ev.text}”</div>}
-      <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+      {(all || hasSpd) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ advSpdOn: !u.advSpdOn })} style={chipStyle(!!u.advSpdOn, BLUE)} title="Speed in più (o in meno) da un evento della battaglia: stato speciale, HP, debuff addosso…">Speed extra</button>
         <input type="number" value={u.advSpdVal ?? ""} placeholder={def != null ? String(def) : "0"} onChange={(e) => onUnit({ advSpdVal: e.target.value, advSpdOn: true })} style={inp} />
         <select value={unit} onChange={(e) => onUnit({ advSpdUnit: e.target.value })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", height: 22 }} title="% = sulla speed base, come le skill; punti = speed piatta">
@@ -798,14 +815,14 @@ function AdvancedRow({ u, enemies, onUnit }) {
         </select>
         <span style={small}>dal turno</span>
         <input type="number" min={1} value={u.advSpdFrom ?? ""} placeholder="1" onChange={(e) => onUnit({ advSpdFrom: e.target.value, advSpdOn: true })} style={{ ...inp, width: 36 }} title="Dal suo turno N in poi (1 = da subito)" />
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+      </div>}
+      {(all || hasBar) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ advBarOn: !u.advBarOn })} style={chipStyle(!!u.advBarOn, "var(--green)")} title="Barra in più a sé in un suo turno preciso: uccisione, critico, turno extra (100%)…">Barra a sé</button>
         <input type="number" value={u.advBarPct ?? ""} placeholder="100" title="Anche negativo: barra persa" onChange={(e) => onUnit({ advBarPct: e.target.value, advBarOn: true })} style={inp} />
         <span style={small}>% al turno</span>
         <input value={u.advBarAt ?? ""} placeholder="es. 1, 3" onChange={(e) => onUnit({ advBarAt: e.target.value, advBarOn: true })} style={{ ...inp, width: 60 }} title="Suoi turni in cui succede, separati da virgola" />
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+      </div>}
+      {(all || hasPush) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ advPushOn: !u.advPushOn })} style={chipStyle(!!u.advPushOn, "#c0392b")} title="Barra tolta al nemico in un suo turno preciso (pushback che scatta solo con un evento)">Toglie barra</button>
         <input type="number" min={0} value={u.advPushPct ?? ""} placeholder="%" onChange={(e) => onUnit({ advPushPct: e.target.value, advPushOn: true })} style={inp} />
         <select value={u.advPushTarget || ""} onChange={(e) => onUnit({ advPushTarget: e.target.value })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 110, height: 22 }}>
@@ -814,7 +831,8 @@ function AdvancedRow({ u, enemies, onUnit }) {
         </select>
         <span style={small}>al turno</span>
         <input value={u.advPushAt ?? ""} placeholder="es. 2" onChange={(e) => onUnit({ advPushAt: e.target.value, advPushOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui succede, separati da virgola" />
-      </div>
+      </div>}
+      {!all && <button onClick={() => onUnit({ advAll: true })} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 10, padding: 0, cursor: "pointer", textAlign: "left" }}>+ altri eventi a mano</button>}
     </div>
   );
 }

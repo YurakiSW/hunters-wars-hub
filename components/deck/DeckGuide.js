@@ -15,13 +15,31 @@ export function fallbackLook(u) {
   return { setsOpt: parseSets(u?.runes), main: parseMains(u?.stats) };
 }
 
-function VersionPanel({ title, color, reqUnit, version, base, u }) {
+function sheetOf(cs) {
+  if (!cs) return null;
+  const o = {
+    hp: cs.hp ?? cs.hpCombat, atk: cs.atk ?? cs.atkCombat, def: cs.def ?? cs.defCombat, spd: cs.spd ?? cs.spdCombat,
+    critRate: cs.critRate ?? cs.critRateCombat, critDmg: cs.critDmg ?? cs.critDmgCombat, resistance: cs.resistance ?? cs.resistanceCombat, accuracy: cs.accuracy ?? cs.accuracyCombat,
+  };
+  return o.hp != null || o.spd != null ? o : null;
+}
+
+// Su cosa si basa l'accettabile, detto in chiaro sotto il titolo.
+function accNote(deck, reqUnit) {
+  if (deck.req?.source === "manual") return "deciso dalla gilda";
+  if (reqUnit?.accBasis === "estimate") return "stima: 10% sotto l'ottimale (in Siege c'è una sola build vinta)";
+  if (reqUnit?.wins > 1) return `la build più bassa che ha vinto in Siege (${reqUnit.wins} build vinte)`;
+  return "la build più bassa che ha vinto in Siege";
+}
+
+function VersionPanel({ title, color, reqUnit, version, base, u, note }) {
   const sets = version === "acc" ? reqUnit?.setsAcc || reqUnit?.setsOpt : reqUnit?.setsOpt;
   const look = reqUnit || fallbackLook(u);
   const s = reqUnit ? sets : look.setsOpt;
   const pieces = setsPieces(s);
   return (
     <GamePanel title={title} titleColor={color} style={{ flex: "1 1 300px", minWidth: 0 }}>
+      {note && <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--text-faint)", marginTop: -5, marginBottom: 6 }}>{note}</div>}
       <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
         <StatPanel reqUnit={reqUnit} version={version} base={base} />
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, flex: "1 1 140px" }}>
@@ -41,19 +59,42 @@ export function MonsterGuide({ deck, i, idx }) {
   const u = deck.units[i];
   const reqUnit = unitReq(deck, i);
   const base = monsterOf(idx, u.name)?.maxStats || null;
+  const siege = sheetOf(u.combatStats);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <GameMonster name={u.name} lead={u.lead} idx={idx} size={46} />
         <div style={{ minWidth: 0 }}>
           <div className="f-display" style={{ fontSize: 16 }}>{u.name}</div>
-          {!reqUnit && <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Requisiti non ancora inseriti: si vedono solo set e main stat del deck.</div>}
+          {!reqUnit && <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Requisiti non ancora inseriti{siege ? ": qui sotto la build vinta in Siege." : ": si vedono solo set e main stat del deck."}</div>}
         </div>
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <VersionPanel title="Runaggio ottimale" color={C.green} reqUnit={reqUnit} version="opt" base={base} u={u} />
-        {reqUnit && <VersionPanel title="Runaggio accettabile" color={C.yellow} reqUnit={reqUnit} version="acc" base={base} u={u} />}
+        {reqUnit && <VersionPanel title="Runaggio ottimale" color={C.green} reqUnit={reqUnit} version="opt" base={base} u={u} note={deck.req?.source === "manual" ? "deciso dalla gilda" : "la build migliore che ha vinto in Siege"} />}
+        {reqUnit && <VersionPanel title="Runaggio accettabile" color={C.yellow} reqUnit={reqUnit} version="acc" base={base} u={u} note={accNote(deck, reqUnit)} />}
+        {siege && <SiegeBuildPanel u={u} reqUnit={reqUnit} base={base} stats={siege} owner={deck.logOwnerNickname} />}
+        {!reqUnit && !siege && <VersionPanel title="Runaggio" color={C.gold} reqUnit={null} version="opt" base={base} u={u} />}
       </div>
     </div>
+  );
+}
+
+// La build vera giocata in Siege (rune del replay), come nel deck di prima.
+function SiegeBuildPanel({ u, reqUnit, base, stats, owner }) {
+  const look = fallbackLook(u);
+  return (
+    <GamePanel title="Build vinta in Siege" titleColor={C.gold} style={{ flex: "1 1 300px", minWidth: 0 }}>
+      <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--text-faint)", marginTop: -5, marginBottom: 6 }}>{owner ? `quella di ${owner}, dal replay` : "dal replay"}</div>
+      <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+        <StatPanel reqUnit={reqUnit} base={base} values={stats} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, flex: "1 1 140px" }}>
+          <RuneHex runes={runesForSets(look.setsOpt, look.main)} size={150} />
+        </div>
+      </div>
+      <div style={{ marginTop: 8, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, flexWrap: "wrap", fontSize: 12 }}>
+        <span style={{ color: "var(--text-faint)", fontWeight: 700 }}>Set:</span>
+        <SetChip sets={look.setsOpt} size={18} />
+      </div>
+    </GamePanel>
   );
 }
