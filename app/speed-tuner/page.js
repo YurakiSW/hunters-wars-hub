@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
 import {
-  combatSpeed, speedBuffPct, liveSpeed, autoLead, leadFor, simulate, defIgnore,
+  combatSpeed, speedBuffPct, defBossOnlyFor, liveSpeed, autoLead, leadFor, simulate, defIgnore,
   isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance, defFullAtFor, spdDmgBonus } from "../../lib/speedTunerCalc";
 
 // SPEED TUNER (21/12/2026, Flora + Roberto). Impaginazione ispirata a SWCalc:
@@ -168,6 +168,8 @@ export default function SpeedTunerPage() {
         }
         : null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
         defFullAt: defFullAtFor(u.name),
+        defBossOnly: defBossOnlyFor(u.name),
+        dungeonMode: (state.mode || "siege") === "dungeon",
         spdDmgMax: m.dm || null,
       // Pushback / stun sui nemici: solo con l'opzione "Effetti" accesa, e
       // solo quelli attivati a mano sulla carta ("e se entra").
@@ -682,7 +684,9 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           </span>
         )}
       </div>
-      {(u.defIgnoreSpd || u.spdDmgMax) && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
+      {u.defIgnoreSpd && u.defBossOnly && !u.dungeonMode
+        ? <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)" }} title="Testo di gioco: ignora la DEF in proporzione alla differenza di speed nelle battaglie contro i boss">DEF ignorata solo contro i <b>boss</b>: la vedi in modalità Dungeon.</div>
+        : (u.defIgnoreSpd || u.spdDmgMax) && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
     </div>
   );
 }
