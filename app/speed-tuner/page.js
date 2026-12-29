@@ -275,11 +275,12 @@ export default function SpeedTunerPage() {
 
   const defTurns = useMemo(() => {
     const out = new Map();
-    const seg = sim.segments[0];
-    if (!seg) return out;
-    for (const [k, r] of seg.rows) {
-      const list = r.filter((c) => c.acted && c.defIgn).map((c) => ({ n: c.acted, ...c.defIgn }));
-      if (list.length) out.set(k, list);
+    // Tutte le ondate (dungeon/piani): il bersaglio può stare in un'ondata dopo la prima.
+    for (const seg of sim.segments || []) {
+      for (const [k, r] of seg.rows) {
+        const list = r.filter((c) => c.acted && c.defIgn).map((c) => ({ n: c.acted, ...c.defIgn }));
+        if (list.length && !out.has(k)) out.set(k, list);
+      }
     }
     return out;
   }, [sim]);
@@ -748,6 +749,9 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
   const target = u.defTargetSpeed !== "" && u.defTargetSpeed != null ? num(u.defTargetSpeed) : enemySpeed;
   const r = target != null && u.defIgnoreSpd ? defIgnore(mySpeed, target, u.defFullAt) : null;
   const dmg = target != null && u.spdDmgMax ? spdDmgBonus(mySpeed, target, u.spdDmgMax) : null;
+  // Speed buff a sé dopo ogni suo turno (Agrius, Roberto 29/12/2026): dal 2° turno è buffato.
+  const buffedMe = u.selfBuff && (u.selfBuff.cd ?? 1) <= 1 ? mySpeed * (1 + speedBuffPct(u.eff) / 100) : null;
+  const rb = r && buffedMe != null ? defIgnore(buffedMe, target, u.defFullAt) : null;
   const defMap = useContext(DefCtx);
   const turns = u.defIgnoreSpd ? defMap.get(u.key) : null;
   return (
@@ -774,7 +778,12 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
             </details>
           )}
         </div>
-      ) : r && <div>Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>}
+      ) : r && (
+        <>
+          <div>{u.selfBuff ? "1° turno: " : ""}Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>
+          {rb && <div title="Si mette da solo lo speed buff dopo il suo turno: dal 2° turno attacca buffato.">Dal 2° turno (speed buff a sé, {fmt(buffedMe)}): <strong>{fmt(rb.pct)}%</strong></div>}
+        </>
+      )}
       {dmg && <div title="Stima della community: +50% di danno ogni 25 di speed in più del nemico. Da verificare in gioco.">Danno <strong>+{fmt(dmg.pct)}%</strong> · massimo (+{dmg.max}%) con {dmg.needed} <span style={{ color: "var(--text-faint)" }}>(stima)</span></div>}
       {u.defIgnoreSpd && <div style={{ color: "var(--text-faint)", fontSize: 9 }}>100% della DEF con +{u.defFullAt || 126} di speed sul bersaglio</div>}
     </div>
