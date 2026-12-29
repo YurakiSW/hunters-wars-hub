@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { flagsFromSkill, mergeFlags } from "../../../../lib/skillFlags";
 import { setDungeonsForSpeedTuner, setEffectIcons, setSkillAudit } from "../../../../lib/speedTunerData";
 import { auditSkill, worst } from "../../../../lib/skillAudit";
+import { setSkillRaw } from "../../../../lib/speedTunerData";
 import { redis } from "../../../../lib/redis";
 
 export const maxDuration = 300;
@@ -519,6 +520,16 @@ export async function syncMonstersFromSwarfarm() {
         if (w !== "ok") list.push({ n: m.name, i: m.iconUrl || null, w, s: sents.filter((x) => x.s !== "ok") });
       }
       await setSkillAudit({ at: Date.now(), counts, list });
+      // Testi interi di tutti i mostri (solo skill con barra/speed), per il ricontrollo completo.
+      try {
+        const raw = [];
+        for (const m of finalList) {
+          const e = extraByComId.get(m.com2usId);
+          const d = (e?.skillIds || []).map((id) => skillFlags.desc?.get(id)).filter((x) => x && /Attack Bar|Attack Speed/i.test(x));
+          if (d.length) raw.push({ n: m.name, c: m.com2usId ?? null, s: d });
+        }
+        await setSkillRaw({ at: Date.now(), monsters: raw });
+      } catch { /* solo controllo */ }
       auditResult = { ok: true, ...counts };
     }
   } catch { /* solo controllo */ }

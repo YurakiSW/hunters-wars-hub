@@ -520,6 +520,7 @@ function SkillAudit() {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
             <button type="button" className="btn btn-ghost" onClick={() => setOpen((v) => !v)}>{open ? "Chiudi lista" : "Apri lista"}</button>
             <button type="button" className="btn btn-ghost" onClick={() => { const b = new Blob([JSON.stringify(d, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "controllo-skill.json"; a.click(); }}>⬇ Scarica (.json)</button>
+            <a className="btn btn-ghost" href="/api/admin/skill-audit?full=1" download="skill-tutti-i-mostri.json">⬇ Skill di tutti i mostri (.json)</a>
           </div>
           {open && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca mostro o parola della skill…" style={{ width: "100%", maxWidth: 360, marginBottom: 10 }} />}
           {open && <div style={{ display: "grid", gap: 8 }}>

@@ -797,6 +797,13 @@ function advBarOf(u) {
 }
 
 function advAllyOf(u, m) {
+  // Solo "a un alleato" a condizione (es. barra piena a un alleato se uccide).
+  if (!(m?.a > 0 && m?.ax) && m?.o > 0 && m?.ox) {
+    const pct = u.advAllyPct !== "" && u.advAllyPct != null ? Number(u.advAllyPct) : m.o;
+    const at = String(u.advAllyAt || "").split(/[^\d]+/).map(Number).filter((x) => x >= 1);
+    if (!pct || !at.length) return null;
+    return at.slice(0, 10).map((x) => ({ at: x, pct, one: true, target: u.advAllyTarget || null }));
+  }
   const step = m?.a > 0 ? m.a : 15;
   const n = Number(u.advAllyN || 1);
   const pct = u.advAllyPct !== "" && u.advAllyPct != null ? Number(u.advAllyPct) : step * n;
@@ -822,7 +829,8 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
   const all = !!u.advAll;
   const hasFp = !!u.support?.fastPace;
   // Barra agli alleati solo a condizione (Mihyang: +15% per buff tolto).
-  const hasAlly = (u.support?.atbAllPct != null && u.support?.atbAllCond) || u.advAllyOn;
+  const oneOnly = !u.support?.atbAllCond && u.support?.atbOnePct != null && u.support?.atbOneCond;
+  const hasAlly = (u.support?.atbAllPct != null && u.support?.atbAllCond) || oneOnly || u.advAllyOn;
   const allyStep = u.support?.atbAllPct || 15;
   const hasReset = !!u.support?.resetHas;
   if (!all && !hasSpd && !hasBar && !hasPush && !hasFp && !hasReset && !hasAlly) {
@@ -872,7 +880,10 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
             {[1, 2, 3].map((n) => <option key={n} value={n}>{n} buff = +{allyStep * n}%</option>)}
           </select>
         </>}
-        {!u.support?.atbAllCond && <input type="number" value={u.advAllyPct ?? ""} placeholder="%" onChange={(e) => onUnit({ advAllyPct: e.target.value, advAllyOn: true })} style={inp} />}
+        {!u.support?.atbAllCond && <input type="number" value={u.advAllyPct ?? ""} placeholder={oneOnly ? String(u.support.atbOnePct) : "%"} onChange={(e) => onUnit({ advAllyPct: e.target.value, advAllyOn: true })} style={inp} />}
+        {oneOnly && <select value={u.advAllyTarget || ""} onChange={(e) => onUnit({ advAllyTarget: e.target.value, advAllyOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 110, height: 22 }}>
+          {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>a {x.displayName || x.name}</option>)}
+        </select>}
         <span style={small}>al turno</span>
         <input value={u.advAllyAt ?? ""} placeholder="es. 1" onChange={(e) => onUnit({ advAllyAt: e.target.value, advAllyOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui succede, separati da virgola" />
       </div>}
