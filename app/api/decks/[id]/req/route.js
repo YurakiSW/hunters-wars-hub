@@ -19,7 +19,7 @@ function clean(req) {
         const r = u.stats?.[k];
         if (!r) continue;
         const locked = r.locked ? { locked: true } : {};
-        if (r.lvl === "red" && num(r.min) != null) stats[k] = { lvl: "red", min: num(r.min), ...locked };
+        if (r.lvl === "red" && num(r.min) != null) stats[k] = { lvl: "red", min: num(r.min), ...(num(r.sug) != null && num(r.sug) > num(r.min) ? { sug: num(r.sug) } : {}), ...locked };
         if (r.lvl === "range" && num(r.opt) != null) {
           const opt = num(r.opt), acc = num(r.acc) ?? opt;
           stats[k] = { lvl: "range", opt: Math.max(opt, acc), acc: Math.min(opt, acc), ...locked };

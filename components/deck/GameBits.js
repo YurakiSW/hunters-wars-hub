@@ -165,9 +165,12 @@ export function StatPanel({ reqUnit, version = "opt", base, values, renderInput,
         <span style={{ fontSize: compact ? 11 : 12.5, color: C.white, fontWeight: 600, whiteSpace: "nowrap" }}>{STAT_LABEL[key]}</span>
         <span style={{ fontSize: compact ? 11.5 : 13, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 5, fontVariantNumeric: "tabular-nums" }}>
           <span style={{ color: C.white, minWidth: compact ? 34 : 46, textAlign: "right" }}>{b != null ? fmtVal(key, b) : ""}</span>
-          {renderInput ? renderInput(key, rq) : showBonus && bonus != null && (
+          {renderInput ? renderInput(key, rq) : showBonus && bonus != null && (<>
             <span style={{ color, fontWeight: 800 }}>{b != null ? (bonus >= 0 ? "+" : "−") : ""}{fmtVal(key, Math.abs(bonus))}{!values && reqUnit?.stats?.[key]?.locked ? <span title="Soglia decisa a mano dalla gilda" style={{ fontSize: "0.75em", marginLeft: 3 }}>🔒</span> : null}</span>
-          )}
+            {!values && rq?.kind === "red" && reqUnit?.stats?.[key]?.sug != null && version === "opt" && (
+              <span title="Suggerita: quella della build migliore. Il minimo in rosso è obbligatorio." style={{ color: C.green, fontWeight: 700, fontSize: "0.9em" }}>→ {b != null ? "+" : ""}{fmtVal(key, b != null ? reqUnit.stats[key].sug - b : reqUnit.stats[key].sug)}</span>
+            )}
+          </>)}
         </span>
       </div>
     );

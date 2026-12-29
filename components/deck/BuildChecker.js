@@ -31,7 +31,7 @@ export function ScoreGauge({ score, status, size = 120 }) {
 // Barra con due tacche (gialla = accettabile, verde = ottimale) e il segno del giocatore.
 // Le rosse hanno una tacca sola: raggiunta o no.
 export function StatBar({ label, v, red, acc, opt, pct }) {
-  const top = Math.max(red ?? opt ?? 0, v ?? 0) * 1.15 || 1;
+  const top = Math.max(red ?? 0, opt ?? 0, v ?? 0) * 1.15 || 1;
   const lo = Math.min(...[red, acc, v].filter((x) => x != null)) * 0.8;
   const pos = (x) => `${Math.max(0, Math.min(100, ((x - lo) / (top - lo)) * 100))}%`;
   const ok = red != null ? v >= red : v >= opt ? "opt" : v >= acc ? "acc" : false;
@@ -59,7 +59,7 @@ export function UnitBars({ reqUnit, ev }) {
     const r = reqUnit.stats?.[k];
     if (!r) continue;
     const s = ev.stats[k] || {};
-    rows.push(<StatBar key={k} label={STAT_LABEL[k]} v={s.v} red={r.lvl === "red" ? r.min : null} acc={r.lvl === "range" ? r.acc : null} opt={r.lvl === "range" ? r.opt : null} pct={STAT_PCT[k]} />);
+    rows.push(<StatBar key={k} label={STAT_LABEL[k]} v={s.v} red={r.lvl === "red" ? r.min : null} acc={r.lvl === "range" ? r.acc : null} opt={r.lvl === "range" ? r.opt : r.sug ?? null} pct={STAT_PCT[k]} />);
   }
   if (ev.tank) rows.push(<StatBar key="tank" label="HP effettivi" v={ev.tank.me} acc={ev.tank.acc} opt={ev.tank.opt} />);
   return <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>{rows}</div>;

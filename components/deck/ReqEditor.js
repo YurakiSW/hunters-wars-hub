@@ -138,6 +138,7 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
                     {lvl && (
                       <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap", marginTop: 4, paddingLeft: 12 }}>
                         {lvl === "red" && field("min", C.red, "minimo")}
+                        {lvl === "red" && field("sug", C.green, "suggerita")}
                         {lvl === "range" && field("opt", C.green, "ottimale")}
                         {lvl === "range" && field("acc", C.yellow, "accettabile")}
                       </div>
