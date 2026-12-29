@@ -176,10 +176,10 @@ export function StatPanel({ reqUnit, version = "opt", base, values, renderInput,
     }
     const showBonus = values ? values[key] != null && (bonus == null || Math.round(bonus) !== 0 || !!reqUnit?.stats?.[key]) : !!rq;
     return (
-      <div key={key} style={{ display: "grid", gridTemplateColumns: compact ? "62px 1fr" : "74px 1fr", alignItems: "center", gap: 4, minHeight: compact ? 18 : 22 }}>
+      <div key={key} style={{ display: "grid", gridTemplateColumns: compact ? "60px 1fr" : "74px 1fr", alignItems: "center", gap: 4, minHeight: compact ? 18 : 22 }}>
         <span style={{ fontSize: compact ? 11 : 12.5, color: C.white, fontWeight: 600, whiteSpace: "nowrap" }}>{STAT_LABEL[key]}</span>
         <span style={{ fontSize: compact ? 11.5 : 13, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 5, fontVariantNumeric: "tabular-nums" }}>
-          <span style={{ color: C.white, minWidth: compact ? 38 : 46, textAlign: "right" }}>{b != null ? fmtVal(key, b) : ""}</span>
+          <span style={{ color: C.white, minWidth: compact ? 34 : 46, textAlign: "right" }}>{b != null ? fmtVal(key, b) : ""}</span>
           {renderInput ? renderInput(key, rq) : showBonus && bonus != null && (
             <span style={{ color, fontWeight: 800 }}>{b != null ? (bonus >= 0 ? "+" : "−") : ""}{fmtVal(key, Math.abs(bonus))}</span>
           )}
@@ -188,7 +188,7 @@ export function StatPanel({ reqUnit, version = "opt", base, values, renderInput,
     );
   };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 1 : 2, minWidth: compact ? 150 : 170 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 1 : 2, minWidth: compact ? 0 : 170, flex: compact ? "1 1 auto" : undefined }}>
       {STAT_GROUP_1.map(row)}
       <div style={{ height: compact ? 5 : 8 }} />
       {STAT_GROUP_2.map(row)}

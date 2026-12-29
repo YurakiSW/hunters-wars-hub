@@ -2,6 +2,19 @@
 // Parte 1 del brief: guida visiva. Per ogni mostro, runaggio ottimale e
 // accettabile affiancati (uno sotto l'altro sul telefono), statistiche a
 // sinistra e 6 rune a destra, come nel pannello del gioco.
+import { useEffect, useState } from "react";
+
+// Sul telefono statistiche e rune restano affiancate, più piccole.
+function useNarrow() {
+  const [n, setN] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 560px)");
+    const f = () => setN(mq.matches);
+    f(); mq.addEventListener?.("change", f);
+    return () => mq.removeEventListener?.("change", f);
+  }, []);
+  return n;
+}
 import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, runesForSets, monsterOf, C } from "./GameBits";
 import { parseSets, parseMains, setsPieces } from "../../lib/presetReq";
 
@@ -33,6 +46,7 @@ function accNote(deck, reqUnit) {
 }
 
 function VersionPanel({ title, color, reqUnit, version, base, u, note }) {
+  const narrow = useNarrow();
   const sets = version === "acc" ? reqUnit?.setsAcc || reqUnit?.setsOpt : reqUnit?.setsOpt;
   const look = reqUnit || fallbackLook(u);
   const s = reqUnit ? sets : look.setsOpt;
@@ -40,10 +54,10 @@ function VersionPanel({ title, color, reqUnit, version, base, u, note }) {
   return (
     <GamePanel title={title} titleColor={color} style={{ flex: "1 1 300px", minWidth: 0 }}>
       {note && <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--text-faint)", marginTop: -5, marginBottom: 6 }}>{note}</div>}
-      <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
-        <StatPanel reqUnit={reqUnit} version={version} base={base} />
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, flex: "1 1 140px" }}>
-          <RuneHex runes={runesForSets(s, look.main)} size={150} />
+      <div style={{ display: "flex", gap: narrow ? 4 : 10, alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap" }}>
+        <StatPanel reqUnit={reqUnit} version={version} base={base} compact={narrow} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, flex: narrow ? "0 0 auto" : "1 1 140px" }}>
+          <RuneHex runes={runesForSets(s, look.main)} size={narrow ? 118 : 150} />
         </div>
       </div>
       <div style={{ marginTop: 8, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, flexWrap: "wrap", fontSize: 12 }}>
@@ -60,6 +74,8 @@ export function MonsterGuide({ deck, i, idx }) {
   const reqUnit = unitReq(deck, i);
   const base = monsterOf(idx, u.name)?.maxStats || null;
   const siege = sheetOf(u.combatStats);
+  const [showAcc, setShowAcc] = useState(false);
+  const [showSiege, setShowSiege] = useState(false);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -71,24 +87,32 @@ export function MonsterGuide({ deck, i, idx }) {
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         {reqUnit && <VersionPanel title="Runaggio ottimale" color={C.green} reqUnit={reqUnit} version="opt" base={base} u={u} note={deck.req?.source === "manual" ? "deciso dalla gilda" : "la build migliore che ha vinto in Siege"} />}
-        {reqUnit && <VersionPanel title="Runaggio accettabile" color={C.yellow} reqUnit={reqUnit} version="acc" base={base} u={u} note={accNote(deck, reqUnit)} />}
-        {siege && <SiegeBuildPanel u={u} reqUnit={reqUnit} base={base} stats={siege} owner={deck.logOwnerNickname} />}
+        {reqUnit && showAcc && <VersionPanel title="Runaggio accettabile" color={C.yellow} reqUnit={reqUnit} version="acc" base={base} u={u} note={accNote(deck, reqUnit)} />}
+        {siege && (showSiege || !reqUnit) && <SiegeBuildPanel u={u} reqUnit={reqUnit} base={base} stats={siege} owner={deck.logOwnerNickname} />}
         {!reqUnit && !siege && <VersionPanel title="Runaggio" color={C.gold} reqUnit={null} version="opt" base={base} u={u} />}
       </div>
+      {/* Accettabile e build della Siege a scomparsa: la scheda resta corta (Flora, 29/12/2026). */}
+      {reqUnit && (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button onClick={() => setShowAcc((v) => !v)} style={toggleBtn(showAcc, C.yellow)}>{showAcc ? "▾" : "▸"} Runaggio accettabile</button>
+          {siege && <button onClick={() => setShowSiege((v) => !v)} style={toggleBtn(showSiege, C.gold)}>{showSiege ? "▾" : "▸"} Build vinta in Siege</button>}
+        </div>
+      )}
     </div>
   );
 }
 
 // La build vera giocata in Siege (rune del replay), come nel deck di prima.
 function SiegeBuildPanel({ u, reqUnit, base, stats, owner }) {
+  const narrow = useNarrow();
   const look = fallbackLook(u);
   return (
     <GamePanel title="Build vinta in Siege" titleColor={C.gold} style={{ flex: "1 1 300px", minWidth: 0 }}>
       <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--text-faint)", marginTop: -5, marginBottom: 6 }}>{owner ? `quella di ${owner}, dal replay` : "dal replay"}</div>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
-        <StatPanel reqUnit={reqUnit} base={base} values={stats} />
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, flex: "1 1 140px" }}>
-          <RuneHex runes={runesForSets(look.setsOpt, look.main)} size={150} />
+      <div style={{ display: "flex", gap: narrow ? 4 : 10, alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap" }}>
+        <StatPanel reqUnit={reqUnit} base={base} values={stats} compact={narrow} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, flex: narrow ? "0 0 auto" : "1 1 140px" }}>
+          <RuneHex runes={runesForSets(look.setsOpt, look.main)} size={narrow ? 118 : 150} />
         </div>
       </div>
       <div style={{ marginTop: 8, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, flexWrap: "wrap", fontSize: 12 }}>
@@ -97,4 +121,8 @@ function SiegeBuildPanel({ u, reqUnit, base, stats, owner }) {
       </div>
     </GamePanel>
   );
+}
+
+function toggleBtn(on, color) {
+  return { background: on ? "rgba(255,255,255,.06)" : "transparent", border: `1px solid ${color}`, color, borderRadius: 999, padding: "4px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" };
 }
