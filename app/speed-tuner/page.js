@@ -186,6 +186,7 @@ export default function SpeedTunerPage() {
       spdEvent: m.ev || null,
       advSpd: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advSpdOn ? advSpdOf(u, m.ev) : null,
       advBar: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advBarOn ? advBarOf(u) : null,
+      advAlly: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advAllyOn ? advAllyOf(u, m) : null,
       advPush: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advPushOn ? advPushOf(u) : null,
       fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
       teamSize: teamUnits.length,
@@ -795,6 +796,15 @@ function advBarOf(u) {
   return at.slice(0, 10).map((n) => ({ at: n, pct }));
 }
 
+function advAllyOf(u, m) {
+  const step = m?.a > 0 ? m.a : 15;
+  const n = Number(u.advAllyN || 1);
+  const pct = u.advAllyPct !== "" && u.advAllyPct != null ? Number(u.advAllyPct) : step * n;
+  const at = String(u.advAllyAt || "").split(/[^\d]+/).map(Number).filter((x) => x >= 1);
+  if (!pct || !at.length) return null;
+  return at.slice(0, 10).map((x) => ({ at: x, pct }));
+}
+
 function advPushOf(u) {
   const pct = Number(u.advPushPct || 0);
   const at = String(u.advPushAt || "").split(/[^\d]+/).map(Number).filter((n) => n >= 1);
@@ -811,11 +821,14 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
   const hasPush = (u.hostileAll || []).some((h) => h.kind === "atb") || u.advPushOn;
   const all = !!u.advAll;
   const hasFp = !!u.support?.fastPace;
+  // Barra agli alleati solo a condizione (Mihyang: +15% per buff tolto).
+  const hasAlly = (u.support?.atbAllPct != null && u.support?.atbAllCond) || u.advAllyOn;
+  const allyStep = u.support?.atbAllPct || 15;
   const hasReset = !!u.support?.resetHas;
-  if (!all && !hasSpd && !hasBar && !hasPush && !hasFp && !hasReset) {
+  if (!all && !hasSpd && !hasBar && !hasPush && !hasFp && !hasReset && !hasAlly) {
     return (
       <div style={{ marginTop: 3, fontSize: 10, color: "var(--text-faint)" }}>
-        Nessun evento nelle sue skill.{" "}
+        Nessun evento che cambia barra o speed nelle sue skill.{" "}
         <button onClick={() => onUnit({ advAll: true })} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 10, padding: 0, cursor: "pointer" }}>forza a mano</button>
       </div>
     );
@@ -851,6 +864,17 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
         </select>
         <span style={small}>al turno</span>
         <input value={u.advPushAt ?? ""} placeholder="es. 2" onChange={(e) => onUnit({ advPushAt: e.target.value, advPushOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui succede, separati da virgola" />
+      </div>}
+      {(all || hasAlly) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+        <button onClick={() => onUnit({ advAllyOn: !u.advAllyOn })} style={chipStyle(!!u.advAllyOn, "var(--gold)")} title={`Barra a tutti gli alleati in un suo turno preciso. Per Mihyang: +${allyStep}% per ogni buff tolto con Blade Fan (da 1 a 3)`}>Barra agli alleati</button>
+        {u.support?.atbAllCond && <>
+          <select value={u.advAllyN || 1} onChange={(e) => onUnit({ advAllyN: Number(e.target.value), advAllyPct: "", advAllyOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", height: 22 }} title="Quanti buff toglie">
+            {[1, 2, 3].map((n) => <option key={n} value={n}>{n} buff = +{allyStep * n}%</option>)}
+          </select>
+        </>}
+        {!u.support?.atbAllCond && <input type="number" value={u.advAllyPct ?? ""} placeholder="%" onChange={(e) => onUnit({ advAllyPct: e.target.value, advAllyOn: true })} style={inp} />}
+        <span style={small}>al turno</span>
+        <input value={u.advAllyAt ?? ""} placeholder="es. 1" onChange={(e) => onUnit({ advAllyAt: e.target.value, advAllyOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui succede, separati da virgola" />
       </div>}
       {hasReset && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ resetOn: !u.resetOn })} style={chipStyle(!!u.resetOn, "var(--gold)")} title="Illusion of Time (S3 di Jamire): azzera le ricariche di tutti gli alleati, così rifanno subito le skill (es. Fast Pace di Homunculus)">Reset ricariche</button>
