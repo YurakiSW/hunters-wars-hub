@@ -146,7 +146,17 @@ export default function JsonOptimizer({ deck, idx }) {
         if (pair) for (const nm of [pair.canonical, ...pair.alts]) { const mm = monsterOf(idx, nm); if (mm?.com2usId != null) ids.add(mm.com2usId); }
         idsByName.set(n, [...ids]);
       }
-      const out = optimizeDeck({ deckUnits: deck.units.slice(0, 3), req: deck.req, acct, idsByName, normalize: normalizeMonsterName, excludeSiegeDef: exclude });
+      // ordine dei turni del deck e leader skill di SPD (Siege: area Guild/General)
+      const three = deck.units.slice(0, 3);
+      const order = (deck.turnOrder || []).map((n) => three.findIndex((u) => normalizeMonsterName(u.name) === normalizeMonsterName(n))).filter((i) => i >= 0);
+      const leader = three.find((u) => u.lead) || three[0];
+      const ls = monsterOf(idx, leader?.name)?.leaderSkill;
+      const leadSpd = three.map((u) => {
+        if (!ls || ls.attribute !== "Attack Speed" || !["Guild", "General"].includes(ls.area)) return 0;
+        if (ls.element && String(ls.element).toLowerCase() !== String(monsterOf(idx, u.name)?.element || "").toLowerCase()) return 0;
+        return Number(ls.amount) || 0;
+      });
+      const out = optimizeDeck({ deckUnits: three, req: deck.req, acct, idsByName, normalize: normalizeMonsterName, excludeSiegeDef: exclude, turnOrder: order.length === 3 ? order : null, leadSpd });
       if (out.status === "ok") {
         const team = evaluateTeam(deck.req, out.units.map((u) => ({ sets: u.sets, stats: u.stats || {} })), out.units.map((u) => u.name));
         setRes({ ...out, team });
@@ -190,6 +200,23 @@ export default function JsonOptimizer({ deck, idx }) {
       {res?.status === "ok" && (
         <>
           <TeamResult deck={deck} team={res.team} idx={idx} title={verdict} />
+          {res.orderInfo && (
+            <GamePanel>
+              <div style={{ fontSize: 12, color: "var(--text-faint)", marginBottom: 6 }}>Ordine dei turni (SPD in battaglia, con torre e leader)</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {res.orderInfo.order.map((k, j) => (
+                  <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    {j > 0 && <span style={{ color: "var(--text-faint)" }}>›</span>}
+                    <GameMonster name={res.units[k].name} lead={deck.units[k].lead} idx={idx} size={30} />
+                    <b style={{ color: C.red }}>{res.orderInfo.combat[k]}</b>
+                  </span>
+                ))}
+                <span style={{ marginLeft: "auto", fontSize: 12, fontWeight: 700, color: res.orderInfo.ok ? C.green : C.red }}>
+                  {res.orderInfo.ok ? "✓ turni accordati" : "✗ con le tue rune l'ordine dei turni non torna"}
+                </span>
+              </div>
+            </GamePanel>
+          )}
           {res.units.map((u, i) => {
             const ru = deck.req.units?.[i];
             const ev = res.team.units[i];
