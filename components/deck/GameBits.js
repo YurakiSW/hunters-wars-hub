@@ -48,29 +48,14 @@ export function monsterOf(idx, name) {
   return idx.byName.get(n) || idx.byName.get(normalizeMonsterName(String(name).replace(/ \(ID \d+\)$/, ""))) || null;
 }
 
-const ELEMENT_ICON = { fire: "/game/fire.png", water: "/game/water.png", wind: "/game/wind.png", light: "/game/light.png", dark: "/game/dark.png" };
 
 // Icona del mostro come nella schermata di gioco: cornice dorata, 6 stelle,
 // attributo in alto a sinistra, LEAD sul leader.
-export function GameMonster({ name, size = 64, lead = false, idx, showName = false, dim = false }) {
-  const m = monsterOf(idx, name);
-  const el = String(m?.element || "").toLowerCase();
-  const star = m?.awaken >= 2 ? "/game/star-awakened2.png" : "/game/star-awakened.png";
-  const starSize = Math.max(7, Math.round(size * 0.15));
+export function GameMonster({ name, size = 64, lead = false, showName = false, dim = false }) {
+  // La cornice ora la disegna MonsterCrest su tutto il sito: qui solo il nome sotto.
   return (
     <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 3, width: size + 6, opacity: dim ? 0.45 : 1 }} title={name}>
-      <div style={{ position: "relative", width: size + 6, height: size + 6, padding: 3, borderRadius: Math.round(size * 0.16), background: lead ? "linear-gradient(135deg,#ffe08a,#b8862e 55%,#ffe7a3)" : "linear-gradient(135deg,#8b7aa8,#463a5c 55%,#a796c4)", boxShadow: lead ? "0 0 0 1px #3d2f14, 0 2px 8px rgba(211,169,79,.35)" : "0 0 0 1px #1a1424" }}>
-        <MonsterCrest name={name} size={size} square />
-        <div style={{ position: "absolute", top: 1, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 0, pointerEvents: "none" }}>
-          {Array.from({ length: 6 }).map((_, i) => <img key={i} src={star} alt="" style={{ width: starSize, height: starSize, marginLeft: i ? -Math.round(starSize * 0.22) : 0, filter: "drop-shadow(0 1px 1px rgba(0,0,0,.8))" }} />)}
-        </div>
-        {ELEMENT_ICON[el] && (
-          <img src={ELEMENT_ICON[el]} alt={el} style={{ position: "absolute", left: -2, bottom: -2, width: Math.round(size * 0.32), height: Math.round(size * 0.32), filter: "drop-shadow(0 1px 2px rgba(0,0,0,.8))" }} />
-        )}
-        {lead && (
-          <span style={{ position: "absolute", top: -9, right: -8, background: "linear-gradient(180deg,#ffe08a,#c08a2a)", color: "#2a1a05", fontWeight: 900, fontSize: Math.max(8, Math.round(size * 0.15)), letterSpacing: 0.5, padding: "1px 4px", borderRadius: 4, border: "1px solid #3d2f14", boxShadow: "0 1px 3px rgba(0,0,0,.6)" }}>LEAD</span>
-        )}
-      </div>
+      <MonsterCrest name={name} size={size + 6} lead={lead} />
       {showName && <span style={{ fontSize: Math.max(10, Math.round(size * 0.18)), fontWeight: 700, textAlign: "center", lineHeight: 1.15, maxWidth: size + 20, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{name}</span>}
     </div>
   );

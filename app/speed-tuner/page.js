@@ -463,7 +463,7 @@ export default function SpeedTunerPage() {
                     {list.map((u) => (
                       <div key={u.key} style={{ border: `1px solid ${t.color}`, borderRadius: 7, padding: 5, background: "var(--bg-soft)" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                          <Icon src={u.icon} src2={u.icon2} name={u.displayName} size={18} />
+                          <Icon src={u.icon} src2={u.icon2} name={u.displayName} el={u.element} size={18} />
                           <span style={{ fontSize: 11, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.displayName}</span>
                         </div>
                         <EffectsRow u={u} enemies={computed[enemyOf(t.id)]} foeLabel={t.id === "green" ? "Red" : "Green"} onUnit={(p) => setUnit(t.id, u.key, p)} />
@@ -525,25 +525,41 @@ function Field({ label, w, children }) {
   );
 }
 
-function Icon({ src, src2, name, size = 34 }) {
+// Cornice "come in gioco" anche qui (Flora, 29/12/2026): stessa di MonsterCrest,
+// dentro la dimensione già decisa.
+const EL_ICON = { fire: "/game/fire.png", water: "/game/water.png", wind: "/game/wind.png", light: "/game/light.png", dark: "/game/dark.png" };
+function Icon({ src, src2, name, size = 34, el, lead = false }) {
   const [bad, setBad] = useState(false);
-  // Collab + versione normale: icona mezza e mezza, come nei counter.
+  const pad = Math.max(2, Math.round(size * 0.05));
+  const inner = size - pad * 2;
+  const radius = Math.max(5, Math.round(size * 0.17));
+  const e = EL_ICON[String(el || "").toLowerCase()];
+  const starSize = Math.max(6, Math.round(size * 0.14));
+  let pic;
   if (src && src2) {
-    return (
-      <span title={name} style={{ width: size, height: size, borderRadius: 6, overflow: "hidden", display: "inline-flex", flexShrink: 0 }}>
-        <img src={src} alt="" width={size} height={size} style={{ width: size / 2, height: size, objectFit: "cover", objectPosition: "left" }} />
-        <img src={src2} alt="" width={size} height={size} style={{ width: size / 2, height: size, objectFit: "cover", objectPosition: "right" }} />
+    pic = (
+      <span style={{ width: inner, height: inner, display: "inline-flex" }}>
+        <img src={src} alt="" style={{ width: inner / 2, height: inner, objectFit: "cover", objectPosition: "left" }} />
+        <img src={src2} alt="" style={{ width: inner / 2, height: inner, objectFit: "cover", objectPosition: "right" }} />
       </span>
     );
+  } else if (!src || bad) {
+    pic = <span style={{ width: inner, height: inner, background: "var(--surface-hover)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: Math.max(8, inner * 0.34), fontWeight: 700 }}>{String(name || "?").slice(0, 2)}</span>;
+  } else {
+    pic = <img src={src} alt={name} width={inner} height={inner} onError={() => setBad(true)} style={{ display: "block" }} />;
   }
-  if (!src || bad) {
-    return (
-      <span style={{ width: size, height: size, borderRadius: 6, background: "var(--surface-hover)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
-        {String(name || "?").slice(0, 2)}
-      </span>
-    );
-  }
-  return <img src={src} alt={name} width={size} height={size} onError={() => setBad(true)} style={{ borderRadius: 6, flexShrink: 0 }} />;
+  return (
+    <span title={name} style={{ position: "relative", width: size, height: size, padding: pad, boxSizing: "border-box", borderRadius: radius, flexShrink: 0, display: "inline-flex",
+      background: lead ? "linear-gradient(135deg,#ffe08a,#b8862e 55%,#ffe7a3)" : "linear-gradient(135deg,#8b7aa8,#463a5c 55%,#a796c4)", boxShadow: "0 0 0 1px #1a1424" }}>
+      <span style={{ width: inner, height: inner, borderRadius: Math.max(3, radius - pad), overflow: "hidden", display: "inline-flex" }}>{pic}</span>
+      {size >= 30 && (
+        <span style={{ position: "absolute", top: Math.max(0, pad - 2), left: "50%", transform: "translateX(-50%)", display: "flex", pointerEvents: "none" }}>
+          {[0, 1, 2, 3, 4, 5].map((i) => <img key={i} src="/game/star-awakened.png" alt="" style={{ width: starSize, height: starSize, marginLeft: i ? -Math.round(starSize * 0.22) : 0 }} />)}
+        </span>
+      )}
+      {e && size >= 22 && <img src={e} alt="" style={{ position: "absolute", left: -2, bottom: -2, width: Math.round(size * 0.3), height: Math.round(size * 0.3), pointerEvents: "none" }} />}
+    </span>
+  );
 }
 
 function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effects, onUnit, onRemove }) {
@@ -555,7 +571,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
       {isLeader && <div style={{ position: "absolute", top: -9, left: 8, background: "var(--gold)", color: "#1a1206", fontSize: 9.5, fontWeight: 800, letterSpacing: ".06em", borderRadius: 4, padding: "1px 6px" }}>LEAD</div>}
       <button onClick={onRemove} title="Togli" style={{ position: "absolute", top: 2, right: 4, background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", fontSize: 13 }}>×</button>
       <div style={{ display: "flex", gap: 6, alignItems: "flex-start", marginBottom: 5, paddingRight: 10 }}>
-        <Icon src={u.icon} src2={u.icon2} name={u.displayName} />
+        <Icon src={u.icon} src2={u.icon2} name={u.displayName} el={u.element} lead={isLeader} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: isLeader ? "var(--gold)" : undefined }} title={u.name}>
             {u.displayName}
@@ -941,7 +957,7 @@ function AddMonster({ monsters, onAdd }) {
           {list.map((m) => (
             <button key={m.n} onClick={() => { onAdd(m.n); setQ(""); }}
               style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "5px 8px", background: "none", border: "none", color: "var(--text)", cursor: "pointer", textAlign: "left", fontSize: 12 }}>
-              <Icon src={m.i} src2={m.ai} name={m.n} size={26} />
+              <Icon src={m.i} src2={m.ai} name={m.n} el={m.e} size={26} />
               <span style={{ flex: 1 }}>{m.n}{m.alt?.length ? <span style={{ color: "var(--text-faint)" }}> / {m.alt.join(" / ")}</span> : null}</span>
               <span className="f-mono" style={{ fontSize: 10, color: "var(--text-faint)" }}>{m.s ?? "?"}</span>
             </button>
@@ -1028,7 +1044,7 @@ function TickTable({ seg }) {
               <tr key={u.key}>
                 <td style={{ whiteSpace: "nowrap", paddingRight: 6, position: "sticky", left: 0, zIndex: 1, background: "var(--bg-soft)" }}>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                    <Icon src={u.icon} src2={u.icon2} name={u.displayName} size={24} />
+                    <Icon src={u.icon} src2={u.icon2} name={u.displayName} el={u.element} size={24} />
                     {u.swift && <span title="Swift" style={{ fontSize: 9.5, fontWeight: 800, background: "var(--ember)", color: "#fff", borderRadius: 4, padding: "1px 4px" }}>S</span>}
                     <span title={getsBuff ? `Con speed buff (senza: ${fmt(u.start)})` : "Speed in battaglia"} style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE : "var(--surface)", color: blue ? "#fff" : "var(--text-muted)", border: `1px solid ${color}` }}>
                       {fmt(shown)}
@@ -1194,7 +1210,7 @@ function DungeonPicker({ dungeons, enemyInfo, onLoad }) {
             const m = enemyInfo(c);
             return (
               <span key={i} title={`${m.n} · ondata ${w}`} style={{ display: "inline-flex", alignItems: "center", gap: 2, marginLeft: i && enemies[i - 1][2] !== w ? 8 : 0 }}>
-                <Icon src={m.i} name={m.n} size={22} />
+                <Icon src={m.i} name={m.n} el={m.e} size={22} />
                 <span className="f-mono" style={{ fontSize: 10 }}>{s ?? "?"}</span>
               </span>
             );
