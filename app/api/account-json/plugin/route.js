@@ -54,7 +54,13 @@ function compactAccount(d) {
   for (const r of arr(d.runes)) addRune(r);
   const siegeDef = {};
   for (const deck of arr(d.guildsiege_defense_deck_equip_list)) for (const eq of arr(deck && deck.equip)) for (const rid of arr(eq.rune_id_list)) siegeDef[rid] = eq.unit_id;
-  return { v: 1, wizard: (d.wizard_info && d.wizard_info.wizard_name) || null, at: Date.now(), units, runes, siegeDef };
+  const used = {};
+  const mark = (equip) => { for (const eq of arr(equip)) for (const rid of arr(eq && eq.rune_id_list)) used[rid] = (used[rid] || 0) + 1; };
+  for (const dk of arr(d.deck_list)) mark(dk && dk.equip);
+  for (const deck of arr(d.guildsiege_defense_deck_equip_list)) mark(deck && deck.equip);
+  mark(d.defense_deck_info && d.defense_deck_info.equip);
+  mark(d.server_arena_defense_deck_info && d.server_arena_defense_deck_info.equip);
+  return { v: 1, wizard: (d.wizard_info && d.wizard_info.wizard_name) || null, at: Date.now(), units, runes, siegeDef, used };
 }
 
 function post(body) {

@@ -32,6 +32,7 @@ function RuneCard({ r, idx }) {
         <SetIcon name={r.set} size={16} />
         <b style={{ fontSize: 12 }}>{r.set} ({r.slot})</b>
         <span style={{ color: "var(--text-faint)" }}>+{r.up}</span>
+        {r.usedElsewhere && <span title="Questa runa è usata anche in altri team salvati o in difesa: se la potenzi o la cambi, cambia anche lì." style={{ marginLeft: "auto", fontSize: 10, color: C.yellow, border: `1px solid ${C.yellow}`, borderRadius: 4, padding: "0 4px" }}>usata altrove</span>}
       </div>
       {main && <div style={{ fontWeight: 800, color: C.gold }}>{f(main)}</div>}
       {pre && <div style={{ color: "#cdb6ff" }}>{f(pre)}</div>}
