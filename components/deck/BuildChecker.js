@@ -189,7 +189,7 @@ export default function BuildChecker({ deck, idx }) {
                       const pct = STAT_PCT[k] ? "%" : "";
                       return (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                          <span style={{ color: C.green, fontWeight: 800 }}>+</span>
+                          {b != null ? <span style={{ color: C.green, fontWeight: 800 }}>+</span> : <span style={{ fontSize: 10, color: C.yellow }} title="Base di questo mostro non ancora nel bestiario: qui scrivi il totale">tot.</span>}
                           <input type="number" inputMode="numeric" value={v ?? ""} placeholder={String(hint)}
                             onChange={(e) => setStat(i, k, e.target.value)}
                             style={{ width: 62, padding: "1px 5px", height: 22, fontSize: 12, borderColor: rq.color, background: "rgba(0,0,0,.25)", color: C.green }}
