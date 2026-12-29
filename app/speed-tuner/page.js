@@ -557,7 +557,7 @@ function Icon({ src, src2, name, size = 34, el, lead = false }) {
           {[0, 1, 2, 3, 4, 5].map((i) => <img key={i} src="/game/star-awakened.png" alt="" style={{ width: starSize, height: starSize, marginLeft: i ? -Math.round(starSize * 0.22) : 0 }} />)}
         </span>
       )}
-      {e && size >= 22 && <img src={e} alt="" style={{ position: "absolute", left: -2, bottom: -2, width: Math.round(size * 0.3), height: Math.round(size * 0.3), pointerEvents: "none" }} />}
+      {e && size >= 22 && <img src={e} alt="" style={{ position: "absolute", right: -2, bottom: -2, width: Math.round(size * 0.3), height: Math.round(size * 0.3), pointerEvents: "none" }} />}
     </span>
   );
 }

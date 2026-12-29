@@ -151,7 +151,7 @@ export default function MonsterCrest({ name, size = 40, lead = false, noSplit = 
         </div>
       )}
       {showEl && (
-        <img src={ELEMENT_ICON[el]} alt={el} style={{ position: "absolute", left: -2, bottom: -2, width: Math.round(size * 0.3), height: Math.round(size * 0.3), filter: "drop-shadow(0 1px 2px rgba(0,0,0,.8))", pointerEvents: "none" }} />
+        <img src={ELEMENT_ICON[el]} alt={el} style={{ position: "absolute", right: -2, bottom: -2, width: Math.round(size * 0.3), height: Math.round(size * 0.3), filter: "drop-shadow(0 1px 2px rgba(0,0,0,.8))", pointerEvents: "none" }} />
       )}
       {lead && size >= 34 && (
         <span style={{ position: "absolute", top: -Math.round(size * 0.13), right: -Math.round(size * 0.12), background: "linear-gradient(180deg,#ffe08a,#c08a2a)", color: "#2a1a05", fontWeight: 900, fontSize: Math.max(7, Math.round(size * 0.14)), letterSpacing: 0.4, padding: "0 3px", borderRadius: 3, border: "1px solid #3d2f14", boxShadow: "0 1px 3px rgba(0,0,0,.6)", lineHeight: 1.35, pointerEvents: "none" }}>LEAD</span>
