@@ -6,7 +6,7 @@
 // (Flora, 29/12/2026).
 import { useEffect, useRef, useState } from "react";
 import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, SetIcon, monsterOf, C, deckSpeedContext } from "./GameBits";
-import { TeamResult, UnitBars, STATUS_COLOR } from "./BuildChecker";
+import { TeamResult, STATUS_COLOR } from "./BuildChecker";
 import { compactAccount, optimizeDeck, statLine } from "../../lib/runeOptimizer";
 import { evaluateTeam, STAT_CODE_LABEL, STATUS_LABEL } from "../../lib/presetReq";
 import { normalizeMonsterName } from "../../lib/textUtils";
@@ -225,7 +225,7 @@ export default function JsonOptimizer({ deck, idx }) {
                 <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
                   <StatPanel reqUnit={ru} base={u.base} values={u.stats} />
                   <RuneHex size={160} runes={u.runes.map((r) => ({ slot: r.slot, set: r.set, main: [2, 4, 6].includes(r.slot) ? STAT_CODE_LABEL[r.pri?.[0]] : null }))} />
-                  <div style={{ flex: "1 1 220px", minWidth: 0 }}><UnitBars reqUnit={ru} ev={ev} /></div>
+
                 </div>
                 <button onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 12, padding: "8px 0 0", cursor: "pointer" }}>{open[i] ? "▾ Nascondi le rune" : "▸ Vedi le 6 rune (stat, macine, dove sono ora)"}</button>
                 {open[i] && (

@@ -199,7 +199,6 @@ export default function BuildChecker({ deck, idx }) {
                         </span>
                       );
                     }} />
-                  {filled && ev && <div style={{ marginTop: 10 }}><UnitBars reqUnit={ru} ev={ev} /></div>}
                 </>
               ) : <p style={{ fontSize: 12, color: "var(--text-faint)" }}>Nessun requisito per questo mostro.</p>}
             </GamePanel>
