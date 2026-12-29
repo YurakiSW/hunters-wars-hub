@@ -138,7 +138,7 @@ export default function SpeedTunerPage() {
       selfBuff: u.fixedSpeed ? null : m.sb || null,
       stack: u.fixedSpeed ? null : m.st || null,
       // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
-      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0 || isFastPaceMon(u.name) || homoSkillsOf(u.name))
+      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0 || m.sa || isFastPaceMon(u.name) || homoSkillsOf(u.name))
         ? {
           // Ogni effetto si può spegnere/accendere a mano (Roberto, 21/12/2026);
           // quelli condizionali (Mihyang) partono spenti.
@@ -151,6 +151,9 @@ export default function SpeedTunerPage() {
           // Fast Pace: skill a scelta dell'Homunculus Luce (percorso Alpha), parte spenta.
           fastPaceHas: isFastPaceMon(u.name), fastPace: isFastPaceMon(u.name) && !!u.fastPaceOn, fastPaceCd: 4, fastPaceTarget: u.fastPaceTarget || null,
           homo: homoSkillsOf(u.name),
+          // Barra a sé: senza condizioni accesa, con condizioni spenta (si accende a mano).
+          selfAtbPct: m.sa?.pct ?? null, selfAtbCond: !!m.sa?.cond,
+          selfAtb: m.sa && (u.selfAtbOn ?? !m.sa.cond) ? m.sa.pct : null, selfAtbCd: m.sa?.cd ?? null,
           ...(() => {
             // Skill a scelta accese a mano: diventano barra/speed buff normali.
             const on = (homoSkillsOf(u.name) || []).filter((x) => u.homoOn?.[x.id]);
@@ -168,9 +171,9 @@ export default function SpeedTunerPage() {
         spdDmgMax: m.dm || null,
       // Pushback / stun sui nemici: solo con l'opzione "Effetti" accesa, e
       // solo quelli attivati a mano sulla carta ("e se entra").
-      hostileAll: u.fixed != null || u.fixedSpeed || !m.hx ? null : m.hx.map((h, i) => ({ id: i, kind: h.k, pct: h.p, turns: h.t, chance: h.c, aoe: !!h.a, resist: h.r !== 0, cond: !!h.q, hits: h.h || 1, cd: h.cd })),
+      hostileAll: u.fixed != null || u.fixedSpeed || !m.hx ? null : m.hx.map((h, i) => ({ id: i, kind: h.k, absorb: !!h.ab, pct: h.p, turns: h.t, chance: h.c, aoe: !!h.a, resist: h.r !== 0, cond: !!h.q, hits: h.h || 1, cd: h.cd })),
       hostile: !state.effects || u.fixed != null || u.fixedSpeed ? null : [
-        ...(m.hx || []).map((h, i) => ({ id: i, kind: h.k, pct: h.p, turns: h.t, aoe: !!h.a, cd: h.cd, target: u.hxTarget?.[i] || null })).filter((h) => u.hxOn?.[h.id]),
+        ...(m.hx || []).map((h, i) => ({ id: i, kind: h.k, absorb: !!h.ab, pct: h.p, turns: h.t, aoe: !!h.a, cd: h.cd, target: u.hxTarget?.[i] || null })).filter((h) => u.hxOn?.[h.id]),
         // Set Despair (Flora, 25/12/2026): 25% di stun a ogni attacco, niente ricarica.
         ...(u.despair ? [{ id: "despair", kind: "stun", turns: 1, aoe: false, cd: null, target: u.despairTarget || null }] : []),
       ],
@@ -614,6 +617,12 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
               ATK bar 1
             </button>
           )}
+          {u.support.selfAtbPct != null && (
+            <button onClick={() => onUnit({ selfAtbOn: u.support.selfAtb == null })} style={chipStyle(u.support.selfAtb != null, "var(--gold)")}
+              title={`Barra a sé ${u.support.selfAtbPct >= 100 ? "piena (turno extra)" : `+${u.support.selfAtbPct}%`}${u.support.selfAtbCd ? ` (ricarica ${u.support.selfAtbCd})` : ""}${u.support.selfAtbCond ? ". Solo a condizione (critico, uccisione, probabilità…): accendilo solo se succede" : ""}. Clic per ${u.support.selfAtb != null ? "spegnere" : "accendere"}.`}>
+              Barra a sé
+            </button>
+          )}
           {u.support.homo?.map((x) => (
             <button key={x.id} onClick={() => onUnit({ homoOn: { ...(u.homoOn || {}), [x.id]: !u.homoOn?.[x.id] } })} style={chipStyle(!!u.homoOn?.[x.id], "var(--gold)")}
               title={`${x.tip} Accendila solo se il tuo Homunculus ha questa skill.`}>
@@ -710,12 +719,12 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
         const tgtKey = u.hxTarget?.[h.id] || foes[0]?.key || "";
         const tgt = foes.find((f) => f.key === tgtKey);
         const p = landChance(h, u.acc === "" || u.acc == null ? 0 : u.acc, tgt ? (tgt.res === "" || tgt.res == null ? 100 : tgt.res) : 100);
-        const label = h.kind === "stun" ? `Stun${h.turns > 1 ? ` ${h.turns}t` : ""}` : `Barra −${h.pct >= 100 ? "100" : h.pct}%`;
+        const label = h.kind === "stun" ? `Stun${h.turns > 1 ? ` ${h.turns}t` : ""}` : h.kind === "slow" ? `Slow ${h.turns || 2}t` : `${h.absorb ? "Ruba" : "Barra −"}${h.pct >= 100 ? "100" : h.pct}%`;
         return (
           <div key={h.id} style={{ marginTop: 3 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
               <button onClick={() => setArr("hxOn", h.id, !on)} style={{ ...chipStyle(on, "var(--red)"), padding: "0 7px", fontSize: 10 }}
-                title={`${h.kind === "stun" ? "Stun" : "Pushback"}${h.aoe ? " a tutti i nemici" : ""} · probabilità della skill ${h.chance}%${h.hits > 1 ? ` × ${h.hits} colpi` : ""}${h.resist ? "" : " · ignora la resistenza"}${h.cond ? " · solo a una condizione" : ""}${h.cd ? ` · ricarica ${h.cd}` : ""}. Acceso = la timeline mostra cosa succede se entra.`}>
+                title={`${h.kind === "stun" ? "Stun" : h.kind === "slow" ? "Slow (−30% di speed)" : h.absorb ? "Ruba barra (la toglie al nemico e la dà a te)" : "Pushback"}${h.aoe ? " a tutti i nemici" : ""} · probabilità della skill ${h.chance}%${h.hits > 1 ? ` × ${h.hits} colpi` : ""}${h.resist ? "" : " · ignora la resistenza"}${h.cond ? " · solo a una condizione" : ""}${h.cd ? ` · ricarica ${h.cd}` : ""}. Acceso = la timeline mostra cosa succede se entra.`}>
                 {label}{h.aoe ? " (tutti)" : ""}
               </button>
               <span style={{ fontSize: 11, fontWeight: 700, color: p >= 0.6 ? "var(--green)" : p >= 0.3 ? "var(--gold)" : "var(--red)" }}>{Math.round(p * 100)}%</span>
@@ -878,9 +887,9 @@ function Timeline({ sim, ticks, onTicks }) {
 
 function Events({ events }) {
   return events.map((e, i) => (
-    <span key={i} style={{ fontSize: 11.5, color: e.kind === "buff" ? BLUE : e.kind === "push" || e.kind === "stun" ? "var(--red)" : "var(--gold)" }}>
+    <span key={i} style={{ fontSize: 11.5, color: e.kind === "buff" ? BLUE : e.kind === "push" || e.kind === "stun" || e.kind === "slow" || e.kind === "steal" ? "var(--red)" : "var(--gold)" }}>
       {e.tick > 0
-        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : e.kind === "all" ? `barra +${e.pct}% a tutti` : e.kind === "push" ? `toglie ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "stun" ? `stunna ${e.target || "tutti i nemici"} (se entra)` : `barra ${e.pct >= 100 ? "piena" : `+${e.pct}%`} a ${e.target || "?"}`}`
+        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : e.kind === "all" ? `barra +${e.pct}% a tutti` : e.kind === "push" ? `toglie ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "stun" ? `stunna ${e.target || "tutti i nemici"} (se entra)` : e.kind === "slow" ? `slow a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "steal" ? `ruba ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : `barra ${e.pct >= 100 ? "piena" : `+${e.pct}%`} a ${e.target || "?"}`}`
         : `${e.name} non agisce nei tick mostrati`}
     </span>
   ));
@@ -997,9 +1006,10 @@ function cellNote(c) {
   if (c.cdLeft) bits.push(<span key="c" style={{ opacity: 0.8 }}>cd{c.cdLeft}</span>);
   if (c.barIn) bits.push(<span key="b" style={{ color: "#fff" }}>+{Math.round(c.barIn)}</span>);
   if (c.stunned) bits.push(<span key="z" style={{ color: "#ff8a8a" }}>salta</span>);
-  if (c.hostile) bits.push(<span key="h" style={{ color: "#ff8a8a" }}>{c.hostile.map((k) => (k === "stun" ? "stun" : "↓")).join(" ")}</span>);
+  if (c.hostile) bits.push(<span key="h" style={{ color: "#ff8a8a" }}>{c.hostile.map((k) => (k === "stun" ? "stun" : k === "slow" ? "slow" : "↓")).join(" ")}</span>);
   if (c.barOut) bits.push(<span key="o" style={{ color: "#ff8a8a" }}>−{c.barOut}</span>);
   if (c.stunIn) bits.push(<span key="s" style={{ color: "#ff8a8a" }}>stun</span>);
+  if (c.slowIn) bits.push(<span key="sl" style={{ color: "#ff8a8a" }}>slow</span>);
   if (c.defIgn) bits.push(<span key="d" style={{ color: "#c9b6ff" }}>{Math.round(c.defIgn.pct)}%</span>);
   if (c.buffIn) bits.push(<FxIcon key="f" kind="speed" title="Riceve lo speed buff" size={10} fallback={<span style={{ color: "#8fb8ff" }}>⏩</span>} />);
   if (!bits.length) return null;
@@ -1017,6 +1027,7 @@ function cellTitle(c, u) {
   if (c.stunned) t.push("Stordito: salta il turno (se lo stun è entrato)");
   if (c.barOut) t.push(`Perde ${c.barOut}% di barra (se il pushback è entrato)`);
   if (c.stunIn) t.push("Viene stordito (se entra)");
+  if (c.slowIn) t.push("Riceve lo slow: −30% di speed (se entra)");
   if (c.defIgn) t.push(`Ignora il ${fmt(c.defIgn.pct)}% della DEF${c.defIgn.foeName ? ` di ${c.defIgn.foeName}` : ""} (${fmt(c.defIgn.me)} contro ${fmt(c.defIgn.foe)}${c.defIgn.foeBuffed ? ", buffata" : ""})`);
   return t.length ? t.join(" · ") : undefined;
 }

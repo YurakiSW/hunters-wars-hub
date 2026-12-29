@@ -24,11 +24,12 @@ function mkUnit(team, order, opts) {
     if (pick(0.4)) { s.buff = true; s.buffCd = pick(0.1) ? null : ri(2, 5); s.buffTurns = ri(1, 3); }
     if (pick(0.4)) { s.atbAll = ri(5, 50); s.atbAllCd = pick(0.1) ? null : ri(1, 5); }
     if (pick(0.3)) { s.atbOne = pick(0.3) ? 100 : ri(10, 60); s.atbOneCd = pick(0.1) ? null : ri(1, 5); s.oneRule = pick(0.3) ? "highest" : null; }
+    if (pick(0.2)) { s.selfAtb = pick(0.2) ? 100 : ri(10, 60); s.selfAtbCd = ri(1, 5); }
     if (Object.keys(s).length) u.support = s;
   }
   if (opts.self && pick(0.1)) u.selfBuff = { turns: ri(1, 3), cd: ri(1, 4) };
   if (opts.stack && pick(0.08)) u.stack = pick(0.5) ? { flat: ri(1, 10), cap: ri(10, 60), on: pick(0.5) ? "own" : "enemy" } : { pct: ri(2, 10), cap: ri(10, 50), on: "own" };
-  if (opts.hostile && pick(0.3)) u.hostile = [{ id: 0, kind: pick(0.5) ? "atb" : "stun", pct: ri(10, 100), turns: ri(1, 2), aoe: pick(0.5), cd: pick(0.3) ? null : ri(1, 5), target: null }];
+  if (opts.hostile && pick(0.3)) u.hostile = [{ id: 0, kind: ["atb", "stun", "slow"][ri(0, 2)], absorb: pick(0.3), pct: ri(10, 100), turns: ri(1, 2), aoe: pick(0.5), cd: pick(0.3) ? null : ri(1, 5), target: null }];
   return u;
 }
 function scenario(opts) {
