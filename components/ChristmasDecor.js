@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 
 // Natale sul sito (Flora, 25/12/2026): neve che cade, neve sulle schede e un
-// cumulo in fondo alla pagina. Si accende da sola dal 20 al 31 dicembre (ora
+// cumulo in fondo alla pagina. Si accende da sola solo il 24, 25 e 26 dicembre (ora
 // di Londra) e il 1° gennaio sparisce senza toccare niente.
 // Leggera: un canvas, pochi fiocchi, si ferma se la scheda del browser non è
 // visibile; chi ha chiesto meno animazioni vede solo la neve ferma.
@@ -10,7 +10,7 @@ export function isXmas() {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", month: "numeric", day: "numeric" }).formatToParts(new Date());
   const m = Number(parts.find((p) => p.type === "month")?.value);
   const d = Number(parts.find((p) => p.type === "day")?.value);
-  return m === 12 && d >= 20;
+  return m === 12 && d >= 24 && d <= 26; // solo 24-25-26 dicembre (Flora, 29/12/2026)
 }
 
 export default function ChristmasDecor() {

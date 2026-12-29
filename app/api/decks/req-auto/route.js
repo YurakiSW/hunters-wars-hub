@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, canManageDecks } from "../../../../lib/auth";
 import { listDecks, updateDeck } from "../../../../lib/decks";
-import { computeAutoReq, deckHasSiegeBuild, allVariantKeys } from "../../../../lib/deckReq";
+import { computeAutoReq, allVariantKeys } from "../../../../lib/deckReq";
+import { listDefs } from "../../../../lib/defs";
 
 // Calcola i requisiti in automatico per i deck nati dalla Siege che non li
 // hanno ancora (quelli scritti a mano non si toccano mai).
@@ -12,19 +13,22 @@ export async function POST(request) {
   // ?all=1 ricalcola anche quelli già calcolati in automatico (mai i manuali)
   const all = new URL(request.url).searchParams.get("all") === "1";
   const decks = await listDecks();
-  const keysCache = await allVariantKeys();
-  let done = 0, skipped = 0, noBuild = 0;
+  const [keysCache, defsCache] = await Promise.all([allVariantKeys(), listDefs()]);
+  let done = 0, skipped = 0, noBuild = 0, left = 0;
   const started = Date.now();
-  for (const d of decks) {
-    if (d.req?.source === "manual") { skipped++; continue; }
-    if (d.req && d.req.source === "auto" && !all) { skipped++; continue; }
-    if (!deckHasSiegeBuild(d)) { noBuild++; continue; }
-    if (Date.now() - started > 50000) break; // il resto al prossimo clic
+  // prima quelli senza requisiti, poi gli automatici più vecchi: premendo di
+  // nuovo si va sempre avanti, anche se una volta sola non basta
+  const todo = decks
+    .filter((d) => d.req?.source !== "manual" && (all || !d.req))
+    .sort((a, b) => (a.req ? a.req.updatedAt || 1 : 0) - (b.req ? b.req.updatedAt || 1 : 0));
+  skipped = decks.length - todo.length;
+  for (let i = 0; i < todo.length; i++) {
+    const d = todo[i];
+    if (Date.now() - started > 50000) { left = todo.length - i; break; }
     try {
-      const req = await computeAutoReq(d, { keysCache });
-      if (req) { await updateDeck(d.id, { req }); done++; } else skipped++;
-    } catch { skipped++; }
+      const req = await computeAutoReq(d, { keysCache, defsCache });
+      if (req) { await updateDeck(d.id, { req }); done++; } else noBuild++;
+    } catch { noBuild++; }
   }
-  const left = decks.filter((d) => !d.req && deckHasSiegeBuild(d)).length - done;
-  return NextResponse.json({ done, skipped, noBuild, left: Math.max(0, left) });
+  return NextResponse.json({ done, skipped, noBuild, left });
 }

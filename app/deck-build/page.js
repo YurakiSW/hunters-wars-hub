@@ -206,7 +206,7 @@ export default function DeckBuildPage() {
     const res = await fetch("/api/decks/req-auto?all=1", { method: "POST" });
     const d = await res.json();
     setReqAutoBusy(false);
-    if (res.ok) { load(); alert(`Requisiti calcolati per ${d.done} deck.${d.left ? ` Ne mancano ${d.left}: premi di nuovo.` : ""}${d.noBuild ? ` ${d.noBuild} deck non hanno una build da Siege: i requisiti vanno messi a mano.` : ""}`); } else alert(d.error || "Errore");
+    if (res.ok) { load(); alert(`Requisiti calcolati per ${d.done} deck.${d.left ? ` Ne mancano ${d.left}: premi di nuovo per finire.` : ""}${d.noBuild ? ` ${d.noBuild} deck non hanno nessuna build vinta (né nei counter né nei log): i requisiti vanno messi a mano.` : ""}`); } else alert(d.error || "Errore");
   }
   const openDeck = openId ? decks.find((d) => d.id === openId) : null;
   function toggleSelect(id) {
