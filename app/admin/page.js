@@ -487,7 +487,7 @@ function UsageTab() {
 // Controllo skill dello Speed Tuner (Flora, 26/12/2026): frasi delle skill
 // che parlano di barra/speed/stun e cosa ha capito il tool. Si aggiorna a
 // ogni "Sincronizza bestiario".
-const AUDIT_LABEL = { warn: "⚠ Non capite", nosim: "Capite ma non simulate", cond: "A condizione (partono spente)" };
+const AUDIT_LABEL = { warn: "⚠ Non capite", nosim: "Capite ma non simulabili", cond: "In ADVANCED (a mano)" };
 const AUDIT_COLOR = { warn: "var(--ember)", nosim: "#c9b6ff", cond: "var(--gold)" };
 // Pulizia dei nomi "(ID x)" doppioni nei dati salvati (Flora, 29/12/2026).
 function IdCleanup() {
@@ -559,7 +559,7 @@ function SkillAudit() {
       {!c ? <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Ancora nessun controllo: lancia "Sincronizza bestiario".</p> : (
         <>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-            <div style={{ background: "var(--bg-soft)", borderRadius: 8, padding: "6px 10px" }}><div style={{ fontSize: 11, color: "var(--text-faint)" }}>✓ Capite e simulate</div><div style={{ fontSize: 18, fontWeight: 700 }}>{c.ok}</div></div>
+            <div style={{ background: "var(--bg-soft)", borderRadius: 8, padding: "6px 10px" }}><div style={{ fontSize: 11, color: "var(--text-faint)" }}>✓ Simulate dal tool</div><div style={{ fontSize: 18, fontWeight: 700 }}>{c.ok}</div></div>
             {["warn", "nosim", "cond"].map((k) => (
               <button key={k} type="button" onClick={() => setTab(k)} style={{ background: tab === k ? "var(--bg-card)" : "var(--bg-soft)", border: `1px solid ${tab === k ? AUDIT_COLOR[k] : "transparent"}`, borderRadius: 8, padding: "6px 10px", textAlign: "left", cursor: "pointer", color: "inherit" }}>
                 <div style={{ fontSize: 11, color: AUDIT_COLOR[k] }}>{AUDIT_LABEL[k]}</div><div style={{ fontSize: 18, fontWeight: 700 }}>{c[k]}</div>

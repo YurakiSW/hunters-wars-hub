@@ -146,5 +146,22 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   check("Jamire reset + Fast Pace 2 volte: J H I J H H I", got === "gJ gH gI gJ gH gH gI", got);
 }
 
+// Leo (Nicola, 29/12/2026): speed di tutti limitata a quella di Leo; a parità
+// di barra muove prima chi attacca (green).
+{
+  const units = [
+    U("gL", "green", 0, { total: 215, spdCap: true }),
+    U("rA", "red", 0, { total: 305 }), U("rB", "red", 1, { total: 338 }), U("rC", "red", 2, { total: 111 }),
+  ];
+  const rows = simulate(units, null, 12);
+  const seq = [];
+  for (let t = 0; t < rows.get("gL").length; t++) {
+    const acts = units.map((u) => [u.key, rows.get(u.key)[t].acted]).filter(([, a]) => a).sort((a, b) => a[1] - b[1]);
+    for (const [k] of acts) seq.push(k);
+  }
+  const got = seq.slice(0, 4).join(" ");
+  check("Leo: tutti a 215, muove prima Leo (green), poi i nemici", got.startsWith("gL rB rA") || got.startsWith("gL rA rB"), got);
+}
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

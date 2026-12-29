@@ -185,6 +185,8 @@ export default function SpeedTunerPage() {
       // ADVANCED (Flora, 29/12/2026): eventi di battaglia messi a mano, solo se acceso.
       spdEvent: m.ev || aeSpd(m.ae),
       advEv: m.ae || null,
+      // Leo: limita la speed di tutti alla sua (anche prima della nuova sync, dal nome).
+      spdCap: u.fixed == null && (!!m.cap || /^(?:leo|wind dragon knight)$/i.test(String(u.name || ""))),
       advSpd: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advSpdOn ? advSpdOf(u, m.ev || aeSpd(m.ae)) : null,
       advBar: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advBarOn ? advBarOf(u, m.ae) : null,
       advAlly: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advAllyOn ? advAllyOf(u, m) : null,
@@ -874,7 +876,7 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
   const inp = { width: 46, padding: "1px 3px", fontSize: 11, height: 22 };
   return (
     <div style={{ marginTop: 4, display: "grid", gap: 4 }}>
-      {[...new Set([ev?.text, ae.spd?.text, ae.bar?.text, ae.push?.text, ae.ally?.text, ae.buff?.text].filter(Boolean))].map((tx, i) => (
+      {[...new Set([ev?.text, ...["spd", "bar", "push", "ally", "buff"].flatMap((k) => [ae[k]?.text, ...(ae[k]?.more || [])])].filter(Boolean))].map((tx, i) => (
         <div key={i} style={{ ...small, fontStyle: "italic", lineHeight: 1.3 }} title={tx}>“{tx.length > 110 ? tx.slice(0, 110) + "…" : tx}”</div>
       ))}
       {(all || hasSpd) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
