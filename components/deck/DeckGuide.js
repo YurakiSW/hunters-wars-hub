@@ -52,7 +52,7 @@ function VersionPanel({ title, color, reqUnit, version, base, u, note }) {
   const s = reqUnit ? sets : look.setsOpt;
   const pieces = setsPieces(s);
   return (
-    <GamePanel title={title} titleColor={color} style={{ flex: "1 1 300px", minWidth: 0 }}>
+    <GamePanel title={title} titleColor={color} style={{ flex: "1 1 300px", minWidth: 0, maxWidth: 560 }}>
       {note && <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--text-faint)", marginTop: -5, marginBottom: 6 }}>{note}</div>}
       <div style={{ display: "flex", gap: narrow ? 4 : 10, alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap" }}>
         <StatPanel reqUnit={reqUnit} version={version} base={base} compact={narrow} />
@@ -108,7 +108,7 @@ function SiegeBuildPanel({ u, reqUnit, base, stats, owner }) {
   const narrow = useNarrow();
   const look = fallbackLook(u);
   return (
-    <GamePanel title="Build vinta in Siege" titleColor={C.gold} style={{ flex: "1 1 300px", minWidth: 0 }}>
+    <GamePanel title="Build vinta in Siege" titleColor={C.gold} style={{ flex: "1 1 300px", minWidth: 0, maxWidth: 560 }}>
       <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--text-faint)", marginTop: -5, marginBottom: 6 }}>{owner ? `quella di ${owner}, dal replay` : "dal replay"}</div>
       <div style={{ display: "flex", gap: narrow ? 4 : 10, alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap" }}>
         <StatPanel reqUnit={reqUnit} base={base} values={stats} compact={narrow} />

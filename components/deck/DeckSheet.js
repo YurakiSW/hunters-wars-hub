@@ -18,7 +18,6 @@ const TABS = [
   { id: "guide", label: "Runaggio" },
   { id: "check", label: "La mia build va bene?" },
   { id: "json", label: "Dal mio account" },
-  { id: "info", label: "Dettagli" },
 ];
 
 export default function DeckSheet({
@@ -92,23 +91,28 @@ export default function DeckSheet({
               <ReqEditor deck={deck} idx={idx} onCancel={() => setEditingReq(false)} onSaved={(d) => { setEditingReq(false); onDeckUpdated(d); }} />
             ) : tab === "guide" ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+                <TurnOrder deck={deck} />
                 <Legend />
                 {!deck.req && canManage && (
                   <div style={{ fontSize: 12.5, color: C.yellow }}>Questo deck non ha requisiti: premi <b>Requisiti</b> per inserirli o ricalcolarli dalla Siege.</div>
                 )}
                 {units.map((_, i) => <MonsterGuide key={i} deck={deck} i={i} idx={idx} />)}
                 {deck.units[3] && (
-                  <div style={{ fontSize: 12.5, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 8 }}>
-                    <MonsterCrest name={deck.units[3].name} size={30} square /> In alternativa: <b>{deck.units[3].name}</b> (vedi Dettagli)
+                  <div>
+                    <div className="section-label" style={{ color: "var(--gold)" }}>In alternativa: {deck.units[3].name}</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                      <GameMonster name={deck.units[3].name} idx={idx} size={40} />
+                      <span className="f-display" style={{ fontSize: 15 }}>{deck.units[3].name}</span>
+                    </div>
+                    <div style={{ maxWidth: 520 }}><UnitBuildDetails u={deck.units[3]} /></div>
                   </div>
                 )}
+                <DeckInfo deck={deck} canManage={canManage} onAddAgainst={onAddAgainst} onRemoveAgainst={onRemoveAgainst} onRefreshAgainst={onRefreshAgainst} refreshing={refreshing} />
               </div>
             ) : tab === "check" ? (
               <BuildChecker deck={deck} idx={idx} />
-            ) : tab === "json" ? (
-              <JsonOptimizer deck={deck} idx={idx} />
             ) : (
-              <DeckDetails deck={deck} canManage={canManage} onAddAgainst={onAddAgainst} onRemoveAgainst={onRemoveAgainst} onRefreshAgainst={onRefreshAgainst} refreshing={refreshing} />
+              <JsonOptimizer deck={deck} idx={idx} />
             )}
           </div>
         </div>
@@ -118,51 +122,32 @@ export default function DeckSheet({
   );
 }
 
-// I dettagli di sempre (prima stavano nella riga aperta del deck).
-function DeckDetails({ deck, canManage, onAddAgainst, onRemoveAgainst, onRefreshAgainst, refreshing }) {
+// Ordine dei turni, in cima alla scheda (Flora, 29/12/2026).
+function TurnOrder({ deck }) {
+  if (!deck.turnOrder?.length) return null;
   return (
     <div>
-      <div className="section-label">Squadra</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 290px), 1fr))", gap: 10, marginBottom: 14 }}>
-        {deck.units.slice(0, 3).map((u, i) => (
-          <div key={i} style={{ background: "var(--bg-soft)", border: "1px solid var(--border-soft)", borderRadius: 10, padding: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-              <MonsterCrest name={u.name} size={40} square lead={u.lead} />
-              <span className="f-display" style={{ fontSize: 14 }}>{u.name}</span>
+      <div className="section-label">Ordine SPD</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 4, overflowX: "auto", paddingTop: 8 }}>
+        {deck.turnOrder.map((name, i) => (
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 56 }}>
+              <span className="f-mono" style={{ fontSize: 10, color: "var(--violet)", fontWeight: 700, marginBottom: 4 }}>Turno {i + 1}</span>
+              <MonsterCrest name={name} size={46} lead={deck.units.find((u) => u.name === name)?.lead} />
+              <span style={{ fontSize: 11, marginTop: 4, textAlign: "center" }}>{name}</span>
             </div>
-            <UnitBuildDetails u={u} />
+            {i < deck.turnOrder.length - 1 && <div style={{ width: 18, height: 0, borderTop: "2px dashed var(--border)", marginBottom: 22, alignSelf: "center" }} />}
           </div>
         ))}
-        {deck.units[3] && (
-          <div style={{ background: "var(--bg-soft)", border: "1px dashed var(--gold)", borderRadius: 10, padding: 12 }}>
-            <div className="f-mono" style={{ fontSize: 10, color: "var(--gold)", textTransform: "uppercase", marginBottom: 8 }}>In alternativa: {deck.units[3].name}</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-              <MonsterCrest name={deck.units[3].name} size={40} square />
-              <span className="f-display" style={{ fontSize: 14 }}>{deck.units[3].name}</span>
-            </div>
-            <UnitBuildDetails u={deck.units[3]} />
-          </div>
-        )}
       </div>
+    </div>
+  );
+}
 
-      {deck.turnOrder?.length > 0 && (
-        <>
-          <div className="section-label">Speed Tuning</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 14, overflowX: "auto" }}>
-            {deck.turnOrder.map((name, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 52 }}>
-                  <span className="f-mono" style={{ fontSize: 10, color: "var(--violet)", fontWeight: 700, marginBottom: 2 }}>Turno {i + 1}</span>
-                  <MonsterCrest name={name} size={44} square lead={deck.units.find((u) => u.name === name)?.lead} />
-                  <span style={{ fontSize: 11, marginTop: 4 }}>{name}</span>
-                </div>
-                {i < deck.turnOrder.length - 1 && <div style={{ width: 18, height: 0, borderTop: "2px dashed var(--border)", marginBottom: 22, alignSelf: "center" }} />}
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
+// Strategia, avvertenze, video e le difese contro cui usarlo: in fondo.
+function DeckInfo({ deck, canManage, onAddAgainst, onRemoveAgainst, onRefreshAgainst, refreshing }) {
+  return (
+    <div>
       {deck.strategy && (
         <div style={{ marginBottom: 12 }}>
           <div className="section-label">Strategia</div>
@@ -186,7 +171,7 @@ function DeckDetails({ deck, canManage, onAddAgainst, onRemoveAgainst, onRefresh
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
         {(deck.against || []).map((a) => (
           <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bg-soft)", border: "1px solid var(--border-soft)", borderRadius: 8, padding: "6px 10px" }}>
-            <div style={{ display: "flex", gap: 3 }}>{a.monsters.map((m, i) => <MonsterCrest key={i} name={m} size={24} square lead={i === 0} />)}</div>
+            <div style={{ display: "flex", gap: 3 }}>{a.monsters.map((m, i) => <MonsterCrest key={i} name={m} size={28} lead={i === 0} />)}</div>
             <span style={{ flex: 1, fontSize: 12.5 }}>{a.monsters.join(" / ")}</span>
             {canManage && <button onClick={() => onRemoveAgainst(a.id)} style={{ background: "none", border: "none", color: "var(--red)", fontSize: 15, cursor: "pointer" }}>✕</button>}
           </div>
