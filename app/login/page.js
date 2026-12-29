@@ -46,7 +46,7 @@ export default function LoginPage() {
   return (
     <AuthCard title="Bentornato">
       <p style={{ textAlign: "center", color: "var(--text-faint)", fontSize: 13, marginBottom: 20 }}>
-        Accedi al Counter Siege hub
+        Accedi al Guild Hub
       </p>
 
       <form onSubmit={handleSubmit}>

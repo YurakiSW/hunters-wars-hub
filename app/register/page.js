@@ -29,7 +29,7 @@ export default function RegisterPage() {
   return (
     <AuthCard title="Unisciti alla Gilda">
       <p style={{ textAlign: "center", color: "var(--text-faint)", fontSize: 13, marginBottom: 24 }}>
-        Crea il tuo account per il Counter Siege hub
+        Crea il tuo account per il Guild Hub
       </p>
 
       <form onSubmit={handleSubmit}>

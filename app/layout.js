@@ -10,7 +10,7 @@ import ScrollToTop from "../components/ScrollToTop";
 import ChristmasDecor from "../components/ChristmasDecor";
 
 export const metadata = {
-  title: "Hunters Wars — Counter Siege",
+  title: "Hunters Wars — Guild Hub",
   description: "Hub di gilda per i counter di Guild Siege",
 };
 

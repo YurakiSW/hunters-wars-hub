@@ -164,7 +164,7 @@ export default function Header({ user }) {
           </span>
           <div>
             <div className="f-mono" style={{ color: "var(--text-faint)", fontSize: 10.5, letterSpacing: ".18em", textTransform: "uppercase" }}>Hunters Wars</div>
-            <h1 className="f-hero" style={{ fontSize: 20, margin: "1px 0 0", color: "var(--gold)" }}>Counter Siege</h1>
+            <h1 className="f-hero" style={{ fontSize: 20, margin: "1px 0 0", color: "var(--gold)" }}>Guild Hub</h1>
           </div>
         </a>
         <div className="hwh-nav" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
