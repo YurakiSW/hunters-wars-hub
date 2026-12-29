@@ -15,6 +15,7 @@ import { GameMonster, SetChip, Legend, useMonsterIndex } from "../../components/
 import { fallbackLook } from "../../components/deck/DeckGuide";
 import { STATUS_COLOR } from "../../components/deck/BuildChecker";
 import { evaluateTeam, STATUS_LABEL } from "../../lib/presetReq";
+import { AccountPanel, useAccount } from "../../components/deck/JsonOptimizer";
 
 // Riquadro della galleria (brief Preset Siege, 29/12/2026): i 3 mostri
 // affiancati come una squadra pronta, leader come in gioco, set sotto
@@ -103,6 +104,8 @@ export default function DeckBuildPage() {
   const [openId, setOpenId] = useState(null);
   const [reqAutoBusy, setReqAutoBusy] = useState(false);
   const idx = useMonsterIndex();
+  const account = useAccount({ metaOnly: true });
+  const [showAccount, setShowAccount] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [reorderMode, setReorderMode] = useState(false);
   const [draggedId, setDraggedId] = useState(null);
@@ -357,7 +360,13 @@ export default function DeckBuildPage() {
       )}
       <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px 20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 10 }}>
-          <h1 className="f-display" style={{ fontSize: 22, margin: 0 }}>ATK Deck</h1>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <h1 className="f-display" style={{ fontSize: 22, margin: 0 }}>ATK Deck</h1>
+            <button className="btn btn-ghost" style={{ padding: "4px 10px", fontSize: 12.5 }} onClick={() => setShowAccount(true)}
+              title="Carica il tuo account una volta: ogni deck ti mostra il runaggio fatto con le tue rune">
+              🧾 Le mie rune{account.meta || account.acct ? ` · ${new Date(account.meta?.at || account.acct?.at).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}` : ": da caricare"}
+            </button>
+          </div>
           {canManage && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button className="btn btn-ghost" onClick={() => setReorderMode((r) => !r)}>{reorderMode ? "Fine riordino" : "Riordina"}</button>
@@ -472,6 +481,11 @@ export default function DeckBuildPage() {
         )}
       </div>
 
+      {showAccount && (
+        <Modal title="Le mie rune" onClose={() => setShowAccount(false)}>
+          <AccountPanel acct={account.acct} meta={account.meta} onSaved={(c, m) => { account.setAcct(c); account.setMeta(m); setShowAccount(false); }} />
+        </Modal>
+      )}
       {showNewForm && (
         <Modal title="Nuovo deck" onClose={() => setShowNewForm(false)} wide>
           <CounterForm noApprovalFlow submitLabel="Crea deck" onSubmit={submitNewDeck} onCancel={() => setShowNewForm(false)} />

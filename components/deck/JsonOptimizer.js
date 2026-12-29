@@ -42,46 +42,91 @@ function RuneCard({ r, idx }) {
   );
 }
 
-export default function JsonOptimizer({ deck, idx }) {
+// Caricamento dell'account (file o plugin SWEX). Usato sia nella pagina ATK
+// Deck ("Le mie rune") sia dentro il deck quando l'account manca.
+export function useAccount({ metaOnly = false } = {}) {
   const [acct, setAcct] = useState(null);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [exclude, setExclude] = useState(false);
-  const [res, setRes] = useState(null);
-  const [open, setOpen] = useState({});
-  const fileRef = useRef(null);
   const [meta, setMeta] = useState(null);
-  const [showAuto, setShowAuto] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     const local = loadAccount();
     if (local) setAcct(local);
+    if (metaOnly) {
+      fetch("/api/account-json?meta=1").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.meta) setMeta(d.meta); }).catch(() => {}).finally(() => setLoaded(true));
+      return;
+    }
     fetch("/api/account-json").then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (d?.account) {
         setAcct(d.account); setMeta(d.meta);
         try { localStorage.setItem(KEY, JSON.stringify(d.account)); } catch {}
       }
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setLoaded(true));
   }, []);
+  return { acct, setAcct, meta, setMeta, loaded };
+}
 
+export function AccountPanel({ acct, meta, onSaved }) {
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [showAuto, setShowAuto] = useState(false);
+  const fileRef = useRef(null);
   async function onFile(e) {
     const f = e.target.files?.[0];
     if (!f) return;
-    setErr(""); setBusy(true); setRes(null);
+    setErr(""); setBusy(true);
     try {
       const text = await f.text();
       const c = compactAccount(JSON.parse(text));
-      setAcct(c);
       try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* troppo grande: resta solo per questa visita */ }
-      // salvato anche sul sito, così resta per tutti i dispositivi
       const res = await fetch("/api/account-json", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account: c }) });
       const d = await res.json().catch(() => ({}));
-      if (res.ok) setMeta(d.meta); else setErr(`Letto, ma non salvato sul sito: ${d.error || res.status}`);
+      if (!res.ok) setErr(`Letto, ma non salvato sul sito: ${d.error || res.status}`);
+      onSaved(c, res.ok ? d.meta : null);
     } catch (x) {
       setErr(x?.message?.includes("JSON") ? "Il file non è un JSON valido." : x.message || "File non leggibile.");
     }
     setBusy(false);
     if (fileRef.current) fileRef.current.value = "";
   }
+  return (
+    <div>
+      <div style={{ fontSize: 12.5, color: "var(--text-muted)", lineHeight: 1.5 }}>
+        {acct
+          ? <>Account{acct.wizard ? <> <b style={{ color: "var(--text)" }}>{acct.wizard}</b></> : ""} · {Object.keys(acct.runes).length} rune · aggiornato il {new Date(meta?.at || acct.at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{meta?.source === "swex" ? " da SWEX (automatico)" : ""}</>
+          : <>Carica <b>una volta</b> il file <b>.json</b> che crea SWEX (quello col tuo nome, tipo Nome-123456.json). Resta salvato nel tuo profilo e lo aggiorni quando vuoi.</>}
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+        <button className="btn btn-primary" onClick={() => fileRef.current?.click()} disabled={busy}>{busy ? "Carico…" : acct ? "Aggiorna con un JSON nuovo" : "Carica il mio JSON"}</button>
+        <input ref={fileRef} type="file" accept=".json,application/json" onChange={onFile} style={{ display: "none" }} />
+      </div>
+      {err && <div style={{ color: C.red, fontSize: 12.5, marginTop: 8 }}>{err}</div>}
+      <div style={{ marginTop: 10, borderTop: "1px solid rgba(211,169,79,.2)", paddingTop: 8 }}>
+        <button onClick={() => setShowAuto((v) => !v)} style={{ background: "none", border: "none", color: C.gold, fontSize: 12.5, fontWeight: 700, padding: 0, cursor: "pointer" }}>{showAuto ? "▾" : "▸"} Aggiornamento automatico con SWEX</button>
+        {showAuto && (
+          <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6, lineHeight: 1.5 }}>
+            Se usi SWEX sul PC, scarica il <b>tuo</b> plugin e mettilo nella cartella <b>plugins</b> di SWEX, poi riavvia SWEX. Da lì, ogni volta che entri nel gioco con SWEX acceso, mostri e rune qui si aggiornano da soli.
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+              <a className="btn btn-gold" href="/api/account-json/plugin" download="HuntersWarsAccount.js" style={{ textDecoration: "none" }}>⬇ Scarica il mio plugin SWEX</a>
+              <button className="btn btn-ghost" onClick={async () => { if (!confirm("Creare una chiave nuova? Il plugin già installato smette di funzionare finché non scarichi e metti quello nuovo.")) return; await fetch("/api/account-json/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ renew: true }) }); alert("Chiave cambiata: riscarica il plugin."); }}>Cambia chiave</button>
+            </div>
+            <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>Il plugin manda solo mostri e rune, nient'altro del profilo. Dentro c'è una chiave personale: non passarlo ad altri.</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function JsonOptimizer({ deck, idx }) {
+  const { acct, setAcct, meta, setMeta, loaded } = useAccount();
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [exclude, setExclude] = useState(false);
+  const [res, setRes] = useState(null);
+  const [open, setOpen] = useState({});
+  const [showPanel, setShowPanel] = useState(false);
+  // si calcola da solo appena c'è l'account (niente tasto da premere)
+  useEffect(() => { if (acct && deck.req && idx) run(); /* eslint-disable-next-line */ }, [acct, exclude, idx, deck.id]);
 
   async function run() {
     if (!acct || !deck.req) return;
@@ -114,43 +159,31 @@ export default function JsonOptimizer({ deck, idx }) {
 
   const verdict = res?.team ? (res.team.status === "opt" ? "Ottimale: le tue rune bastano per il runaggio migliore." : res.team.status === "acc" ? "Accettabile: il deck si può usare. Sotto cosa manca per l'ottimale." : "Non realizzabile con le rune attuali: questa è la combinazione più vicina.") : null;
 
+  if (loaded && !acct) {
+    return (
+      <GamePanel>
+        <div style={{ fontWeight: 800, color: C.gold, marginBottom: 6 }}>Il runaggio fatto con le TUE rune</div>
+        <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 10 }}>Il sito sceglie fra tutte le tue rune le 6 migliori per ogni mostro di questo deck e ti dice se arrivi all'ottimale. Serve solo caricare il tuo account una volta.</div>
+        <AccountPanel acct={null} meta={null} onSaved={(c, m) => { setAcct(c); setMeta(m); }} />
+      </GamePanel>
+    );
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <GamePanel>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ flex: "1 1 240px", fontSize: 12.5, color: "var(--text-muted)" }}>
-            {acct
-              ? <>Account{acct.wizard ? <> <b style={{ color: "var(--text)" }}>{acct.wizard}</b></> : ""} · {Object.keys(acct.runes).length} rune · aggiornato il {new Date(meta?.at || acct.at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{meta?.source === "swex" ? " da SWEX (automatico)" : meta ? " (file caricato)" : ""}</>
-              : <>Carica il <b>JSON dell'account</b> che crea SWEX (il file col tuo nome, tipo Nome-123456.json). Resta salvato nel tuo profilo: lo aggiorni quando vuoi.</>}
-          </div>
-          <button className="btn btn-ghost" onClick={() => fileRef.current?.click()} disabled={busy}>{acct ? "Carica JSON nuovo" : "Carica JSON"}</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" onChange={onFile} style={{ display: "none" }} />
+      {acct && (
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12 }}>
+          <span style={{ color: "var(--text-faint)" }}>Le tue rune{acct.wizard ? ` (${acct.wizard})` : ""} · aggiornate il {new Date(meta?.at || acct.at).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}</span>
+          <button onClick={() => setShowPanel((v) => !v)} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 12, padding: 0, cursor: "pointer" }}>aggiorna</button>
+          <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer", marginLeft: "auto" }}>
+            <input type="checkbox" checked={exclude} onChange={(e) => setExclude(e.target.checked)} style={{ width: 15, height: 15 }} />
+            Non toccare le rune delle mie difese Siege
+          </label>
         </div>
-        {acct && (
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, cursor: "pointer" }}>
-              <input type="checkbox" checked={exclude} onChange={(e) => setExclude(e.target.checked)} style={{ width: 16, height: 16 }} />
-              Non toccare le rune delle mie difese di Siege ({Object.keys(acct.siegeDef || {}).length})
-            </label>
-            <div style={{ flex: 1 }} />
-            <button className="btn btn-primary" onClick={run} disabled={busy}>{busy ? "Calcolo…" : "Trova il runaggio migliore"}</button>
-          </div>
-        )}
-        {err && <div style={{ color: C.red, fontSize: 12.5, marginTop: 8 }}>{err}</div>}
-        <div style={{ marginTop: 10, borderTop: "1px solid rgba(211,169,79,.2)", paddingTop: 8 }}>
-          <button onClick={() => setShowAuto((v) => !v)} style={{ background: "none", border: "none", color: C.gold, fontSize: 12.5, fontWeight: 700, padding: 0, cursor: "pointer" }}>{showAuto ? "▾" : "▸"} Aggiornamento automatico con SWEX</button>
-          {showAuto && (
-            <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6, lineHeight: 1.5 }}>
-              Se usi SWEX sul PC, scarica il <b>tuo</b> plugin e mettilo nella cartella <b>plugins</b> di SWEX, poi riavvia SWEX. Da lì, ogni volta che entri nel gioco con SWEX acceso, mostri e rune qui si aggiornano da soli.
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                <a className="btn btn-gold" href="/api/account-json/plugin" download="HuntersWarsAccount.js" style={{ textDecoration: "none" }}>⬇ Scarica il mio plugin SWEX</a>
-                <button className="btn btn-ghost" onClick={async () => { if (!confirm("Creare una chiave nuova? Il plugin già installato smette di funzionare finché non scarichi e metti quello nuovo.")) return; await fetch("/api/account-json/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ renew: true }) }); alert("Chiave cambiata: riscarica il plugin."); }}>Cambia chiave</button>
-              </div>
-              <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>Il plugin manda solo mostri e rune, nient'altro del profilo. Dentro c'è una chiave personale: non passarlo ad altri.</div>
-            </div>
-          )}
-        </div>
-      </GamePanel>
+      )}
+      {showPanel && <GamePanel><AccountPanel acct={acct} meta={meta} onSaved={(c, m) => { setAcct(c); setMeta(m); setShowPanel(false); }} /></GamePanel>}
+      {busy && <div style={{ fontSize: 13, color: "var(--text-muted)", textAlign: "center" }}>Cerco la combinazione migliore fra le tue rune…</div>}
+      {err && <div style={{ color: C.red, fontSize: 12.5 }}>{err}</div>}
 
       {res?.status === "missing" && (
         <GamePanel><div style={{ color: C.red, fontWeight: 800 }}>Non hai: {res.missing.join(", ")}</div><div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>Il deck si calcola solo se hai tutti e 3 i mostri.</div></GamePanel>

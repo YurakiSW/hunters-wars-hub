@@ -17,7 +17,7 @@ import WhatsAppIcon from "../WhatsAppIcon";
 const TABS = [
   { id: "guide", label: "Runaggio" },
   { id: "check", label: "La mia build va bene?" },
-  { id: "json", label: "Dal mio account" },
+  { id: "json", label: "Con le mie rune" },
 ];
 
 export default function DeckSheet({
