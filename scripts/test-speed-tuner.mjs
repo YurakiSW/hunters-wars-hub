@@ -163,5 +163,26 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   check("Leo: tutti a 215, muove prima Leo (green), poi i nemici", got.startsWith("gL rB rA") || got.startsWith("gL rA rB"), got);
 }
 
+// Immunità (Flora, 29/12/2026): blocca il pushback, a meno che la skill la ignori.
+{
+  const mk = (ign) => [
+    U("gA", "green", 0, { total: 300, support: { imm: { who: "all", turns: 2, cd: 5 } } }),
+    U("gB", "green", 1, { total: 200 }),
+    U("rP", "red", 0, { total: 250, hostile: [{ id: 0, kind: "atb", pct: 50, aoe: true, cd: null, hits: 1, ignImm: ign }] }),
+  ];
+  const bar = (rows) => rows.get("gB").reduce((a, c) => a + (c.barOut || 0), 0);
+  const blocked = simulate(mk(false), null, 8);
+  const through = simulate(mk(true), null, 8);
+  check("Immunità blocca il pushback", bar(blocked) === 0 && blocked.get("gB").some((c) => c.immBlock), bar(blocked));
+  check("skill che ignora l'Immunità passa", bar(through) > 0, bar(through));
+}
+// "−50% each" con 3 colpi (Chun-Li S2): toglie fino a 150.
+{
+  const units = [U("gC", "green", 0, { total: 300, hostile: [{ id: 0, kind: "atb", pct: 50, aoe: false, cd: null, hits: 3 }] }), U("rX", "red", 0, { total: 299 })];
+  const rows = simulate(units, null, 6);
+  const first = rows.get("rX").find((c) => c.barOut);
+  check("3 colpi da −50%: barra a 0", first && first.barOut >= 99, first && first.barOut);
+}
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

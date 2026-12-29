@@ -139,11 +139,13 @@ export default function SpeedTunerPage() {
       selfBuff: u.fixedSpeed || (defBossOnlyFor(u.name) && (state.mode || "siege") !== "dungeon") ? null : m.sb || null,
       stack: u.fixedSpeed ? null : m.st || null,
       // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
-      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0 || m.sa || isFastPaceMon(u.name) || isJamire(u.name) || homoSkillsOf(u.name))
+      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0 || m.sa || m.im || isFastPaceMon(u.name) || isJamire(u.name) || homoSkillsOf(u.name))
         ? {
           // Ogni effetto si può spegnere/accendere a mano (Roberto, 21/12/2026);
           // quelli condizionali (Mihyang) partono spenti.
           buff: !!m.b && u.buffOn !== false, buffCd: m.bc ?? null, buffHas: !!m.b, buffTurns: m.bt || 2,
+          // Immunità a squadra o a sé (blocca pushback, slow, stun nemici).
+          imm: m.im || null,
           // Barra solo a condizione (es. Mihyang: se toglie buff): spenta finché non la accendi.
           atbAll: m.a > 0 && (u.atbAllOn ?? !m.ax) ? m.a : null, atbAllCd: m.ac ?? null,
           atbOne: m.o > 0 && (u.atbOneOn ?? !m.ox) ? m.o : null, atbOneCd: m.oc ?? null,
@@ -177,7 +179,7 @@ export default function SpeedTunerPage() {
       // solo quelli attivati a mano sulla carta ("e se entra").
       hostileAll: u.fixed != null || u.fixedSpeed || !m.hx ? null : m.hx.map((h, i) => ({ id: i, kind: h.k, absorb: !!h.ab, pct: h.p, turns: h.t, chance: h.c, aoe: !!h.a, resist: h.r !== 0, cond: !!h.q, hits: h.h || 1, cd: h.cd })),
       hostile: !(state.effects || state.advanced) || u.fixed != null || u.fixedSpeed ? null : [
-        ...(m.hx || []).map((h, i) => ({ id: i, kind: h.k, absorb: !!h.ab, pct: h.p, turns: h.t, aoe: !!h.a, cd: h.cd, target: u.hxTarget?.[i] || null })).filter((h) => u.hxOn?.[h.id]),
+        ...(m.hx || []).map((h, i) => ({ id: i, kind: h.k, absorb: !!h.ab, pct: h.p, turns: h.t, aoe: !!h.a, cd: h.cd, hits: h.ph ? h.h || 1 : 1, ignImm: !!h.ii, target: u.hxTarget?.[i] || null })).filter((h) => u.hxOn?.[h.id]),
         // Set Despair (Flora, 25/12/2026): 25% di stun a ogni attacco, niente ricarica.
         ...(u.despair ? [{ id: "despair", kind: "stun", turns: 1, aoe: false, cd: null, target: u.despairTarget || null }] : []),
       ],
@@ -1188,7 +1190,7 @@ function TickTable({ seg }) {
 
 // Cosa succede in una cella della timeline (Flora, 21/12/2026: buff e barre
 // vanno sempre mostrati, quando si attivano e quando si possono attivare).
-const USED_ICON = { buff: "⏩", all: "⤴", one: "➚", reset: "⟲" };
+const USED_ICON = { buff: "⏩", all: "⤴", one: "➚", reset: "⟲", imm: "🛡" };
 // Specifiche delle skill (Flora, 21/12/2026): sulle carte solo i tasti,
 // i dettagli (quanto, ricarica, condizione) qui sotto la timeline.
 function Specs({ seg }) {
@@ -1242,6 +1244,9 @@ function cellTitle(c, u) {
   if (c.used?.includes("all")) t.push(`${u.name} dà barra a tutti gli alleati`);
   if (c.used?.includes("one")) t.push(`${u.name} dà barra a un alleato`);
   if (c.used?.includes("reset")) t.push(`${u.name} azzera le ricariche degli alleati`);
+  if (c.used?.includes("imm")) t.push(`${u.name} dà l'Immunità`);
+  if (c.immIn) t.push("Riceve l'Immunità");
+  if (c.immBlock) t.push("Immunità: pushback/slow/stun bloccati");
   if (c.cdLeft) t.push(`Skill di supporto in ricarica: pronta tra ${c.cdLeft} turn${c.cdLeft === 1 ? "o" : "i"}`);
   if (c.barIn) t.push(`Riceve +${Math.round(c.barIn)}% di barra`);
   if (c.buffIn) t.push("Riceve lo speed buff");
