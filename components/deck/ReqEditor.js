@@ -2,7 +2,8 @@
 // Editor dei requisiti (admin e deck manager): set ottimale/accettabile,
 // main stat 2/4/6 e, per ogni statistica, rosso oppure verde+giallo.
 import { useState } from "react";
-import { GameMonster, SetIcon, monsterOf, C } from "./GameBits";
+import { GameMonster, SetIcon, monsterOf, C, deckSpeedContext } from "./GameBits";
+import { normalizeMonsterName } from "../../lib/textUtils";
 import { STAT_KEYS, STAT_LABEL, STAT_PCT, SET_NAMES, MAIN_OPTIONS, setsPieces, parseSets, parseMains, DEFAULT_BASE } from "../../lib/presetReq";
 
 function emptyUnit(u) {
@@ -39,6 +40,45 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
   const units = deck.units.slice(0, 3);
   const [req, setReq] = useState(() => ({ units: units.map((u, i) => JSON.parse(JSON.stringify(deck.req?.units?.[i] || emptyUnit(u)))) }));
   const [busy, setBusy] = useState(false);
+  const [tuneNote, setTuneNote] = useState("");
+  // Cambiando a mano la SPD (minimo o suggerita) di un mostro, gli altri due
+  // si accordano da soli sull'ordine dei turni, 1 di SPD in battaglia di
+  // differenza (torre + leader compresi). Restano 🔒 come valori a mano.
+  const speedCtx = deckSpeedContext(deck, idx, normalizeMonsterName);
+  const tuneFrom = (i, key, sheetVal) => {
+    const order = speedCtx.order;
+    if (!order || sheetVal === "" || sheetVal == null || !Number.isFinite(Number(sheetVal))) return;
+    setReq((cur) => {
+      const next = { ...cur, units: cur.units.map((u) => JSON.parse(JSON.stringify(u))) };
+      const info = units.map((u, j) => {
+        const base = monsterOf(idx, u.name)?.maxStats?.spd;
+        const sw = (next.units[j]?.setsOpt || []).includes("Swift") ? 25 : 0;
+        return { base, sw, lead: speedCtx.leadSpd[j] || 0 };
+      });
+      if (info.some((x) => x.base == null)) return cur;
+      const toCombat = (j, sheet) => { const { base, sw, lead } = info[j]; return sheet - base - Math.ceil((base * sw) / 100) + base + Math.ceil((base * (sw + lead + 15)) / 100); };
+      const toSheet = (j, combat) => { const { base, sw, lead } = info[j]; return combat - Math.ceil((base * (sw + lead + 15)) / 100) + Math.ceil((base * sw) / 100); };
+      const pos = order.indexOf(i);
+      const c0 = toCombat(i, Number(sheetVal));
+      const changed = [];
+      order.forEach((j, p2) => {
+        if (j === i) return;
+        const target = c0 - (p2 - pos); // dopo di lui: −1, −2; prima di lui: +1, +2
+        const u = next.units[j];
+        u.stats = u.stats || {};
+        const r = u.stats.spd && u.stats.spd.lvl === "red" ? { ...u.stats.spd } : { lvl: "red", min: "" };
+        r[key] = toSheet(j, target);
+        if (key === "sug" && r.min !== "" && r.min != null && Number(r.min) > r.sug) r.min = r.sug;
+        if (key === "min" && r.sug != null && r.sug !== "" && Number(r.sug) < r.min) r.sug = r.min;
+        r.locked = true;
+        u.stats.spd = r;
+        u.offLocks = (u.offLocks || []).filter((z) => z !== "spd");
+        changed.push(`${units[j].name} ${r[key]}`);
+      });
+      setTuneNote(changed.length ? `Turni accordati (${key === "sug" ? "suggerita" : "minimo"}, 1 di SPD in battaglia di differenza): ${changed.join(", ")}.` : "");
+      return next;
+    });
+  };
   const [err, setErr] = useState("");
 
   const upd = (i, fn) => setReq((r) => ({ ...r, units: r.units.map((x, j) => (j === i ? fn(JSON.parse(JSON.stringify(x))) : x)) }));
@@ -118,7 +158,7 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
                   <label style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: "var(--text-faint)" }}>
                     {label}
                     <span style={{ color, fontWeight: 800, fontSize: 12.5 }}>{b0 != null ? "+" : ""}</span>
-                    <input type="number" inputMode="numeric" value={shown(r[key])} onChange={(e) => setS({ [key]: stored(e.target.value) })} style={{ ...inp, borderColor: color, color }} />
+                    <input type="number" inputMode="numeric" value={shown(r[key])} onChange={(e) => { const v = stored(e.target.value); setS({ [key]: v }); if (k === "spd" && (key === "min" || key === "sug")) tuneFrom(i, key, v); }} style={{ ...inp, borderColor: color, color }} />
                     {b0 != null && r[key] !== "" && r[key] != null && <span>= {Math.round(Number(r[key])).toLocaleString("it-IT")}{pct}</span>}
                   </label>
                 );
@@ -150,6 +190,7 @@ export default function ReqEditor({ deck, idx, onSaved, onCancel }) {
           </div>
         );
       })}
+      {tuneNote && <div style={{ fontSize: 12.5, color: C.green, background: "rgba(79,220,143,.08)", border: "1px solid rgba(79,220,143,.35)", borderRadius: 8, padding: "6px 10px" }}>⚙ {tuneNote}</div>}
       {err && <div style={{ color: C.red, fontSize: 13 }}>{err}</div>}
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
         <button className="btn btn-ghost" onClick={auto} disabled={busy} title="Verde = la build migliore che ha vinto, giallo = la più bassa che ha vinto, rosso = la SPD minima delle vittorie">↻ Ricalcola dalla Siege</button>
