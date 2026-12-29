@@ -489,6 +489,56 @@ function UsageTab() {
 // ogni "Sincronizza bestiario".
 const AUDIT_LABEL = { warn: "⚠ Non capite", nosim: "Capite ma non simulate", cond: "A condizione (partono spente)" };
 const AUDIT_COLOR = { warn: "var(--ember)", nosim: "#c9b6ff", cond: "var(--gold)" };
+// Pulizia dei nomi "(ID x)" doppioni nei dati salvati (Flora, 29/12/2026).
+function IdCleanup() {
+  const [busy, setBusy] = useState(false);
+  const [r, setR] = useState(null);
+  const [err, setErr] = useState("");
+  async function run(action) {
+    setBusy(true); setErr("");
+    let cursor = "0", undoId = null;
+    const tot = { scanned: 0, changed: 0, renamed: 0, conflicts: [], examples: [] };
+    try {
+      for (let i = 0; i < 30; i++) {
+        const res = await fetch("/api/admin/id-cleanup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, cursor, undoId }) });
+        const d = await res.json();
+        if (!res.ok || d.error) throw new Error(d.error || "Errore");
+        if (action === "undo") { setR({ undo: d }); setBusy(false); return; }
+        if (d.noPairs) { setR({ noPairs: true }); setBusy(false); return; }
+        tot.scanned += d.scanned; tot.changed += d.changed; tot.renamed += d.renamed;
+        tot.conflicts.push(...(d.conflicts || [])); if (tot.examples.length < 12) tot.examples.push(...d.examples.slice(0, 12 - tot.examples.length));
+        undoId = d.undoId || undoId; cursor = d.cursor;
+        if (d.done) break;
+      }
+      setR({ action, ...tot });
+    } catch (e) { setErr(String(e.message || e)); }
+    setBusy(false);
+  }
+  return (
+    <div style={{ marginTop: 28 }}>
+      <h3 style={{ marginBottom: 6 }}>Pulisci i nomi con "(ID …)"</h3>
+      <p style={{ fontSize: 12.5, color: "var(--text-faint)", marginBottom: 10 }}>
+        Nei dati salvati (difese, counter, deck, statistiche Siege) sostituisce i doppioni "Nome (ID x)" che sono lo stesso mostro col nome pulito.
+        I mostri con skill diverse non si toccano. Prima premi "Controlla"; la pulizia si può annullare. Serve una "Sincronizza bestiario" fatta dopo il 29/12.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => run("check")}>{busy && <Spinner />}Controlla</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !r || r.action !== "check" || !r.changed} onClick={() => { if (confirm(`Pulisco ${r.changed} chiavi?`)) run("apply"); }}>Pulisci</button>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { if (confirm("Rimetto tutto com'era prima dell'ultima pulizia?")) run("undo"); }}>Annulla ultima pulizia</button>
+      </div>
+      {err && <p style={{ color: "var(--red)", fontSize: 12.5, marginTop: 8 }}>{err}</p>}
+      {r?.noPairs && <p style={{ fontSize: 12.5, marginTop: 8 }}>Nessun doppione trovato: lancia prima "Sincronizza bestiario".</p>}
+      {r?.undo && <p style={{ fontSize: 12.5, marginTop: 8 }}>{r.undo.ok ? `Ripristinate ${r.undo.restored} chiavi.` : r.undo.error}</p>}
+      {r && !r.noPairs && !r.undo && (
+        <div style={{ fontSize: 12.5, marginTop: 8 }}>
+          <p>{r.action === "apply" ? "Fatto: " : "Da pulire: "}<b>{r.changed}</b> chiavi su {r.scanned} ({r.renamed} da rinominare){r.conflicts.length ? ` · ${r.conflicts.length} non rinominate perché il nome pulito esiste già` : ""}.</p>
+          {r.examples.length > 0 && <ul style={{ margin: "6px 0 0 16px", color: "var(--text-faint)" }}>{r.examples.map((x, i) => <li key={i} className="f-mono" style={{ fontSize: 11 }}>{x.key}{x.newKey ? ` → ${x.newKey}` : ""}</li>)}</ul>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SkillAudit() {
   const [d, setD] = useState(null);
   const [tab, setTab] = useState("warn");
@@ -676,6 +726,7 @@ function MonstersTab() {
         {syncMonMsg && <p style={{ fontSize: 12.5, color: "var(--green)", marginTop: 8 }}>{syncMonMsg}</p>}
         {/* Controllo skill dello Speed Tuner qui, accanto alla sync (Flora, 29/12/2026). */}
         <SkillAudit key={syncMonMsg || "audit"} />
+        <IdCleanup />
         {syncNewMonsters.length > 0 && (
           <div style={{ marginTop: 8, display: "flex", alignItems: "flex-start", gap: 8 }}>
             <Sticker name="saltella" size={52} style={{ flexShrink: 0 }} />
