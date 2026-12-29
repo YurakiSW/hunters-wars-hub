@@ -138,7 +138,7 @@ export default function SpeedTunerPage() {
       selfBuff: u.fixedSpeed ? null : m.sb || null,
       stack: u.fixedSpeed ? null : m.st || null,
       // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
-      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0)
+      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0 || isFastPaceMon(u.name) || homoSkillsOf(u.name))
         ? {
           // Ogni effetto si può spegnere/accendere a mano (Roberto, 21/12/2026);
           // quelli condizionali (Mihyang) partono spenti.
@@ -148,6 +148,20 @@ export default function SpeedTunerPage() {
           atbOne: m.o > 0 && (u.atbOneOn ?? !m.ox) ? m.o : null, atbOneCd: m.oc ?? null,
           atbAllPct: m.a > 0 ? m.a : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
           oneTarget: u.oneTarget || null, oneRule: m.or || null,
+          // Fast Pace: skill a scelta dell'Homunculus Luce (percorso Alpha), parte spenta.
+          fastPaceHas: isFastPaceMon(u.name), fastPace: isFastPaceMon(u.name) && !!u.fastPaceOn, fastPaceCd: 4, fastPaceTarget: u.fastPaceTarget || null,
+          homo: homoSkillsOf(u.name),
+          ...(() => {
+            // Skill a scelta accese a mano: diventano barra/speed buff normali.
+            const on = (homoSkillsOf(u.name) || []).filter((x) => u.homoOn?.[x.id]);
+            const o = {};
+            for (const x of on) {
+              if (x.atbOne) { o.atbOne = x.atbOne; o.atbOneCd = x.atbOneCd; o.atbOnePct = x.atbOne; }
+              if (x.atbAll) { o.atbAll = x.atbAll; o.atbAllCd = x.atbAllCd; o.atbAllPct = x.atbAll; }
+              if (x.buff) { o.buff = true; o.buffCd = x.buffCd; o.buffHas = true; o.buffTurns = 2; }
+            }
+            return o;
+          })(),
         }
         : null, defIgnoreSpd: !!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name),
         defFullAt: defFullAtFor(u.name),
@@ -176,7 +190,7 @@ export default function SpeedTunerPage() {
       const auto = autoLead(units, mode);
       const override = team.leadOverride !== "" && team.leadOverride != null ? { amount: num(team.leadOverride), element: null } : null;
       const lead = override || auto;
-      const hasBuffGiver = units.some((u) => u.support?.buff);
+      const hasBuffGiver = units.some((u) => u.support?.buff || u.support?.fastPace);
       for (const u of units) {
         u.lead = leadFor(u, lead);
         u.total = u.fixed != null ? u.fixed : combatSpeed({ base: u.base, plus: u.plus, swift: u.swift, lead: u.lead, tower });
@@ -600,6 +614,23 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
               ATK bar 1
             </button>
           )}
+          {u.support.homo?.map((x) => (
+            <button key={x.id} onClick={() => onUnit({ homoOn: { ...(u.homoOn || {}), [x.id]: !u.homoOn?.[x.id] } })} style={chipStyle(!!u.homoOn?.[x.id], "var(--gold)")}
+              title={`${x.tip} Accendila solo se il tuo Homunculus ha questa skill.`}>
+              {x.label}
+            </button>
+          ))}
+          {u.support.fastPaceHas && (
+            <button onClick={() => onUnit({ fastPaceOn: !u.support.fastPace })} style={chipStyle(u.support.fastPace, "var(--gold)")}
+              title="Fast Pace (Homunculus Luce, percorso Alpha): porta la barra di TUTTI al 100%, alleati e nemici, e dà lo speed buff per 2 turni all'alleato scelto. Ricarica 4 (al massimo delle skill-up). Accendilo solo se il tuo Homunculus ha questa skill.">
+              Fast Pace
+            </button>
+          )}
+          {u.support.fastPace && (
+            <select value={u.fastPaceTarget || ""} onChange={(e) => onUnit({ fastPaceTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A chi va lo speed buff di Fast Pace">
+              {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>speed buff a: {x.name}</option>)}
+            </select>
+          )}
           {u.support.atbOne != null && (
             <select value={u.oneTarget || ""} onChange={(e) => onUnit({ oneTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A chi dà la barra. Auto = all'alleato con la barra più bassa in quel momento (come in autoplay)">
               <option value="">barra a: auto ({u.support.oneRule === "highest" ? "barra più alta" : "barra più bassa"})</option>
@@ -747,6 +778,25 @@ function chipStyle(on, color) {
     border: `1px solid ${on ? color : "var(--border)"}`, background: on ? color : "transparent",
     color: on ? "#fff" : "var(--text-muted)",
   };
+}
+
+// Homunculus Luce: le skill si scelgono con l'evoluzione, il bestiario non le
+// conosce; Fast Pace si accende a mano (Nicola, 29/12/2026).
+function isFastPaceMon(name) { return /^light homunculus\b/i.test(String(name || "")); }
+// Altre skill a scelta dell'Homunculus che cambiano i turni (testi di gioco,
+// al massimo delle skill-up).
+const HOMO_SKILLS = {
+  light: [
+    { id: "alphaAcc", label: "Alpha-Accelerate", tip: "Operation Alpha - Accelerate: riempie la barra di un alleato. Ricarica 3.", atbOne: 100, atbOneCd: 3 },
+    { id: "betaAcc", label: "Beta-Accelerate", tip: "Operation Beta - Accelerate: barra +20% a tutti gli alleati. Ricarica 3.", atbAll: 20, atbAllCd: 3 },
+  ],
+  dark: [
+    { id: "unbalanced", label: "Unbalanced Field", tip: "Unbalanced Field: speed buff a tutti gli alleati per 2 turni (lo slow sui nemici non è simulato). Ricarica 4.", buff: true, buffCd: 4 },
+  ],
+};
+function homoSkillsOf(name) {
+  const m = String(name || "").match(/^(light|dark)\s+homunculus\b/i);
+  return m ? HOMO_SKILLS[m[1].toLowerCase()] : null;
 }
 
 function AddMonster({ monsters, onAdd }) {
