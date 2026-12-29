@@ -107,5 +107,24 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   check("Fast Pace: Drago, Homunculus, Ian, Drago, Homunculus, nemico", got === "gJ gH gI gJ gH rM", got);
 }
 
+// Fast Pace con speed buff a sé stesso (Nicola, 29/12/2026): tutti a 100,
+// Homunculus col buff è il più veloce e rigioca subito.
+{
+  const units = [
+    U("gJ", "green", 0, { total: 377 }),
+    U("gH", "green", 1, { total: 369, support: { fastPace: true, fastPaceTarget: "gH", fastPaceCd: 4 } }),
+    U("gI", "green", 2, { total: 292 }),
+    U("rM", "red", 0, { total: 306 }), U("rD", "red", 1, { total: 291 }), U("rZ", "red", 2, { total: 289 }),
+  ];
+  const rows = simulate(units, null, 12);
+  const seq = [];
+  for (let t = 0; t < rows.get("gJ").length; t++) {
+    const acts = units.map((u) => [u.key, rows.get(u.key)[t].acted]).filter(([, a]) => a).sort((a, b) => a[1] - b[1]);
+    for (const [k] of acts) seq.push(k);
+  }
+  const got = seq.slice(0, 3).join(" ");
+  check("Fast Pace su sé: Drago, Homunculus, Homunculus", got === "gJ gH gH", got);
+}
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

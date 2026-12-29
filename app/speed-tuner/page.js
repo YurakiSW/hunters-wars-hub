@@ -668,6 +668,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           {u.support.fastPace && (
             <select value={u.fastPaceTarget || ""} onChange={(e) => onUnit({ fastPaceTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A chi va lo speed buff di Fast Pace">
               {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>speed buff a: {x.name}</option>)}
+              <option value={u.key}>speed buff a: sé stesso</option>
             </select>
           )}
           {u.support.atbOne != null && (
