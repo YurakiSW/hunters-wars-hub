@@ -6,21 +6,33 @@
 // Stesse props di <input type="number">: onChange riceve { target: { value } }.
 import { useEffect, useRef, useState } from "react";
 
-function useMedia(query) {
-  const [on, setOn] = useState(false);
+export function useTouch() {
+  const [touch, setTouch] = useState(false);
   useEffect(() => {
     try {
-      const mq = window.matchMedia(query);
-      const upd = () => setOn(mq.matches);
+      const mq = window.matchMedia("(pointer: coarse)");
+      const upd = () => setTouch(mq.matches);
       upd();
       mq.addEventListener?.("change", upd);
       return () => mq.removeEventListener?.("change", upd);
     } catch { /* niente */ }
-  }, [query]);
-  return on;
+  }, []);
+  return touch;
 }
-export const useTouch = () => useMedia("(pointer: coarse)");
-export const useNarrow = (max = 640, min = 0) => useMedia(`(min-width: ${min}px) and (max-width: ${max}px)`);
+
+export function useNarrow(max = 640) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    try {
+      const mq = window.matchMedia(`(max-width: ${max}px)`);
+      const upd = () => setNarrow(mq.matches);
+      upd();
+      mq.addEventListener?.("change", upd);
+      return () => mq.removeEventListener?.("change", upd);
+    } catch { /* niente */ }
+  }, [max]);
+  return narrow;
+}
 
 export default function NumStep({ value, onChange, min, max, step = 1, placeholder, style, force, compact, ...rest }) {
   const timer = useRef(null);
