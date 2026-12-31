@@ -504,7 +504,7 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
         <strong style={{ color: t.color, fontSize: 14 }}>{t.label}</strong>
         {actions}
         <div style={{ flex: 1 }} />
-        {!allFixed && <><Field label="Lead %" w={narrow ? 112 : 58}>
+        {!allFixed && <><Field label="Lead %" w={112}>
           <NumStep
             min="0" value={team.leadOverride}
             placeholder={comp.auto ? String(comp.auto.amount) : "0"}
@@ -512,7 +512,7 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
             onChange={(e) => onTeam({ leadOverride: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })}
           />
         </Field>
-        <Field label="Torre %" w={narrow ? 112 : 52}>
+        <Field label="Torre %" w={112}>
           <NumStep min="0" value={team.tower === "" || team.tower == null ? "" : team.tower} placeholder={String(comp.tower)} onChange={(e) => onTeam({ tower: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)) })} />
         </Field></>}
       </div>
@@ -623,7 +623,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           <NumStep min="0" value={u.fixedSpeed} onChange={(e) => onUnit({ fixedSpeed: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </label>
       ) : (<>
-      <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 5 }}>
         <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }} title="La speed delle rune: il numero VERDE accanto alla SPD nella scheda del mostro (es. 106 +111 → scrivi 111)">SPD rune
           <NumStep min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </label>

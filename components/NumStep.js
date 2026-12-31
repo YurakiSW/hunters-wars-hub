@@ -1,6 +1,6 @@
 "use client";
-// Numero con − e + (Roberto/Flora, 31/12/2026): su telefono e tablet si cambia
-// il valore coi tasti senza aprire ogni volta la tastiera. Tenendo premuto
+// Numero con − e + (Roberto/Flora, 31/12/2026): si cambia il valore coi tasti
+// senza aprire ogni volta la tastiera (anche su PC, Flora 31/12). Tenendo premuto
 // scorre da solo e accelera. La tastiera si apre solo toccando il numero.
 // Stesse props di <input type="number">: onChange riceve { target: { value } }.
 import { useEffect, useRef, useState } from "react";
@@ -40,7 +40,7 @@ export default function NumStep({ value, onChange, min, max, step = 1, placehold
   cur.current = value;
   useEffect(() => () => clearTimeout(timer.current), []);
   const input = <input type="number" inputMode="decimal" value={value} min={min} max={max} step={step} placeholder={placeholder} onChange={onChange} style={style} {...rest} />;
-  if (!touch && !force) return input;
+  if (force === false) return input;
   const bump = (dir) => {
     const raw = cur.current;
     const startFrom = raw === "" || raw == null ? Number(placeholder) || 0 : Number(raw) || 0;
