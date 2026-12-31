@@ -39,8 +39,13 @@ let ko = 0;
 const t = (n, c, x = "") => { console.log(`  ${c ? "ok  " : "FALLITO"} ${n}${c ? "" : " -> " + x}`); if (!c) ko++; };
 const good = await load();
 for (const [n, sk] of Object.entries(M)) { const r = good(n, sk); t(`${n}: nessuna segnalazione`, !r.issues.length, JSON.stringify(r.issues)); }
-const { tunerShape } = await import(pathToFileURL(join(load.dir, "speedTunerUnit.mjs")).href);
-t("Bernard 2A: 30% nel tool, in gilda nessuno lo potenzia (31/12)", tunerShape({ com2usId: 11533, name: "Bernard 2A", atbBoost: 34.5 }).a === 30 && tunerShape({ com2usId: 15931, atbBoost: 22 }).a === 22);
+// Skill-up della barra sulla carta (31/12/2026): le 2A partono dal valore scritto nella skill.
+const { tunerShape, unitFromShape } = await import(pathToFileURL(join(load.dir, "speedTunerUnit.mjs")).href);
+const bar = (rec, u = {}) => unitFromShape(tunerShape(rec), { name: rec.name, ...u }).support?.atbAll;
+const B2 = { com2usId: 11533, name: "Bernard 2A", awaken: 2, atbBoost: 34.5 };
+t("Bernard 2A: 30% di partenza, 31,5% con uno, 34,5% con due skill-up", bar(B2) === 30 && bar(B2, { barLv: { all: 1 } }) === 31.5 && bar(B2, { barLv: { all: 2 } }) === 34.5 && bar(B2, { barLv: { all: 9 } }) === 34.5);
+t("Conrad (non 2A): resta a skill maxata", bar({ com2usId: 16214, name: "Conrad", awaken: 1, atbBoost: 23, barUps: { all: { b: 20, u: [5, 5, 5] } } }) === 23);
+t("mostro senza skill-up della barra: non cambia", bar({ com2usId: 1, name: "X", awaken: 1, atbBoost: 15 }) === 15);
 const BUGS = [
   ["Dova", "buff a tutta la squadra (31/12)", "skillFlags.js", "if (oneSpd && (spdEff", "if (spdEff) out.spdBuff = true; else if (oneSpd && (spdEff"],
   ["Dova", "buff all'alleato perso", "speedTunerUnit.js", "oneBuff: m.ob || null", "oneBuff: null"],
@@ -50,7 +55,7 @@ const BUGS = [
   ["Bernard", "ricarica sbagliata", "skillFlags.js", "Math.max(1, skill.cooltime - cdUps)", "skill.cooltime"],
   ["Bernard", "barra di squadra non data a chi la lancia (31/12)", "speedTunerCalc.js", "sp.atbAllNoSelf ? mates : [actor, ...mates]", "mates"],
   ["Hongyeon", "barra data anche a chi è escluso", "speedTunerCalc.js", "sp.atbAllNoSelf ? mates : [actor, ...mates]", "[actor, ...mates]"],
-  ["Bernard 2A", "potenziamenti della barra ignorati", "skillFlags.js", "barMul: 1 + sum(/Attack Bar Recovery/i) / 100", "barMul: 1"],
+  ["Bernard 2A", "potenziamenti della barra ignorati", "speedTunerUnit.js", "steps.slice(0, lv)", "steps.slice(0, 0)"],
   ["Camaryn", "potenziamenti della probabilità ignorati", "skillFlags.js", "rateUp: sum(/Effect Rate/i)", "rateUp: 0"],
   ["Johanna", "stun a uno invece che a tutti", "skillFlags.js", "return i > 0 ? aoeAt(sents, i - 1) : false;", "return false;"],
   ["Eluin", "\"stunning\" non letto", "skillFlags.js", "|\\bstunning\\s+(?:the|all|each|them|it|an?)\\b", ""],

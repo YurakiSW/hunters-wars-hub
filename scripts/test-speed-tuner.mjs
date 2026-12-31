@@ -243,5 +243,16 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   check("Dice Magician Luce: tutti a 0, buff agli altri, lei stunnata", Math.abs(r.get("e")[t0 + 1].atb - 19.6) < 0.05 && r.get("x")[t0].buffIn && !r.get("g")[t0].buffIn && at(r, "g", 2).stunned, String(r.get("e")[t0 + 1].atb));
 }
 
+// Elsharion (Andrei, 31/12/2026): +5 per ogni buff sugli alleati e su di lui, max +100;
+// lo speed buff dato in battaglia conta per ogni alleato che lo ha.
+{
+  const E = (o) => ({ total: 200, eff: 0, elsharion: true, ...o });
+  check("Elsharion: +5 a buff, massimo +100", liveSpeed(E({ allyBuffs: 3 }), false) === 215 && liveSpeed(E({}), false) === 200 && liveSpeed(E({ allyBuffs: 20 }), false, 0, false, 3) === 300);
+  const units = [U("g", "green", 0, { total: 300, support: { buff: true, buffCd: 5, buffTurns: 2 } }), U("x", "green", 1, { total: 100 }), U("e", "green", 2, { total: 200, elsharion: true, allyBuffs: 2 })];
+  const r = simulate(units, null, 12), t0 = r.get("g").findIndex((c) => c.acted);
+  const step = Math.round((r.get("e")[t0 + 1].atb - r.get("e")[t0].atb) * 10) / 10; // tick dopo il buff
+  check("Elsharion: speed buff su 3 alleati = +15, poi ×1,3", Math.abs(step - (200 + 25) * 1.3 * 0.07) < 0.11, String(step));
+}
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

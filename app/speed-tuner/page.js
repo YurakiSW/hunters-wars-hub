@@ -6,7 +6,7 @@ import NumStep, { useNarrow, useTouch } from "../../components/NumStep";
 import { unitFromShape } from "../../lib/speedTunerUnit";
 import {
   combatSpeed, speedBuffPct, liveSpeed, autoLead, leadFor, simulate, defIgnore,
-  chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance, spdDmgBonus,
+  chillBuffsOf, allyBuffsOf, isElsharion, MAX_ALLY_BUFFS, DEFAULT_TOWER_BY_MODE, landChance, spdDmgBonus,
 } from "../../lib/speedTunerCalc";
 
 // SPEED TUNER (21/12/2026, Flora + Roberto). Impaginazione ispirata a SWCalc:
@@ -129,6 +129,10 @@ export default function SpeedTunerPage() {
   // Dati del mostro dalla sync (aggiornati con le patch) + campi della scheda.
   function enrich(u, teamUnits) {
     const m = byName.get(u.name) || {};
+    const auto = unitFromShape(m, u, { mode: state.mode || "siege", adv: !!(state.advanced || state.effects) });
+    // Barra coi suoi skill-up, anche negli eventi di ADVANCED.
+    const mUp = { ...m, a: auto.support?.atbAllPct ?? m.a, o: auto.support?.atbOnePct ?? m.o };
+    const elsharion = isElsharion(u.name); // la speed per i buff degli alleati ha già il suo contatore
     return {
       ...u,
       element: m.e || null,
@@ -142,13 +146,13 @@ export default function SpeedTunerPage() {
       leaderSkill: m.l ? { attribute: "Attack Speed", ...m.l } : null,
       // Speed buff a sé stesso e speed che si accumula in battaglia (da SWARFARM).
       // Agrius: tutta la passiva (speed buff a sé + DEF) solo contro i boss (Flora, 29/12/2026).
-      ...unitFromShape(m, u, { mode: state.mode || "siege", adv: !!(state.advanced || state.effects) }),
+      ...auto,
       // ADVANCED (Flora, 29/12/2026): eventi di battaglia messi a mano, solo se acceso.
-      spdEvent: m.ev || aeSpd(m.ae),
-      advEv: m.ae || null,
-      advSpd: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advSpdOn ? advSpdOf(u, m.ev || aeSpd(m.ae)) : null,
+      spdEvent: elsharion ? null : m.ev || aeSpd(m.ae),
+      advEv: elsharion && m.ae ? { ...m.ae, spd: undefined } : m.ae || null,
+      advSpd: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advSpdOn && !elsharion ? advSpdOf(u, m.ev || aeSpd(m.ae)) : null,
       advBar: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advBarOn ? advBarOf(u, m.ae) : null,
-      advAlly: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advAllyOn ? advAllyOf(u, m) : null,
+      advAlly: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advAllyOn ? advAllyOf(u, mUp) : null,
       advBuff: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advBuffOn ? advBuffOf(u, m.ae) : null,
       advPush: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advPushOn ? advPushOf(u, m.ae) : null,
       fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
@@ -173,9 +177,11 @@ export default function SpeedTunerPage() {
         // Chi dà lo speed buff alla squadra lo riceve sempre anche lui (Flora, 31/12/2026).
         u.givesBuff = !!u.support?.buff && !u.support?.buffNoSelf;
         u.receivesBuff = u.givesBuff || u.receivesBuff !== false;
-        u.buffed = hasBuffGiver && u.receivesBuff ? liveSpeed(u, true) : null;
         u.start = liveSpeed(u, false);
       }
+      // Speed col buff della squadra; a Elsharion contano anche i buff che prendono gli altri.
+      const nBuffed = units.some((u) => u.support?.buff) ? units.filter((u) => u.receivesBuff).length : 1;
+      for (const u of units) u.buffed = hasBuffGiver && u.receivesBuff ? liveSpeed(u, true, 0, false, nBuffed) : null;
       out[t.id] = {
         units, auto, lead, hasBuffGiver, mode, tower,
         supports: units.filter((u) => u.support || u.selfBuff || u.stack),
@@ -211,7 +217,7 @@ export default function SpeedTunerPage() {
       const firstCell = (u) => rows.get(u.key).find((x) => x.acted);
       const firstTurn = (u) => firstCell(u)?.acted ?? Infinity;
       const firstBuffed = new Map(units.map((u) => [u.key, !!firstCell(u)?.buffed]));
-      const boxSpeed = new Map(units.map((u) => [u.key, firstBuffed.get(u.key) ? liveSpeed(u, true) : u.start]));
+      const boxSpeed = new Map(units.map((u) => [u.key, u.elsharion ? liveSpeed(u, firstBuffed.get(u.key), 0, false, firstCell(u)?.alliesBuffed || 0) : firstBuffed.get(u.key) ? liveSpeed(u, true) : u.start]));
       // Scaletta = ordine VERO del primo giro (Flora/Roberto, 23/12/2026):
       // in cima chi fa #1, poi #2, #3... calcolato con buff e barre attivi o
       // spenti come sono impostati. Chi non muove nei tick mostrati va in
@@ -535,9 +541,34 @@ function Icon({ src, src2, name, size = 34, el, lead = false }) {
   );
 }
 
+// Buff in testa contati a mano: i suoi per Chilling, quelli di tutta la squadra per Elsharion.
+const headBuffs = (u) => (u.chilling ? chillBuffsOf(u) : u.elsharion ? allyBuffsOf(u) : 0);
+
+// Righe "− numero +" della carta (PC e telefono): buff di Chilling, buff sugli alleati
+// di Elsharion, skill-up della barra (Andrei, 31/12/2026).
+function CounterRows({ u, onUnit, chip, fontSize, gap = 0 }) {
+  const rows = [
+    u.chilling && { id: "chill", label: "Buff in testa", n: chillBuffsOf(u), max: 10, set: (n) => ({ chillBuffs: n }) },
+    u.elsharion && { id: "ally", label: "Buff sugli alleati e su di lui", n: allyBuffsOf(u), max: MAX_ALLY_BUFFS, after: `+${5 * allyBuffsOf(u)} speed`, title: "Conta i buff di partenza (Will, Shield…) su tutta la squadra: +5 di speed l'uno, massimo +100. Lo speed buff dato in battaglia si aggiunge da solo.", set: (n) => ({ allyBuffs: n }) },
+    ...(u.barUps || []).map((x) => ({
+      id: x.k, label: x.k === "self" ? "Skill-up barra a sé" : "Skill-up barra", n: x.lv, max: x.max, of: true, after: `+${itn(x.pct)}%`,
+      title: "Quanti skill-up della barra ha il tuo mostro. 0 = il valore scritto nella skill.", set: (n) => ({ barLv: { ...(u.barLv || {}), [x.k]: n } }),
+    })),
+  ].filter(Boolean);
+  return rows.map((x) => (
+    <div key={x.id} title={x.title} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 5, fontSize, marginBottom: gap, color: "var(--text-faint)" }}>
+      {x.label}
+      <button aria-label="meno" disabled={x.n <= 0} onClick={() => onUnit(x.set(x.n - 1))} style={{ ...chip(false, BLUE), opacity: x.n <= 0 ? 0.4 : 1 }}>−</button>
+      <strong style={{ color: BLUE, minWidth: 12, textAlign: "center" }}>{x.n}{x.of ? `/${x.max}` : ""}</strong>
+      <button aria-label="più" disabled={x.n >= x.max} onClick={() => onUnit(x.set(x.n + 1))} style={{ ...chip(false, BLUE), opacity: x.n >= x.max ? 0.4 : 1 }}>+</button>
+      {x.after && <strong style={{ color: "var(--green)" }}>{x.after}</strong>}
+    </div>
+  ));
+}
+
 function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUnit, onRemove }) {
   const inputStyle = { width: "100%", padding: "3px 5px", fontSize: 12 };
-  const showBlue = (hasBuffGiver && u.receivesBuff) || (u.chilling && chillBuffsOf(u) > 0);
+  const showBlue = (hasBuffGiver && u.receivesBuff) || headBuffs(u) > 0;
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
   return (
     <div style={{ position: "relative", border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 8, padding: 7, background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 45%)" : "var(--bg-soft)" }}>
@@ -663,18 +694,11 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
           <button onClick={u.givesBuff ? undefined : () => onUnit({ receivesBuff: !u.receivesBuff })} title={u.givesBuff ? "Lo speed buff lo dà lei: lo riceve sempre anche lei" : "Clic per dire se riceve lo speed buff"} style={{ ...chipStyle(u.receivesBuff, BLUE), flex: 1, whiteSpace: "nowrap", cursor: u.givesBuff ? "default" : "pointer" }}><FxIcon kind="speed" title="Speed buff" size={14} fallback="⏩" /> Speed buff</button>
         )}
       </div>
-      {u.chilling && (
-        <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, marginBottom: 5, color: "var(--text-faint)" }}>
-          Buff in testa
-          <button onClick={() => onUnit({ chillBuffs: Math.max(0, chillBuffsOf(u) - 1) })} style={chipStyle(false, BLUE)}>−</button>
-          <strong style={{ color: BLUE, minWidth: 12, textAlign: "center" }}>{chillBuffsOf(u)}</strong>
-          <button onClick={() => onUnit({ chillBuffs: Math.min(10, chillBuffsOf(u) + 1) })} style={chipStyle(false, BLUE)}>+</button>
-        </div>
-      )}
+      <CounterRows u={u} onUnit={onUnit} chip={chipStyle} fontSize={10} gap={5} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, borderRadius: 6, padding: "3px 6px", background: showBlue ? BLUE_SOFT : "var(--surface)" }}>
         <span style={{ fontSize: 10, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{u.total} in gioco</span>
         {showBlue && (
-          <span style={{ display: "inline-flex", alignItems: "baseline", gap: 4 }} title="Speed con speed buff e/o buff di Chilling">
+          <span style={{ display: "inline-flex", alignItems: "baseline", gap: 4 }} title="Speed con speed buff e/o buff in testa">
             <strong style={{ color: "var(--green)", fontSize: 13 }}>{fmt(nowSpeed)}</strong>
             <span style={{ fontSize: 10, color: "var(--green)", fontWeight: 700 }}>totale</span>
           </span>
@@ -693,14 +717,14 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
 //  riga 3: Rune, Eff %, In gioco, Buff (tocca Buff per riceverlo o no)
 function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUnit, onRemove }) {
   const [open, setOpen] = useState(false);
-  const showBlue = (hasBuffGiver && u.receivesBuff) || (u.chilling && chillBuffsOf(u) > 0);
+  const showBlue = (hasBuffGiver && u.receivesBuff) || headBuffs(u) > 0;
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
   const inputStyle = { width: "100%", padding: "3px 4px", fontSize: 14, height: 28 };
   const box = { display: "flex", flexDirection: "column", gap: 2, minWidth: 0, background: "var(--surface)", borderRadius: 7, padding: "3px 5px" };
   const lab = { fontSize: 9.5, color: "var(--text-faint)", lineHeight: 1.1 };
   const sp = u.support;
   const chip = (on, color) => ({ ...chipStyle(on, color), padding: "2px 8px", fontSize: 11, lineHeight: "16px" });
-  const hasExtra = !!(sp?.homo?.length || sp?.fastPaceHas || (sp?.atbOne != null) || (sp?.imm?.who === "one" || sp?.immMore?.who === "one") || u.chilling || u.defIgnoreSpd || u.spdDmgMax || u.defBossOnly || (u.fixed == null && !u.baseKnown));
+  const hasExtra = !!(sp?.homo?.length || sp?.fastPaceHas || (sp?.atbOne != null) || (sp?.imm?.who === "one" || sp?.immMore?.who === "one") || u.chilling || u.elsharion || u.barUps?.length || u.defIgnoreSpd || u.spdDmgMax || u.defBossOnly || (u.fixed == null && !u.baseKnown));
   return (
     <div style={{ border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 9, padding: 6, background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 60%)" : "var(--bg-soft)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
@@ -743,7 +767,7 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
             <NumStep min="0" value={u.eff} onChange={(e) => onUnit({ eff: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
           </div>
           <div style={box}><span style={lab}>In gioco</span><strong style={{ fontSize: 15, lineHeight: "28px" }}>{u.total}</strong></div>
-          {hasBuffGiver || u.chilling ? (
+          {hasBuffGiver || u.chilling || u.elsharion ? (
             <button onClick={hasBuffGiver && !u.givesBuff ? () => onUnit({ receivesBuff: !u.receivesBuff }) : undefined}
               style={{ ...box, textAlign: "left", cursor: hasBuffGiver && !u.givesBuff ? "pointer" : "default", border: `1px solid ${showBlue ? BLUE : "var(--border)"}`, background: showBlue ? BLUE_SOFT : "var(--surface)" }}
               title={u.givesBuff ? "Lo speed buff lo dà lei: lo riceve sempre anche lei" : "Tocca per dire se riceve lo speed buff"}>
@@ -785,14 +809,7 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
               {mates.map((x) => <option key={x.key} value={x.key}>barra a: {x.name}</option>)}
             </select>
           )}
-          {u.chilling && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-faint)" }}>
-              Buff in testa
-              <button onClick={() => onUnit({ chillBuffs: Math.max(0, chillBuffsOf(u) - 1) })} style={chip(false, BLUE)}>−</button>
-              <strong style={{ color: BLUE, minWidth: 14, textAlign: "center" }}>{chillBuffsOf(u)}</strong>
-              <button onClick={() => onUnit({ chillBuffs: Math.min(10, chillBuffsOf(u) + 1) })} style={chip(false, BLUE)}>+</button>
-            </div>
-          )}
+          <CounterRows u={u} onUnit={onUnit} chip={chip} fontSize={12} />
           {u.defBossOnly && !u.dungeonMode
             ? <div style={{ fontSize: 11, color: "var(--violet)" }}>Passiva solo contro i <b>boss</b>: la vedi in modalità Dungeon.</div>
             : (u.defIgnoreSpd || u.spdDmgMax) && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
@@ -1206,7 +1223,7 @@ function TickTable({ seg }) {
           {seg.order.map((u) => {
             const color = u.team === "green" ? "var(--green)" : "var(--red)";
             const soft = u.team === "green" ? "var(--green-soft)" : "var(--red-soft)";
-            // Parte già buffato (speed buff da un'ondata prima) o Chilling coi suoi buff.
+            // Parte già buffato (speed buff da un'ondata prima) o coi buff in testa (Chilling, Elsharion).
             // Riquadro davanti alla riga (come lo schema di Roberto): blu con
             // l'icona dello speed buff e la speed GIÀ buffata se in questa
             // battaglia il mostro riceve lo speed buff (in qualsiasi tick);
@@ -1215,7 +1232,7 @@ function TickTable({ seg }) {
             const getsBuff = !!seg.firstBuffed?.get(u.key);
             // Prende almeno un turno grazie alla barra di un alleato (bar booster).
             const getsBar = seg.rows.get(u.key).some((c) => c.boosted);
-            const blue = getsBuff || (u.chilling && chillBuffsOf(u) > 0);
+            const blue = getsBuff || headBuffs(u) > 0;
             const shown = seg.boxSpeed?.get(u.key) ?? u.start;
             return (
               <tr key={u.key}>
@@ -1230,6 +1247,7 @@ function TickTable({ seg }) {
                       {u.chilling && chillBuffsOf(u) >= 1 && <FxIcon kind="immunity" title="Immunità" fallback={<BuffDot l="W" title="Will (Immunità)" />} />}
                       {u.chilling && chillBuffsOf(u) >= 2 && <FxIcon kind="shield" title="Shield" fallback={<BuffDot l="S" title="Shield" />} />}
                       {u.chilling && chillBuffsOf(u) > 2 && <BuffDot l={`+${chillBuffsOf(u) - 2}`} title="Altri buff in testa" />}
+                      {u.elsharion && allyBuffsOf(u) > 0 && <BuffDot l={`+${allyBuffsOf(u)}`} title="Buff sugli alleati e su di lui" />}
                     </span>
                   </span>
                 </td>
@@ -1272,7 +1290,7 @@ const USED_ICON = { self: "", buff: "⏩", all: "⤴", one: "➚", reset: "⟲",
 // Specifiche delle skill (Flora, 21/12/2026): sulle carte solo i tasti,
 // i dettagli (quanto, ricarica, condizione) qui sotto la timeline.
 function Specs({ seg }) {
-  const list = seg.order.filter((u) => u.support || u.selfBuff || u.stack);
+  const list = seg.order.filter((u) => u.support || u.selfBuff || u.stack || u.elsharion);
   if (!list.length) return null;
   const pct = (v) => (v >= 100 ? "piena" : `+${itn(v)}%`);
   return (
@@ -1288,6 +1306,7 @@ function Specs({ seg }) {
           sp.imm?.who === "one" && `🛡 Immunità a un alleato per ${sp.imm.turns} turn${sp.imm.turns === 1 ? "o" : "i"} · ricarica ${sp.imm.cd}`,
           sp.fastPace && `Fast Pace: barra al 100% a tutti · ricarica ${sp.fastPaceCd || 4}`,
           sp.resetCdTurn && `⟲ azzera le ricariche degli alleati al suo ${sp.resetCdTurn}° turno`,
+          u.elsharion && `↑ +5 speed per ogni buff sugli alleati e su di lui (max 100)`,
           u.stack && `↑ +${u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} ${u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max ${u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})`,
         ].filter(Boolean);
         if (!bits.length) return null;
