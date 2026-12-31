@@ -2,12 +2,12 @@
 import { useEffect, useState } from "react";
 import ConfirmModal from "../ConfirmModal";
 import MonsterCrest from "../MonsterCrest";
-import { Spinner, Loading, Hint, Result, callApi } from "./shared";
+import { Spinner, Fold, Hint, Result, callApi } from "./shared";
 
 // Difese create due volte e counter ripetuti sulla stessa difesa. Contano come
 // uguali anche le versioni collab/normale dello stesso mostro (Admin → Mostri).
-// Qui si vede sempre PRIMA cosa succede: unire ed eliminare non si annulla.
-export default function DuplicatesSection({ isAdmin }) {
+// Se non ce ne sono, il riquadro non compare. Qui si vede sempre PRIMA cosa succede: unire ed eliminare non si annulla.
+export default function DuplicatesSection({ isAdmin, onChange }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(null); // id della difesa che si sta unendo, o "counters"
   const [confirm, setConfirm] = useState(null); // { message, label, run }
@@ -26,17 +26,19 @@ export default function DuplicatesSection({ isAdmin }) {
     setBusy(null);
     setResult(r.ok ? { ok: true, text: text(r.data) } : { ok: false, text: r.error });
     load();
+    if (r.ok) onChange?.();
   }
 
-  if (!data) return result ? <Result result={result} /> : <Loading>Controllo...</Loading>;
+  if (!data) return <Result result={result} />;
   const { defs, counters } = data;
+  const total = defs.length + counters.toDelete.length + counters.needsReview.length;
+  if (!total) return <Result result={result} style={{ marginTop: 0, marginBottom: 12 }} />;
 
   return (
-    <div>
+    <Fold title={`⚠️ Doppioni (${total})`} open={!!result}>
       <Result result={result} style={{ marginTop: 0, marginBottom: 12 }} />
 
-      <div className="section-label">Difese doppie ({defs.length})</div>
-      {defs.length === 0 && <Hint>Nessuna Difesa doppia. 🎉</Hint>}
+      {defs.length > 0 && <div className="section-label">Difese doppie ({defs.length})</div>}
       {defs.map((group) => (
         <div key={group[0].id} className="card" style={{ marginBottom: 12 }}>
           {group.map((d, i) => (
@@ -59,12 +61,11 @@ export default function DuplicatesSection({ isAdmin }) {
         </div>
       ))}
 
-      <div className="section-label" style={{ marginTop: 24 }}>Counter doppi ({counters.toDelete.length})</div>
-      <Hint>
+      {counters.toDelete.length > 0 && <div className="section-label">Counter doppi ({counters.toDelete.length})</div>}
+      {counters.toDelete.length > 0 && <Hint>
         Stessa difesa, stesso leader e stessa squadra. Si toglie solo quello arrivato dal Siege Log: un counter scritto o
         corretto a mano non viene mai eliminato.
-      </Hint>
-      {counters.toDelete.length === 0 && <Hint>Nessun counter da togliere. 🎉</Hint>}
+      </Hint>}
       {counters.toDelete.length > 0 && (
         <div className="card" style={{ marginBottom: 12 }}>
           {counters.toDelete.map((c) => (
@@ -100,6 +101,6 @@ export default function DuplicatesSection({ isAdmin }) {
       )}
 
       {confirm && <ConfirmModal message={confirm.message} confirmLabel={confirm.label} onConfirm={confirm.run} onCancel={() => setConfirm(null)} />}
-    </div>
+    </Fold>
   );
 }

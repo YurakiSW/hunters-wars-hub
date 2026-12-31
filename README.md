@@ -184,7 +184,7 @@ refreshProposals()
    └─ se la coppia supera la soglia, crea una proposta
    │
    ▼
-Admin → Approvazioni Siege Log
+Admin → Counter → Da approvare
    ├─ "Approva"            pubblica la variante migliore così com'è
    └─ "Modifica e approva" apre il form precompilato coi dati del log; se si
                            cambia la lead, le statistiche si ricalcolano
@@ -369,13 +369,13 @@ modifichi le statistiche. Su cron-job.org conviene schedularla giornaliera.
 
 | Scheda | Cosa c'è |
 |---|---|
-| **Approvazioni Siege Log** | le proposte nate dalle battaglie |
-| **Import Log ATK Siege** | carica a mano il log di chi non ha il plugin |
-| **Gestione def/counter** | in attesa, doppioni (difese e counter, con anteprima), elimina in blocco |
-| **Mostri** | sincronizzazione, controllo skill, coppie collab, nomignoli, mostri a mano |
-| **Roster gilda** · **Utenti & ruoli** · **Utilizzo** | account e chi usa cosa |
-| **Stagioni e backup** | stato del cambio stagione, statistiche dei counter, backup |
-| **Diagnostica** | collegamenti, difese e counter incompleti, ricalcolo Combat Stats |
+| **Counter → Da approvare** | proposte nate dalle battaglie e counter scritti dai membri |
+| **Counter → Tutti** | elenco con ricerca, modifica, eliminazione anche in blocco; i doppioni compaiono in cima se ce ne sono |
+| **Counter → Importa log** | carica a mano il log di chi non ha il plugin |
+| **Gilda → Roster** · **Utenti e ruoli** · **Utilizzo** | account e chi usa cosa |
+| **Sito → Mostri** | sincronizzazione, controllo skill, coppie collab, nomignoli, mostri a mano |
+| **Sito → Stagioni e backup** | stato del cambio stagione, statistiche dei counter, backup |
+| **Sito → Diagnostica** | collegamenti, difese e counter incompleti, ricalcolo Combat Stats |
 
 Il **ricalcolo Combat Stats** serve solo dopo una correzione alle regole di calcolo:
 i counter pubblicati hanno le statistiche congelate all'approvazione. Non tocca i

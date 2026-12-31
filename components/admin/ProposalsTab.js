@@ -9,13 +9,14 @@ import { Spinner, Loading, Result, callApi } from "./shared";
 
 const keyOf = (p) => `${p.defK}::${p.counterK}`;
 
-const SUB_TABS = [
-  ["pending", "In attesa"],
-  ["update_available", "Aggiornamento disponibile"],
-  ["underperforming", "⚠️ Da rivedere"],
-  ["approved", "Approvate"],
-  ["rejected", "Rifiutate"],
+// Da decidere: si mostrano solo i gruppi che hanno qualcosa dentro.
+const TODO = [
+  ["pending", "Nuovi"],
+  ["update_available", "Da aggiornare"],
+  ["underperforming", "⚠️ Scesi sotto il 90%"],
 ];
+// Già decise: stanno in fondo, come storico.
+const HISTORY = [["approved", "Approvate"], ["rejected", "Rifiutate"]];
 
 export default function ProposalsTab({ isAdmin }) {
   const [subTab, setSubTab] = useState("pending");
@@ -61,6 +62,12 @@ export default function ProposalsTab({ isAdmin }) {
     if (data.ok) setCounts(data.counts);
   }
   useEffect(() => { loadCounts(); }, []);
+  // Finito un gruppo si passa da soli al prossimo che ha qualcosa da decidere.
+  const isHistory = HISTORY.some(([id]) => id === subTab);
+  const firstTodo = TODO.find(([id]) => counts?.[id] > 0)?.[0];
+  useEffect(() => {
+    if (!isHistory && firstTodo && !(counts[subTab] > 0)) setSubTab(firstTodo);
+  }, [counts]);
 
   useEffect(() => { load(); setSelectedProposals(new Set()); }, [subTab]);
 
@@ -126,32 +133,36 @@ export default function ProposalsTab({ isAdmin }) {
 
   return (
     <div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-        {SUB_TABS.map(([id, label]) => (
-          <button
-            key={id} className={`btn ${subTab === id ? "btn-primary" : "btn-ghost"}`} onClick={() => setSubTab(id)}
-            style={id === "underperforming" && counts?.[id] > 0 && subTab !== id ? { borderColor: "var(--red)", color: "var(--red)" } : undefined}
-          >
-            {label}{counts?.[id] > 0 ? ` (${counts[id]})` : ""}
-          </button>
-        ))}
-      </div>
+      {isHistory ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
+          <button className="btn btn-ghost" style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => setSubTab(firstTodo || "pending")}>← Da approvare</button>
+          <strong style={{ fontSize: 14 }}>{HISTORY.find(([id]) => id === subTab)[1]} ({counts?.[subTab] ?? 0})</strong>
+        </div>
+      ) : firstTodo && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+          {TODO.filter(([id]) => counts[id] > 0).map(([id, label]) => (
+            <button key={id} className={`btn ${subTab === id ? "btn-primary" : "btn-ghost"}`} style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={() => setSubTab(id)}>{label} ({counts[id]})</button>
+          ))}
+        </div>
+      )}
       <Result result={{ ok: false, text: error }} style={{ marginTop: 0, marginBottom: 10 }} />
 
-      {subTab !== "approved" && (
+      {subTab !== "approved" && proposals.length > 0 && (
         <div style={{ marginBottom: 14, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <button className="btn btn-ghost" disabled={proposals.length === 0} onClick={toggleSelectAllProposals}>
-            {selectedProposals.size === proposals.length && proposals.length > 0 ? "Deseleziona tutto" : "Seleziona tutto"}
+          <button className="btn btn-ghost" onClick={toggleSelectAllProposals}>
+            {selectedProposals.size === proposals.length ? "Deseleziona tutto" : "Seleziona tutto"}
           </button>
+          {/* I tasti in blocco compaiono solo dopo aver selezionato qualcosa. */}
+          {selectedProposals.size > 0 && <>
           {canApprove && (
-            <button className="btn btn-green" disabled={selectedProposals.size === 0 || bulkApproving} onClick={() => bulkAct("approve")}>
+            <button className="btn btn-green" disabled={bulkApproving} onClick={() => bulkAct("approve")}>
               {bulkApproving && <Spinner />}✓ Approva selezionati ({selectedProposals.size})
             </button>
           )}
           {(subTab === "pending" || subTab === "update_available") && (
             <button
               className="btn btn-danger"
-              disabled={selectedProposals.size === 0 || bulkApproving}
+              disabled={bulkApproving}
               onClick={() => setConfirmBulk("reject")}
             >
               ✕ Rifiuta selezionati ({selectedProposals.size})
@@ -159,10 +170,10 @@ export default function ProposalsTab({ isAdmin }) {
           )}
           {subTab === "underperforming" && (
             <>
-              <button className="btn btn-ghost" disabled={selectedProposals.size === 0 || bulkApproving} onClick={() => bulkAct("dismiss")}>
+              <button className="btn btn-ghost" disabled={bulkApproving} onClick={() => bulkAct("dismiss")}>
                 {bulkApproving && <Spinner />}Ignora selezionati ({selectedProposals.size})
               </button>
-              <button className="btn btn-danger" disabled={selectedProposals.size === 0 || bulkApproving} onClick={() => setConfirmBulk("unpublish")}>
+              <button className="btn btn-danger" disabled={bulkApproving} onClick={() => setConfirmBulk("unpublish")}>
                 🗑 Rifiuta e rimuovi selezionati ({selectedProposals.size})
               </button>
             </>
@@ -172,10 +183,11 @@ export default function ProposalsTab({ isAdmin }) {
               coppia tornerebbe a essere riproposta. Il server rifiuta
               comunque la richiesta di chi non è Admin (14/08/2026, Flora). */}
           {subTab === "rejected" && isAdmin && (
-            <button className="btn btn-danger" disabled={selectedProposals.size === 0 || bulkApproving} onClick={() => setConfirmBulk("delete_proposal")}>
+            <button className="btn btn-danger" disabled={bulkApproving} onClick={() => setConfirmBulk("delete_proposal")}>
               🗑 Elimina definitivamente selezionati ({selectedProposals.size})
             </button>
           )}
+          </>}
         </div>
       )}
       {confirmBulk && (
@@ -198,7 +210,7 @@ export default function ProposalsTab({ isAdmin }) {
       {loading ? (
         <Loading />
       ) : proposals.length === 0 ? (
-        <p style={{ color: "var(--text-faint)" }}>Niente qui.</p>
+        <p style={{ color: "var(--text-faint)", fontSize: 13 }}>{isHistory ? "Niente qui." : "✓ Niente da approvare."}</p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {proposals.map((p) => (
@@ -348,6 +360,15 @@ export default function ProposalsTab({ isAdmin }) {
                 </div>
               )}
             </div>
+          ))}
+        </div>
+      )}
+
+      {!isHistory && counts && (
+        <div style={{ marginTop: 14, fontSize: 12.5, color: "var(--text-faint)" }}>
+          Già decise:{" "}
+          {HISTORY.map(([id, label], i) => (
+            <span key={id}>{i > 0 && " · "}<button onClick={() => setSubTab(id)} style={{ background: "none", border: "none", padding: "4px 0", color: "var(--violet)", fontSize: 12.5, textDecoration: "underline" }}>{label.toLowerCase()} ({counts[id] || 0})</button></span>
           ))}
         </div>
       )}

@@ -87,11 +87,13 @@ export default function AllContentSection() {
           <button className="btn btn-ghost" onClick={toggleSelectAll} disabled={defs.length === 0}>
             {allSelected ? "Deseleziona tutto" : "Seleziona tutte le Difese"}
           </button>
-          <button className="btn btn-ghost" onClick={toggleSelectAllPendingCounters} disabled={pendingCounterKeys.length === 0}>
-            {allPendingCountersSelected ? "Deseleziona counter in attesa" : `Seleziona tutti i counter in attesa (${pendingCounterKeys.length})`}
-          </button>
-          <button className="btn btn-green" disabled={selectedCounters.size === 0} onClick={bulkApprove}>✓ Approva selezionati ({selectedCounters.size})</button>
-          <button className="btn btn-danger" disabled={total === 0} onClick={() => setConfirmOpen(true)}>🗑 Elimina selezionati ({total})</button>
+          {pendingCounterKeys.length > 0 && (
+            <button className="btn btn-ghost" onClick={toggleSelectAllPendingCounters}>
+              {allPendingCountersSelected ? "Deseleziona counter in attesa" : `Seleziona i counter in attesa (${pendingCounterKeys.length})`}
+            </button>
+          )}
+          {selectedCounters.size > 0 && <button className="btn btn-green" onClick={bulkApprove}>✓ Approva ({selectedCounters.size})</button>}
+          {total > 0 && <button className="btn btn-danger" onClick={() => setConfirmOpen(true)}>🗑 Elimina ({total})</button>}
         </div>
       </div>
       {defs.map((d) => (

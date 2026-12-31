@@ -1,23 +1,21 @@
 "use client";
+// Tutte le difese e i counter del sito: si cercano, si correggono, si eliminano.
+// I doppioni compaiono in cima solo quando ce ne sono.
 import { useState } from "react";
-import PendingApprovalsSection from "./PendingApprovalsSection";
+import DefCounterList from "./DefCounterList";
 import DuplicatesSection from "./DuplicatesSection";
 import AllContentSection from "./AllContentSection";
 
-const SUB_TABS = [["pending", "In attesa di approvazione"], ["duplicates", "Doppioni"], ["all", "Tutte / elimina in blocco"]];
-
 export default function ContentTab({ isAdmin }) {
-  const [subTab, setSubTab] = useState("pending");
+  const [bulk, setBulk] = useState(false);
+  const [rev, setRev] = useState(0); // cambia quando si uniscono i doppioni: ricarica l'elenco
   return (
     <div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-        {SUB_TABS.map(([id, label]) => (
-          <button key={id} className={`btn ${subTab === id ? "btn-primary" : "btn-ghost"}`} onClick={() => setSubTab(id)}>{label}</button>
-        ))}
+      <DuplicatesSection isAdmin={isAdmin} onChange={() => setRev((r) => r + 1)} />
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+        <button className="btn btn-ghost" style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => setBulk((v) => !v)}>{bulk ? "← Torna all'elenco" : "☑ Seleziona più di uno"}</button>
       </div>
-      {subTab === "pending" && <PendingApprovalsSection />}
-      {subTab === "duplicates" && <DuplicatesSection isAdmin={isAdmin} />}
-      {subTab === "all" && <AllContentSection />}
+      {bulk ? <AllContentSection key={rev} /> : <DefCounterList key={rev} />}
     </div>
   );
 }

@@ -8,10 +8,13 @@ import CounterForm from "../CounterForm";
 import CounterTemplatePicker from "../CounterTemplatePicker";
 import MonsterCrest from "../MonsterCrest";
 import { CounterTagSwitch } from "../CounterTag";
+import { Loading } from "./shared";
 import { formatNickname, displayAuthorName, counterAuthorLabel } from "../../lib/textUtils";
 
-export default function PendingApprovalsSection() {
+// Difese con i loro counter. `onlyPending` = solo quello che aspetta un sì o un no.
+export default function DefCounterList({ onlyPending = false }) {
   const [defs, setDefs] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
   // La ricerca vive nell'URL (?q=...), non solo in memoria — così tornando
@@ -42,6 +45,7 @@ export default function PendingApprovalsSection() {
   function load() {
     fetch("/api/defs").then((r) => r.json()).then((d) => {
       setDefs(d.defs || []);
+      setLoaded(true);
       // Apre da sole le Difese che hanno qualcosa da approvare, così si
       // vede subito il contenuto senza dover cliccare per espandere.
       setExpanded(new Set((d.defs || []).filter((def) => def.status === "pending" || def.counters.some((c) => c.status === "pending")).map((def) => def.id)));
@@ -113,7 +117,7 @@ export default function PendingApprovalsSection() {
 
   const totalPending = defs.filter((d) => d.status === "pending").length + defs.reduce((sum, d) => sum + d.counters.filter((c) => c.status === "pending").length, 0);
 
-  const qTokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const qTokens = (onlyPending ? "" : query).trim().toLowerCase().split(/\s+/).filter(Boolean);
   // Ogni "parola" cercata (anche più di una — 1, 2 o tutti e 3 i mostri di
   // una squadra) deve trovarsi in ALMENO uno dei nomi, non serve scriverli
   // nell'ordine esatto né tutti insieme.
@@ -130,20 +134,24 @@ export default function PendingApprovalsSection() {
     return (a.monsters[0] || "").localeCompare(b.monsters[0] || "");
   });
 
+  if (!loaded) return <Loading />;
   return (
     <div>
-      <input
-        placeholder="Cerca per mostro (difesa o counter)..."
-        value={query}
-        onChange={(e) => updateQuery(e.target.value)}
-        style={{ marginBottom: 14 }}
-      />
-      {totalPending === 0 && <p style={{ color: "var(--text-faint)", fontSize: 13.5 }}>Niente in attesa: tutto approvato. 🎉</p>}
+      {!onlyPending && (
+        <input
+          placeholder="Cerca per mostro (difesa o counter)..."
+          value={query}
+          onChange={(e) => updateQuery(e.target.value)}
+          style={{ marginBottom: 14 }}
+        />
+      )}
+      {onlyPending && totalPending === 0 && <p style={{ color: "var(--text-faint)", fontSize: 13 }}>✓ Niente da approvare.</p>}
 
       {filteredDefs.map((d) => {
         const pendingCounterCount = d.counters.filter((c) => c.status === "pending").length;
         const needsAttention = d.status === "pending" || pendingCounterCount > 0;
-        if (!needsAttention && d.counters.length === 0) return null;
+        if (!needsAttention && (onlyPending || d.counters.length === 0)) return null;
+        const counters = onlyPending ? d.counters.filter((c) => c.status === "pending") : d.counters;
         return (
           <div key={d.id} style={{ borderBottom: "1px solid var(--border-soft)" }}>
             <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "10px 12px", background: needsAttention ? "var(--ember-soft)" : "var(--bg-soft)" }}>
@@ -171,7 +179,7 @@ export default function PendingApprovalsSection() {
               )}
             </div>
 
-            {expanded.has(d.id) && d.counters.map((c) => (
+            {expanded.has(d.id) && counters.map((c) => (
               <div
                 key={c.id}
                 style={{
