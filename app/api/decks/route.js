@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, canManageDecks } from "../../../lib/auth";
 import { listDecks, createDeckFromScratch } from "../../../lib/decks";
+import { createPendingDrafts } from "../../../lib/deckDrafts";
 import { findUnknownMonster } from "../../../lib/monsters";
 import { validateCounterPayload } from "../../../lib/gameData";
 import { safeJson } from "../../../lib/apiUtils";
@@ -10,6 +11,7 @@ export async function GET() {
   if (!user || user.status !== "approved") {
     return NextResponse.json({ error: "Non autorizzato." }, { status: 401 });
   }
+  try { await createPendingDrafts(); } catch (err) { console.error("Deck dalle chat:", err); }
   const decks = await listDecks();
   return NextResponse.json({ decks });
 }

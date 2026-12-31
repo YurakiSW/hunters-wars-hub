@@ -24,7 +24,8 @@ export async function PATCH(request, { params }) {
   }
 
   if (payload.units) {
-    const errors = validateCounterPayload(payload);
+    // Deck nati da una chat: rune e artefatti possono mancare, si salva lo stesso.
+    const errors = validateCounterPayload(payload, { partial: !!deck.fromDraft });
     if (errors.length) {
       return NextResponse.json({ error: "Campi mancanti o non validi: " + errors.join("; ") }, { status: 400 });
     }

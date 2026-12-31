@@ -128,6 +128,7 @@ tengono con indici espliciti (set di ID).
 | `def:{id}:counters` | set degli ID counter di quella difesa |
 | `counter:{id}` | counter: unità, rune, artefatti, ordine turni, strategia, stato |
 | `deck:ids` · `deck:{id}` | deck di attacco |
+| `deckdrafts:done` | deck di `data/deckDrafts.js` già creati |
 
 ### Statistiche Siege (il pezzo più delicato)
 

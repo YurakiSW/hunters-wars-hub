@@ -84,21 +84,22 @@ export function MonsterGuide({ deck, i, idx }) {
         <GameMonster name={u.name} lead={u.lead} idx={idx} size={46} />
         <div style={{ minWidth: 0 }}>
           <div className="f-display" style={{ fontSize: 16 }}>{u.name}</div>
-          {!reqUnit && <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Requisiti non ancora inseriti{siege ? ": qui sotto la build vinta in Siege." : ": si vedono solo set e main stat del deck."}</div>}
+          {!reqUnit && <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Requisiti non ancora inseriti{own && deck.buildOf ? `: qui sotto la build di ${deck.buildOf}.` : siege ? ": qui sotto la build vinta in Siege." : ": si vedono solo set e main stat del deck."}</div>}
         </div>
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         {reqUnit && <VersionPanel title="Runaggio ottimale" color={C.green} reqUnit={reqUnit} version="opt" base={base} u={u} note={deck.req?.source === "manual" ? "deciso dalla gilda" : "la build migliore che ha vinto in Siege"} />}
         {reqUnit && showAcc && <VersionPanel title="Runaggio accettabile" color={C.yellow} reqUnit={reqUnit} version="acc" base={base} u={u} note={accNote(deck, reqUnit)} />}
-        {siege && (showSiege || !reqUnit) && <SiegeBuildPanel u={own ? u : { ...u, runes: (best.sets || []).join(" / "), stats: best.main ? [2, 4, 6].map((sl) => best.main[sl] || "").join(" / ") : u.stats }} reqUnit={reqUnit} base={base} stats={siege} owner={own ? deck.logOwnerNickname : null} />}
+        {siege && (showSiege || !reqUnit) && <SiegeBuildPanel u={own ? u : { ...u, runes: (best.sets || []).join(" / "), stats: best.main ? [2, 4, 6].map((sl) => best.main[sl] || "").join(" / ") : u.stats }} reqUnit={reqUnit} base={base} stats={siege} owner={own ? deck.logOwnerNickname : null} example={own ? deck.buildOf : null} />}
         {!reqUnit && !siege && <VersionPanel title="Runaggio" color={C.gold} reqUnit={null} version="opt" base={base} u={u} />}
       </div>
       <ArtifactsStrip u={u} />
+      {u.notes?.[0] && <div style={{ fontSize: 12.5, lineHeight: 1.45, color: "var(--text-muted)" }}><b style={{ color: C.gold }}>Note:</b> {u.notes[0]}</div>}
       {/* Accettabile e build della Siege a scomparsa: la scheda resta corta (Flora, 29/12/2026). */}
       {reqUnit && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button onClick={() => setShowAcc((v) => !v)} style={toggleBtn(showAcc, C.yellow)}>{showAcc ? "▾" : "▸"} Runaggio accettabile</button>
-          {siege && <button onClick={() => setShowSiege((v) => !v)} style={toggleBtn(showSiege, C.gold)}>{showSiege ? "▾" : "▸"} Build vinta in Siege</button>}
+          {siege && <button onClick={() => setShowSiege((v) => !v)} style={toggleBtn(showSiege, C.gold)}>{showSiege ? "▾" : "▸"} {own && deck.buildOf ? `Build di ${deck.buildOf}` : "Build vinta in Siege"}</button>}
         </div>
       )}
     </div>
@@ -106,12 +107,12 @@ export function MonsterGuide({ deck, i, idx }) {
 }
 
 // La build vera giocata in Siege (rune del replay), come nel deck di prima.
-function SiegeBuildPanel({ u, reqUnit, base, stats, owner }) {
+function SiegeBuildPanel({ u, reqUnit, base, stats, owner, example }) {
   const narrow = useNarrow();
   const look = fallbackLook(u);
   return (
-    <GamePanel title="Build vinta in Siege" titleColor={C.gold} style={{ flex: "1 1 300px", minWidth: 0, maxWidth: 560 }}>
-      <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--text-faint)", marginTop: -5, marginBottom: 6 }}>{owner ? `quella di ${owner}, dal replay` : "dal replay"}</div>
+    <GamePanel title={example ? `Build di ${example}` : "Build vinta in Siege"} titleColor={C.gold} style={{ flex: "1 1 300px", minWidth: 0, maxWidth: 560 }}>
+      <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--text-faint)", marginTop: -5, marginBottom: 6 }}>{example ? "un esempio, dal suo screenshot" : owner ? `quella di ${owner}, dal replay` : "dal replay"}</div>
       <div style={{ display: "flex", gap: narrow ? 4 : 10, alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap" }}>
         <StatPanel reqUnit={reqUnit} base={base} values={stats} compact={narrow} />
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, flex: narrow ? "0 0 auto" : "1 1 140px" }}>
