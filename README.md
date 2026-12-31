@@ -369,6 +369,7 @@ modifichi le statistiche. Su cron-job.org conviene schedularla giornaliera.
 | Scheda | Cosa c'è |
 |---|---|
 | **Approvazioni Siege Log** | le proposte nate dalle battaglie |
+| **Import Log ATK Siege** | carica a mano il log di chi non ha il plugin |
 | **Gestione def/counter** | in attesa, doppioni (difese e counter, con anteprima), elimina in blocco |
 | **Mostri** | sincronizzazione, controllo skill, coppie collab, nomignoli, mostri a mano |
 | **Roster gilda** · **Utenti & ruoli** · **Utilizzo** | account e chi usa cosa |

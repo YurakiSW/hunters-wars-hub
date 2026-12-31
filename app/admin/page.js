@@ -9,6 +9,7 @@ import { Loading } from "../../components/admin/shared";
 // Ogni scheda si scarica solo quando si apre: l'Admin resta leggero.
 const tab = (load) => dynamic(load, { ssr: false, loading: () => <Loading /> });
 const ProposalsTab = tab(() => import("../../components/admin/ProposalsTab"));
+const ImportLogTab = tab(() => import("../../components/admin/ImportLogTab"));
 const ContentTab = tab(() => import("../../components/admin/ContentTab"));
 const MonstersTab = tab(() => import("../../components/admin/MonstersTab"));
 const RosterTab = tab(() => import("../../components/admin/RosterTab"));
@@ -22,6 +23,7 @@ const DiagnosticaTab = tab(() => import("../../components/admin/DiagnosticaTab")
 // Le API controllano comunque i permessi per conto loro.
 const TABS = [
   { id: "siegeStats", label: "Approvazioni Siege Log", need: "manager", Tab: ProposalsTab },
+  { id: "import", label: "Import Log ATK Siege", need: "admin", Tab: ImportLogTab },
   { id: "content", label: "Gestione def/counter", need: "manager", Tab: ContentTab },
   { id: "monsters", label: "Mostri", need: "manager", Tab: MonstersTab },
   { id: "roster", label: "Roster gilda", need: "roster", Tab: RosterTab },

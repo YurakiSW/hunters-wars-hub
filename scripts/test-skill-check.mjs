@@ -13,6 +13,7 @@ async function load(file, from, to) {
     if (f === file) { if (!s.includes(from)) throw new Error("bug di prova non applicabile: " + from); s = s.replace(from, to); }
     writeFileSync(join(tmp, f.replace(/\.js$/, ".mjs")), s.replace(/from\s+"\.\/([\w-]+)"/g, 'from "./$1.mjs"'));
   }
+  load.dir = tmp;
   return (await import(pathToFileURL(join(tmp, "skillCheck.mjs")).href)).checkMonster;
 }
 const SPD = [{ name: "Increase Attack Speed", self_effect: false }];
@@ -38,6 +39,8 @@ let ko = 0;
 const t = (n, c, x = "") => { console.log(`  ${c ? "ok  " : "FALLITO"} ${n}${c ? "" : " -> " + x}`); if (!c) ko++; };
 const good = await load();
 for (const [n, sk] of Object.entries(M)) { const r = good(n, sk); t(`${n}: nessuna segnalazione`, !r.issues.length, JSON.stringify(r.issues)); }
+const { tunerShape } = await import(pathToFileURL(join(load.dir, "speedTunerUnit.mjs")).href);
+t("Bernard 2A: 30% nel tool, in gilda nessuno lo potenzia (31/12)", tunerShape({ com2usId: 11533, name: "Bernard 2A", atbBoost: 34.5 }).a === 30 && tunerShape({ com2usId: 15931, atbBoost: 22 }).a === 22);
 const BUGS = [
   ["Dova", "buff a tutta la squadra (31/12)", "skillFlags.js", "if (oneSpd && (spdEff", "if (spdEff) out.spdBuff = true; else if (oneSpd && (spdEff"],
   ["Dova", "buff all'alleato perso", "speedTunerUnit.js", "oneBuff: m.ob || null", "oneBuff: null"],
