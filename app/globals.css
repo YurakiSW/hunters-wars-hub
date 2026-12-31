@@ -77,6 +77,12 @@ input, select, textarea {
   width: 100%;
 }
 
+/* Niente freccette su/giù del browser nei campi numero (Roberto/Flora, 31/12/2026):
+   ci sono i tasti − e +, oppure si scrive. */
+input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
 /* Le checkbox/radio NON devono ereditare width:100% dalla regola sopra —
    altrimenti si allargano a riempire tutto lo spazio flessibile a
    disposizione e sfasciano il layout di qualsiasi riga in cui compaiono

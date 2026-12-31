@@ -2,6 +2,7 @@
 // Numero con − e + (Roberto/Flora, 31/12/2026): si cambia il valore coi tasti
 // senza aprire ogni volta la tastiera (anche su PC, Flora 31/12). Tenendo premuto
 // scorre da solo e accelera. La tastiera si apre solo toccando il numero.
+// `compact`: tasti e campo più stretti, per i telefoni piccoli.
 // Stesse props di <input type="number">: onChange riceve { target: { value } }.
 import { useEffect, useRef, useState } from "react";
 
@@ -33,7 +34,7 @@ export function useNarrow(max = 640) {
   return narrow;
 }
 
-export default function NumStep({ value, onChange, min, max, step = 1, placeholder, style, force, ...rest }) {
+export default function NumStep({ value, onChange, min, max, step = 1, placeholder, style, force, compact, ...rest }) {
   const timer = useRef(null);
   const cur = useRef(value);
   cur.current = value;
@@ -58,12 +59,12 @@ export default function NumStep({ value, onChange, min, max, step = 1, placehold
   };
   const stop = () => clearTimeout(timer.current);
   const fixedW = style?.width != null && !String(style.width).includes("%");
-  const btn = { flex: "0 0 auto", width: 24, minHeight: 26, padding: 0, border: "1px solid var(--border)", background: "var(--surface-hover)", color: "var(--text)", borderRadius: 6, fontSize: 15, fontWeight: 700, lineHeight: 1, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none", cursor: "pointer" };
+  const btn = { flex: "0 0 auto", width: compact ? 22 : 24, minHeight: 26, padding: 0, border: "1px solid var(--border)", background: "var(--surface-hover)", color: "var(--text)", borderRadius: 6, fontSize: 15, fontWeight: 700, lineHeight: 1, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none", cursor: "pointer" };
   return (
-    <span style={{ display: "inline-flex", alignItems: "stretch", gap: 3, width: fixedW ? undefined : "100%", maxWidth: "100%", minWidth: 0 }}>
+    <span style={{ display: "inline-flex", alignItems: "stretch", gap: compact ? 2 : 3, width: fixedW ? undefined : "100%", maxWidth: "100%", minWidth: 0 }}>
       <button type="button" aria-label="meno" style={btn} onPointerDown={start(-1)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}>−</button>
       <input type="number" inputMode="decimal" value={value} min={min} max={max} step={step} placeholder={placeholder} onChange={onChange} {...rest}
-        style={{ ...style, width: fixedW ? style.width : 0, minWidth: 34, flex: fixedW ? "0 0 auto" : "1 1 0", textAlign: "center", padding: "2px 1px" }} />
+        style={{ ...style, width: fixedW ? style.width : 0, minWidth: compact ? 30 : 34, flex: fixedW ? "0 0 auto" : "1 1 0", textAlign: "center", padding: "2px 1px" }} />
       <button type="button" aria-label="più" style={btn} onPointerDown={start(1)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}>+</button>
     </span>
   );

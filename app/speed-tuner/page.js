@@ -377,7 +377,7 @@ export default function SpeedTunerPage() {
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
               <div style={{ fontWeight: 700 }}>ADVANCED: effetti ed eventi in battaglia</div>
               <div style={{ flex: 1 }} />
-              <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }} title="Chiudi: la timeline torna senza eventi"
+              <button className="btn btn-ghost" style={{ padding: "2px 7px", fontSize: 11 }} title="Chiudi: la timeline torna senza eventi"
                 onClick={() => setState((s) => ({ ...s, advanced: false, effects: false }))}>Chiudi</button>
             </div>
             <div style={{ fontSize: 10, color: "var(--text-faint)", marginBottom: 6 }}>
@@ -408,33 +408,33 @@ export default function SpeedTunerPage() {
             })}
           </div>
         )}
-        <div style={{ display: "grid", gap: 12, alignItems: "start",
+        <div style={{ display: "grid", gap: 12, alignItems: state.mode === "dungeon" ? "start" : "stretch",
           // Verde e rosso affiancati (Flora, 21/12/2026); su schermi stretti uno sotto l'altro.
           // Avversario chiuso in Siege/Arena: il verde prende tutta la riga.
           gridTemplateColumns: (state.mode !== "dungeon" && !state.redOpen) ? "1fr" : "repeat(auto-fit, minmax(min(100%, 520px), 1fr))" }}>
           {TEAMS.map((t) => (t.id === "red" && state.mode !== "dungeon" && !state.redOpen) ? (
-            <button key="red" className="btn btn-ghost" style={{ justifySelf: "start", color: "var(--red)", borderColor: "var(--red)" }}
+            <button key="red" className="btn btn-ghost" style={{ justifySelf: "start", alignSelf: "start", color: "var(--red)", borderColor: "var(--red)" }}
               onClick={() => setState((s) => ({ ...s, redOpen: true }))}
               title="Serve solo per vedere se un nemico ti cutta o per la DEF di Ciri/Rigna">
               ＋ Avversario (facoltativo){state.red.units.length ? ` · ${state.red.units.length} mostri salvati` : ""}
             </button>
           ) : (
-            <div key={t.id}>
-            <TeamPanel
+            <div key={t.id} style={{ display: "grid", minWidth: 0 }}>
+            <TeamPanel pair={state.mode !== "dungeon" && !!state.redOpen}
               actions={<>
                 {state[t.id].units.length > 0 && (
-                  <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }}
+                  <button className="btn btn-ghost" style={{ padding: "2px 7px", fontSize: 11 }}
                     onClick={() => { if (confirm(`Svuotare solo il ${t.label}?`)) setState((s) => ({ ...s, [t.id]: emptyTeam() })); }}
                     title="Toglie tutti i mostri solo da questo team">Svuota</button>
                 )}
                 {state.mode !== "dungeon" && state[t.id].units.length > 0 && (
-                  <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }}
+                  <button className="btn btn-ghost" style={{ padding: "2px 7px", fontSize: 11 }}
                     onClick={() => copyTeam(t.id, enemyOf(t.id))}
                     title="Copia mostri e impostazioni nell'altro team">⧉ Copia nel {t.id === "green" ? "Red" : "Green"}</button>
                 )}
                 {t.id === "red" && state.mode !== "dungeon" && (
-                  <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }}
-                    onClick={() => setState((s) => ({ ...s, redOpen: false }))} title="Chiudi: la timeline torna solo al tuo team">Chiudi avversario</button>
+                  <button className="btn btn-ghost" style={{ padding: "2px 7px", fontSize: 11, marginLeft: "auto" }}
+                    onClick={() => setState((s) => ({ ...s, redOpen: false }))} title="Chiudi avversario: la timeline torna solo al tuo team">✕ Chiudi</button>
                 )}
               </>}
               key={t.id} max={maxFor(state.mode)}
@@ -455,7 +455,7 @@ export default function SpeedTunerPage() {
   );
 }
 
-function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
+function TeamPanel({ pair, actions, max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
   // Nemici di un piano (speed fissa): niente buff/barra da impostare.
   const allFixed = comp.units.length > 0 && comp.units.every((u) => u.fixed != null);
   // Telefono (Roberto/Flora, 31/12/2026): una riga compatta per mostro, così
@@ -465,13 +465,19 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
   const small = useNarrow(640);
   const touch = useTouch();
   const narrow = small || touch;
+  // Arena coi due team affiancati: 2 + 2, così il quarto mostro non resta da solo sotto.
+  const stacked = useNarrow(1090);
+  const cols = narrow ? "minmax(0, 1fr)" : pair && max === 4 && !stacked ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(150px, 1fr))";
   return (
-    <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-        <strong style={{ color: t.color, fontSize: 14 }}>{t.label}</strong>
+    <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      {/* Due righe fisse, uguali per Green e Red: così le carte restano allineate
+          a qualsiasi larghezza (Roberto, 31/12/2026). */}
+      <div style={{ display: "flex", alignItems: "center", gap: narrow ? 5 : 8, flexWrap: "wrap", marginBottom: 7 }}>
+        <strong style={{ color: t.color, fontSize: 14, whiteSpace: "nowrap" }}>{t.label}</strong>
         {actions}
-        <div style={{ flex: 1 }} />
-        {!allFixed && <><Field label="Lead %" w={112}>
+      </div>
+      {!allFixed && <div style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 16, marginBottom: 9 }}>
+        <Field label="Lead %">
           <NumStep
             min="0" value={team.leadOverride}
             placeholder={comp.auto ? String(comp.auto.amount) : "0"}
@@ -479,13 +485,13 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
             onChange={(e) => onTeam({ leadOverride: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })}
           />
         </Field>
-        <Field label="Torre %" w={112}>
+        <Field label="Torre %">
           <NumStep min="0" value={team.tower === "" || team.tower == null ? "" : team.tower} placeholder={String(comp.tower)} onChange={(e) => onTeam({ tower: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)) })} />
-        </Field></>}
-      </div>
+        </Field>
+      </div>}
 
       {dungeonPicker}
-      <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "repeat(auto-fill, minmax(150px, 1fr))", gap: narrow ? 6 : 8 }}>
+      <div style={{ display: "grid", flex: narrow ? undefined : 1, gridTemplateColumns: cols, gap: narrow ? 6 : 8 }}>
         {comp.units.map((u, i) => {
           const Card = narrow ? UnitRow : UnitCard;
           return <Card key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />;
@@ -496,11 +502,11 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
   );
 }
 
-function Field({ label, w, children }) {
+function Field({ label, children }) {
   return (
-    <label style={{ display: "flex", flexDirection: "column", fontSize: 10, color: "var(--text-faint)", width: w }}>
+    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--text-faint)", whiteSpace: "nowrap" }}>
       {label}
-      <span style={{ fontSize: 12 }}>{children}</span>
+      <span style={{ fontSize: 12, width: 102 }}>{children}</span>
     </label>
   );
 }
@@ -577,8 +583,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
   const showBlue = (hasBuffGiver && u.receivesBuff) || headBuffs(u) > 0;
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
   return (
-    <div style={{ position: "relative", border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 8, padding: 7, background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 45%)" : "var(--bg-soft)" }}>
-      {isLeader && <div style={{ position: "absolute", top: -9, left: 8, background: "var(--gold)", color: "#1a1206", fontSize: 9.5, fontWeight: 800, letterSpacing: ".06em", borderRadius: 4, padding: "1px 6px" }}>LEAD</div>}
+    <div style={{ position: "relative", border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 8, padding: isLeader ? 6 : 7, display: "flex", flexDirection: "column", background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 45%)" : "var(--bg-soft)" }}>
       <button onClick={onRemove} title="Togli" style={{ position: "absolute", top: 2, right: 4, background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", fontSize: 13 }}>×</button>
       <div style={{ display: "flex", gap: 6, alignItems: "flex-start", marginBottom: 5, paddingRight: 10 }}>
         <Icon src={u.icon} src2={u.icon2} name={u.displayName} el={u.element} lead={isLeader} />
@@ -620,25 +625,23 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
           <NumStep min="0" value={u.fixedSpeed} onChange={(e) => onUnit({ fixedSpeed: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </label>
       ) : (<>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 5 }}>
-        <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }} title="La speed delle rune: il numero VERDE accanto alla SPD nella scheda del mostro (es. 106 +111 → scrivi 111)">SPD rune
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 8px", marginBottom: 5 }}>
+        <label style={{ flex: "1 1 115px", minWidth: 0, fontSize: 9.5, color: "var(--text-faint)" }} title="La speed delle rune: il numero VERDE accanto alla SPD nella scheda del mostro (es. 106 +111 → scrivi 111)">SPD rune
           <NumStep min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </label>
-        <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }}>SPD eff %
+        <label style={{ flex: "1 1 115px", minWidth: 0, fontSize: 9.5, color: "var(--text-faint)" }}>SPD eff %
           <NumStep min="0" value={u.eff} onChange={(e) => onUnit({ eff: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </label>
       </div>
-      <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
+      {/* Swift e skill di supporto del mostro (Flora, 21/12/2026: tasti sulla carta).
+          Acceso = la usa a ogni turno in cui è pronta (autoplay). */}
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 5 }}>
         <button
           onClick={() => onUnit({ swift: !u.swift })}
           title="Il +speed scritto in gioco contiene già Swift: il tool lo ricalcola con un solo arrotondamento, come il gioco"
           style={chipStyle(u.swift, "var(--ember)")}
         >Swift</button>
-      </div>
-      {/* Skill di supporto del mostro (Flora, 21/12/2026: tasti sulla carta, come
-          Swift). Acceso = la usa a ogni turno in cui è pronta (autoplay). */}
-      {u.support && (
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 5 }}>
+      {u.support && (<>
           {u.support.buffHas && (
             <button onClick={() => onUnit({ buffOn: !u.support.buff })} style={chipStyle(u.support.buff, BLUE)}
               title={`Dà lo speed buff alla squadra${u.support.buffCd ? ` (ricarica ${u.support.buffCd})` : ""}. Clic per ${u.support.buff ? "spegnere" : "accendere"}.`}>
@@ -692,16 +695,21 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
               {mates.map((x) => <option key={x.key} value={x.key}>barra a: {x.name}</option>)}
             </select>
           )}
+      </>)}
+      </div>
+      </>)}
+      {hasBuffGiver && (
+        <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
+          <button onClick={u.givesBuff ? undefined : () => onUnit({ receivesBuff: !u.receivesBuff })} title={u.givesBuff ? "Lo speed buff lo dà lei: lo riceve sempre anche lei" : "Clic per dire se riceve lo speed buff"} style={{ ...chipStyle(u.receivesBuff, BLUE), flex: 1, whiteSpace: "nowrap", cursor: u.givesBuff ? "default" : "pointer" }}><FxIcon kind="speed" title="Speed buff" size={14} fallback="⏩" /> Speed buff</button>
         </div>
       )}
-      </>)}
-      <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
-        {hasBuffGiver && (
-          <button onClick={u.givesBuff ? undefined : () => onUnit({ receivesBuff: !u.receivesBuff })} title={u.givesBuff ? "Lo speed buff lo dà lei: lo riceve sempre anche lei" : "Clic per dire se riceve lo speed buff"} style={{ ...chipStyle(u.receivesBuff, BLUE), flex: 1, whiteSpace: "nowrap", cursor: u.givesBuff ? "default" : "pointer" }}><FxIcon kind="speed" title="Speed buff" size={14} fallback="⏩" /> Speed buff</button>
-        )}
-      </div>
       <CounterRows u={u} onUnit={onUnit} chip={chipStyle} fontSize={10} gap={5} />
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, borderRadius: 6, padding: "3px 6px", background: showBlue ? BLUE_SOFT : "var(--surface)" }}>
+      {u.defBossOnly && !u.dungeonMode
+        ? <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)" }} title="Testo di gioco: ignora la DEF in proporzione alla differenza di speed nelle battaglie contro i boss">Passiva (speed buff a sé e DEF ignorata) solo contro i <b>boss</b>: la vedi in modalità Dungeon.</div>
+        : (u.defIgnoreSpd || u.spdDmgMax) && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
+      {/* In fondo alla carta: i totali restano alla stessa altezza per tutti. */}
+      <div style={{ flex: 1, minHeight: 5 }} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, minHeight: 25, borderRadius: 6, padding: "3px 6px", background: showBlue ? BLUE_SOFT : "var(--surface)" }}>
         <span style={{ fontSize: 10, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{u.total} in gioco</span>
         {showBlue && (
           <span style={{ display: "inline-flex", alignItems: "baseline", gap: 4 }} title="Speed con speed buff e/o buff in testa">
@@ -710,9 +718,6 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
           </span>
         )}
       </div>
-      {u.defBossOnly && !u.dungeonMode
-        ? <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)" }} title="Testo di gioco: ignora la DEF in proporzione alla differenza di speed nelle battaglie contro i boss">Passiva (speed buff a sé e DEF ignorata) solo contro i <b>boss</b>: la vedi in modalità Dungeon.</div>
-        : (u.defIgnoreSpd || u.spdDmgMax) && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
     </div>
   );
 }
@@ -726,7 +731,8 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
   const showBlue = (hasBuffGiver && u.receivesBuff) || headBuffs(u) > 0;
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
   const inputStyle = { width: "100%", padding: "3px 4px", fontSize: 14, height: 28 };
-  const box = { display: "flex", flexDirection: "column", gap: 2, minWidth: 0, background: "var(--surface)", borderRadius: 7, padding: "3px 5px" };
+  const tiny = useNarrow(380); // telefoni piccoli: tutto più stretto, niente fuori dal riquadro
+  const box = { display: "flex", flexDirection: "column", gap: 2, minWidth: 0, background: "var(--surface)", borderRadius: 7, padding: tiny ? "3px 3px" : "3px 5px" };
   const lab = { fontSize: 9.5, color: "var(--text-faint)", lineHeight: 1.1 };
   const sp = u.support;
   const chip = (on, color) => ({ ...chipStyle(on, color), padding: "2px 8px", fontSize: 11, lineHeight: "16px" });
@@ -765,12 +771,12 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
           <NumStep min="0" value={u.fixedSpeed} onChange={(e) => onUnit({ fixedSpeed: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "1.25fr 1.25fr .75fr .85fr", gap: 4 }}>
+        <div style={{ display: "grid", gridTemplateColumns: tiny ? "minmax(0, 1fr) minmax(0, 1fr) 44px 60px" : "1.25fr 1.25fr .75fr .85fr", gap: 4 }}>
           <div style={box}><span style={lab}>Rune</span>
-            <NumStep min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+            <NumStep compact={tiny} min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
           </div>
           <div style={box}><span style={lab}>Eff %</span>
-            <NumStep min="0" value={u.eff} onChange={(e) => onUnit({ eff: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+            <NumStep compact={tiny} min="0" value={u.eff} onChange={(e) => onUnit({ eff: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
           </div>
           <div style={box}><span style={lab}>In gioco</span><strong style={{ fontSize: 15, lineHeight: "28px" }}>{u.total}</strong></div>
           {hasBuffGiver || u.chilling || u.buffSpd ? (
@@ -1418,7 +1424,7 @@ function DungeonPicker({ dungeons, enemyInfo, onLoad }) {
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 8, fontSize: 12 }}>
       <span style={{ color: "var(--red)", fontWeight: 700 }}>Dungeon</span>
       {d ? (
-        <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11.5 }} title="Cambia dungeon" onClick={() => { setDId(""); setLi(""); setQ(""); }}>
+        <button className="btn btn-ghost" style={{ padding: "2px 7px", fontSize: 11.5 }} title="Cambia dungeon" onClick={() => { setDId(""); setLi(""); setQ(""); }}>
           {d.n} ✕
         </button>
       ) : (
