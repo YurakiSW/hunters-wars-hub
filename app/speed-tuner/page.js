@@ -53,6 +53,8 @@ function FxIcon({ kind, fallback, title, size = 13 }) {
 export default function SpeedTunerPage() {
   const [user, setUser] = useState(null);
   const [db, setDb] = useState(null);
+  // Telefono o tablet in orizzontale: un team sotto l'altro, 3 mostri per riga (Flora, 31/12/2026).
+  const phone = useNarrow(640), touch = useTouch(), land = touch && !phone;
   const [state, setState] = useState(() => ({ mode: "siege", green: emptyTeam(), red: emptyTeam(), ticks: "" }));
   const loaded = useRef(false);
 
@@ -411,7 +413,7 @@ export default function SpeedTunerPage() {
         <div style={{ display: "grid", gap: 12, alignItems: state.mode === "dungeon" ? "start" : "stretch",
           // Verde e rosso affiancati (Flora, 21/12/2026); su schermi stretti uno sotto l'altro.
           // Avversario chiuso in Siege/Arena: il verde prende tutta la riga.
-          gridTemplateColumns: (state.mode !== "dungeon" && !state.redOpen) ? "1fr" : "repeat(auto-fit, minmax(min(100%, 520px), 1fr))" }}>
+          gridTemplateColumns: land ? "minmax(0, 1fr)" : (state.mode !== "dungeon" && !state.redOpen) ? "1fr" : "repeat(auto-fit, minmax(min(100%, 520px), 1fr))" }}>
           {TEAMS.map((t) => (t.id === "red" && state.mode !== "dungeon" && !state.redOpen) ? (
             <button key="red" className="btn btn-ghost" style={{ justifySelf: "start", alignSelf: "start", color: "var(--red)", borderColor: "var(--red)" }}
               onClick={() => setState((s) => ({ ...s, redOpen: true }))}
@@ -467,7 +469,8 @@ function TeamPanel({ pair, actions, max, dungeonPicker, onLeader, t, team, comp,
   const narrow = small || touch;
   // Arena coi due team affiancati: 2 + 2, così il quarto mostro non resta da solo sotto.
   const stacked = useNarrow(1090);
-  const cols = narrow ? "minmax(0, 1fr)" : pair && max === 4 && !stacked ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(150px, 1fr))";
+  const row3 = touch && !small; // in orizzontale: 3 per riga, dal quarto a capo
+  const cols = row3 ? "repeat(3, minmax(0, 1fr))" : narrow ? "minmax(0, 1fr)" : pair && max === 4 && !stacked ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(150px, 1fr))";
   return (
     <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10, display: "flex", flexDirection: "column", minWidth: 0 }}>
       {/* Due righe fisse, uguali per Green e Red: così le carte restano allineate
@@ -494,7 +497,7 @@ function TeamPanel({ pair, actions, max, dungeonPicker, onLeader, t, team, comp,
       <div style={{ display: "grid", flex: narrow ? undefined : 1, gridTemplateColumns: cols, gap: narrow ? 6 : 8 }}>
         {comp.units.map((u, i) => {
           const Card = narrow ? UnitRow : UnitCard;
-          return <Card key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />;
+          return <Card key={u.key} row3={row3} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />;
         })}
         {team.units.length < max && <AddMonster monsters={monsters} onAdd={onAdd} />}
       </div>
@@ -726,19 +729,22 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUn
 //  riga 1: icona, nome, elemento e speed base, LEAD, ×
 //  riga 2: Swift, skill di supporto, "Extra" (opzioni rare)
 //  riga 3: Rune, Eff %, In gioco, Buff (tocca Buff per riceverlo o no)
-function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUnit, onRemove }) {
+function UnitRow({ row3, u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUnit, onRemove }) {
   const [open, setOpen] = useState(false);
   const showBlue = (hasBuffGiver && u.receivesBuff) || headBuffs(u) > 0;
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
   const inputStyle = { width: "100%", padding: "3px 4px", fontSize: 14, height: 28 };
-  const tiny = useNarrow(380); // telefoni piccoli: tutto più stretto, niente fuori dal riquadro
+  const small = useNarrow(380), tiny = small || row3; // poco spazio: tutto più stretto, niente fuori dal riquadro
   const box = { display: "flex", flexDirection: "column", gap: 2, minWidth: 0, background: "var(--surface)", borderRadius: 7, padding: tiny ? "3px 3px" : "3px 5px" };
   const lab = { fontSize: 9.5, color: "var(--text-faint)", lineHeight: 1.1 };
+  // 3 per riga: Rune ed Eff sopra, In gioco e Buff sotto, su una riga bassa.
+  const line = row3 ? { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "0 6px" } : null;
+  const bigLh = row3 ? "24px" : "28px";
   const sp = u.support;
   const chip = (on, color) => ({ ...chipStyle(on, color), padding: "2px 8px", fontSize: 11, lineHeight: "16px" });
   const hasExtra = !!(sp?.homo?.length || sp?.fastPaceHas || (sp?.atbOne != null) || (sp?.imm?.who === "one" || sp?.immMore?.who === "one") || u.chilling || u.buffSpd || u.barUps?.length || u.defIgnoreSpd || u.spdDmgMax || u.defBossOnly || (u.fixed == null && !u.baseKnown));
   return (
-    <div style={{ border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 9, padding: 6, background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 60%)" : "var(--bg-soft)" }}>
+    <div style={{ border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 9, padding: 6, minWidth: 0, display: "flex", flexDirection: "column", background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 60%)" : "var(--bg-soft)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
         <Icon src={u.icon} src2={u.icon2} name={u.displayName} el={u.element} lead={isLeader} size={34} />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -766,27 +772,28 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
           {hasExtra && <button onClick={() => setOpen((o) => !o)} style={{ ...chip(open, "var(--violet)"), marginLeft: "auto" }}>Extra {open ? "▴" : "▾"}</button>}
         </div>
       )}
+      {row3 && <div style={{ flex: 1 }} />}
       {u.fixed != null ? (
         <div style={box}><span style={lab}>Speed del piano (fissa)</span>
           <NumStep min="0" value={u.fixedSpeed} onChange={(e) => onUnit({ fixedSpeed: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: tiny ? "minmax(0, 1fr) minmax(0, 1fr) 44px 60px" : "1.25fr 1.25fr .75fr .85fr", gap: 4 }}>
+        <div style={{ display: "grid", gridTemplateColumns: row3 ? "minmax(0, 1fr) minmax(0, 1fr)" : tiny ? "minmax(0, 1fr) minmax(0, 1fr) 44px 60px" : "1.25fr 1.25fr .75fr .85fr", gap: 4 }}>
           <div style={box}><span style={lab}>Rune</span>
             <NumStep compact={tiny} min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
           </div>
           <div style={box}><span style={lab}>Eff %</span>
             <NumStep compact={tiny} min="0" value={u.eff} onChange={(e) => onUnit({ eff: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
           </div>
-          <div style={box}><span style={lab}>In gioco</span><strong style={{ fontSize: 15, lineHeight: "28px" }}>{u.total}</strong></div>
+          <div style={{ ...box, ...line }}><span style={lab}>In gioco</span><strong style={{ fontSize: 15, lineHeight: bigLh }}>{u.total}</strong></div>
           {hasBuffGiver || u.chilling || u.buffSpd ? (
             <button onClick={hasBuffGiver && !u.givesBuff ? () => onUnit({ receivesBuff: !u.receivesBuff }) : undefined}
-              style={{ ...box, textAlign: "left", cursor: hasBuffGiver && !u.givesBuff ? "pointer" : "default", border: `1px solid ${showBlue ? BLUE : "var(--border)"}`, background: showBlue ? BLUE_SOFT : "var(--surface)" }}
+              style={{ ...box, ...line, textAlign: "left", cursor: hasBuffGiver && !u.givesBuff ? "pointer" : "default", border: `1px solid ${showBlue ? BLUE : "var(--border)"}`, background: showBlue ? BLUE_SOFT : "var(--surface)" }}
               title={u.givesBuff ? "Lo speed buff lo dà lei: lo riceve sempre anche lei" : "Tocca per dire se riceve lo speed buff"}>
-              <span style={{ ...lab, display: "inline-flex", alignItems: "center", gap: 3 }}><FxIcon kind="speed" title="Speed buff" size={12} fallback="⏩" /> Buff</span>
-              <strong style={{ fontSize: 15, lineHeight: "28px", color: showBlue ? "var(--green)" : "var(--text-faint)" }}>{showBlue ? fmt(nowSpeed) : "no"}</strong>
+              <span style={{ ...lab, display: "inline-flex", alignItems: "center", gap: 3 }}><FxIcon kind="speed" title="Speed buff" size={12} fallback="⏩" />{!row3 && " Buff"}</span>
+              <strong style={{ fontSize: 15, lineHeight: bigLh, color: showBlue ? "var(--green)" : "var(--text-faint)" }}>{showBlue ? fmt(nowSpeed) : "no"}</strong>
             </button>
-          ) : <div style={box}><span style={lab}>Buff</span><strong style={{ fontSize: 15, lineHeight: "28px", color: "var(--text-faint)" }}>—</strong></div>}
+          ) : <div style={{ ...box, ...line }}><span style={lab}>Buff</span><strong style={{ fontSize: 15, lineHeight: bigLh, color: "var(--text-faint)" }}>—</strong></div>}
         </div>
       )}
       {open && hasExtra && (
