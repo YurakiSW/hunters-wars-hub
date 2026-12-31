@@ -246,12 +246,22 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
 // Elsharion (Andrei, 31/12/2026): +5 per ogni buff sugli alleati e su di lui, max +100;
 // lo speed buff dato in battaglia conta per ogni alleato che lo ha.
 {
-  const E = (o) => ({ total: 200, eff: 0, elsharion: true, ...o });
+  const E = (o) => ({ total: 200, eff: 0, buffSpd: { flat: 5, foes: false }, ...o });
   check("Elsharion: +5 a buff, massimo +100", liveSpeed(E({ allyBuffs: 3 }), false) === 215 && liveSpeed(E({}), false) === 200 && liveSpeed(E({ allyBuffs: 20 }), false, 0, false, 3) === 300);
-  const units = [U("g", "green", 0, { total: 300, support: { buff: true, buffCd: 5, buffTurns: 2 } }), U("x", "green", 1, { total: 100 }), U("e", "green", 2, { total: 200, elsharion: true, allyBuffs: 2 })];
+  const units = [U("g", "green", 0, { total: 300, support: { buff: true, buffCd: 5, buffTurns: 2 } }), U("x", "green", 1, { total: 100 }), U("e", "green", 2, { total: 200, buffSpd: { flat: 5, foes: false }, allyBuffs: 2 })];
   const r = simulate(units, null, 12), t0 = r.get("g").findIndex((c) => c.acted);
   const step = Math.round((r.get("e")[t0 + 1].atb - r.get("e")[t0].atb) * 10) / 10; // tick dopo il buff
   check("Elsharion: speed buff su 3 alleati = +15, poi ×1,3", Math.abs(step - (200 + 25) * 1.3 * 0.07) < 0.11, String(step));
+}
+
+// Miles (Andrei, 31/12/2026): +5% della speed BASE per ogni buff su alleati, lui e nemici, max +100%.
+{
+  const M = (o) => ({ total: 250, base: 105, eff: 0, buffSpd: { pct: 5, foes: true }, ...o });
+  check("Miles: +5% della base a buff, massimo +100%", liveSpeed(M({ allyBuffs: 4 }), false) === 271 && liveSpeed(M({}), false) === 250 && liveSpeed(M({ allyBuffs: 20 }), false, 0, false, 3) === 355);
+  const units = [U("g", "red", 0, { total: 300, support: { buff: true, buffCd: 5, buffTurns: 2 } }), U("x", "red", 1, { total: 100 }), U("m", "green", 0, M({}))];
+  const r = simulate(units, null, 12), t0 = r.get("g").findIndex((c) => c.acted);
+  const step = Math.round((r.get("m")[t0 + 1].atb - r.get("m")[t0].atb) * 10) / 10;
+  check("Miles: contano anche gli speed buff dei nemici (2 = +10,5)", Math.abs(step - 260.5 * 0.07) < 0.11, String(step));
 }
 
 console.log(`\n${ok} ok, ${ko} falliti`);
