@@ -214,7 +214,9 @@ export default function SpeedTunerPage() {
       for (const u of units) {
         u.lead = leadFor(u, lead);
         u.total = u.fixed != null ? u.fixed : combatSpeed({ base: u.base, plus: u.plus, swift: u.swift, lead: u.lead, tower });
-        u.receivesBuff = u.receivesBuff !== false;
+        // Chi dà lo speed buff alla squadra lo riceve sempre anche lui (Flora, 31/12/2026).
+        u.givesBuff = !!u.support?.buff;
+        u.receivesBuff = u.givesBuff || u.receivesBuff !== false;
         u.buffed = hasBuffGiver && u.receivesBuff ? liveSpeed(u, true) : null;
         u.start = liveSpeed(u, false);
       }
@@ -263,7 +265,7 @@ export default function SpeedTunerPage() {
       // Momenti in cui chi li dà usa speed buff e barra (anche più volte, con la ricarica).
       const events = full.uses
         .filter((x) => x.tick <= cut)
-        .map((x) => ({ team: x.team, kind: x.kind, tick: x.tick, pct: x.pct, name: units.find((u) => u.key === x.key)?.name || "?", target: x.target ? units.find((u) => u.key === x.target)?.name : null }));
+        .map((x) => ({ team: x.team, kind: x.kind, tick: x.tick, pct: x.pct, who: x.who, name: units.find((u) => u.key === x.key)?.name || "?", target: x.target ? units.find((u) => u.key === x.target)?.name : null }));
       return { rows, order, events, cd: full.cd, targets: full.targets, firstBuffed, boxSpeed };
     }
     // Dungeon: il piano si gioca ondata per ondata con LO STESSO team. A ogni
@@ -695,7 +697,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
       </>)}
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
         {hasBuffGiver && (
-          <button onClick={() => onUnit({ receivesBuff: !u.receivesBuff })} style={{ ...chipStyle(u.receivesBuff, BLUE), flex: 1, whiteSpace: "nowrap" }}><FxIcon kind="speed" title="Speed buff" size={14} fallback="⏩" /> Speed buff</button>
+          <button onClick={u.givesBuff ? undefined : () => onUnit({ receivesBuff: !u.receivesBuff })} title={u.givesBuff ? "Lo speed buff lo dà lei: lo riceve sempre anche lei" : "Clic per dire se riceve lo speed buff"} style={{ ...chipStyle(u.receivesBuff, BLUE), flex: 1, whiteSpace: "nowrap", cursor: u.givesBuff ? "default" : "pointer" }}><FxIcon kind="speed" title="Speed buff" size={14} fallback="⏩" /> Speed buff</button>
         )}
       </div>
       {u.chilling && (
@@ -735,7 +737,7 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
   const lab = { fontSize: 9.5, color: "var(--text-faint)", lineHeight: 1.1 };
   const sp = u.support;
   const chip = (on, color) => ({ ...chipStyle(on, color), padding: "2px 8px", fontSize: 11, lineHeight: "16px" });
-  const hasExtra = !!(sp?.homo?.length || sp?.fastPaceHas || (sp?.atbOne != null) || u.chilling || u.defIgnoreSpd || u.spdDmgMax || u.defBossOnly || (u.fixed == null && !u.baseKnown) || u.altNames?.length);
+  const hasExtra = !!(sp?.homo?.length || sp?.fastPaceHas || (sp?.atbOne != null) || u.chilling || u.defIgnoreSpd || u.spdDmgMax || u.defBossOnly || (u.fixed == null && !u.baseKnown));
   return (
     <div style={{ border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 9, padding: 6, background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 60%)" : "var(--bg-soft)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
@@ -745,6 +747,7 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
           <div style={{ fontSize: 10.5, color: "var(--text-faint)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {u.fixed != null ? (u.wave ? `Ondata ${u.wave}` : "Nemico del piano") : `${u.element || "—"} · S. base ${u.baseKnown ? u.base : "?"}`}
           </div>
+          {u.altNames?.length > 0 && <div style={{ fontSize: 9.5, color: "var(--text-faint)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>anche: {u.altNames.join(", ")}</div>}
         </div>
         {u.fixed == null && (
           <button onClick={isLeader ? undefined : onLeader} style={{ ...chip(isLeader, "var(--gold)"), padding: "2px 7px" }} title={isLeader ? "È il leader" : "Clic per farlo leader"}>L</button>
@@ -778,9 +781,9 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
           </div>
           <div style={box}><span style={lab}>In gioco</span><strong style={{ fontSize: 15, lineHeight: "28px" }}>{u.total}</strong></div>
           {hasBuffGiver || u.chilling ? (
-            <button onClick={hasBuffGiver ? () => onUnit({ receivesBuff: !u.receivesBuff }) : undefined}
-              style={{ ...box, textAlign: "left", cursor: hasBuffGiver ? "pointer" : "default", border: `1px solid ${showBlue ? BLUE : "var(--border)"}`, background: showBlue ? BLUE_SOFT : "var(--surface)" }}
-              title="Tocca per dire se riceve lo speed buff">
+            <button onClick={hasBuffGiver && !u.givesBuff ? () => onUnit({ receivesBuff: !u.receivesBuff }) : undefined}
+              style={{ ...box, textAlign: "left", cursor: hasBuffGiver && !u.givesBuff ? "pointer" : "default", border: `1px solid ${showBlue ? BLUE : "var(--border)"}`, background: showBlue ? BLUE_SOFT : "var(--surface)" }}
+              title={u.givesBuff ? "Lo speed buff lo dà lei: lo riceve sempre anche lei" : "Tocca per dire se riceve lo speed buff"}>
               <span style={lab}>⏩ Buff</span>
               <strong style={{ fontSize: 15, lineHeight: "28px", color: showBlue ? "var(--green)" : "var(--text-faint)" }}>{showBlue ? fmt(nowSpeed) : "no"}</strong>
             </button>
@@ -794,7 +797,6 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
               <NumStep min="0" value={u.baseManual} onChange={(e) => onUnit({ baseManual: e.target.value })} style={inputStyle} />
             </label>
           )}
-          {u.altNames?.length > 0 && <div style={lab}>anche: {u.altNames.join(", ")}</div>}
           {(sp?.homo?.length || sp?.fastPaceHas) && (
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
               {sp.homo?.map((x) => (
@@ -1224,7 +1226,7 @@ function Events({ events }) {
   return events.map((e, i) => (
     <span key={i} style={{ fontSize: 11.5, color: e.kind === "buff" ? BLUE : e.kind === "push" || e.kind === "stun" || e.kind === "slow" || e.kind === "steal" ? "var(--red)" : "var(--gold)" }}>
       {e.tick > 0
-        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : e.kind === "fp" ? "Fast Pace: barra al 100% a tutti" : e.kind === "all" ? `barra +${e.pct}% a tutti` : e.kind === "push" ? `toglie ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "stun" ? `stunna ${e.target || "tutti i nemici"} (se entra)` : e.kind === "slow" ? `slow a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "steal" ? `ruba ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : `barra ${e.pct >= 100 ? "piena" : `+${e.pct}%`} a ${e.target || "?"}`}`
+        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : e.kind === "imm" ? `${e.who === "self" ? "si dà" : "dà alla squadra"} l'Immunità${e.pct ? ` per ${e.pct} turn${e.pct === 1 ? "o" : "i"}` : ""}` : e.kind === "self" ? `barra ${e.pct >= 100 ? "piena (turno extra)" : `+${e.pct}%`} a sé` : e.kind === "fp" ? "Fast Pace: barra al 100% a tutti" : e.kind === "all" ? `barra +${e.pct}% a tutti` : e.kind === "push" ? `toglie ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "stun" ? `stunna ${e.target || "tutti i nemici"} (se entra)` : e.kind === "slow" ? `slow a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "steal" ? `ruba ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : `barra ${e.pct >= 100 ? "piena" : `+${e.pct}%`} a ${e.target || "?"}`}`
         : `${e.name} non agisce nei tick mostrati`}
     </span>
   ));
