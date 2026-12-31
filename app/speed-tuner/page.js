@@ -401,6 +401,51 @@ export default function SpeedTunerPage() {
           <button className="btn btn-ghost" onClick={() => { if (confirm("Svuotare entrambe le squadre?")) setState({ mode: state.mode, green: emptyTeam(), red: emptyTeam(), ticks: state.ticks, effects: state.effects, advanced: state.advanced }); }}>Azzera tutto</button>
         </div>
 
+        {/* ADVANCED sopra tutto, prima delle squadre (Flora, 31/12/2026). Opzione "Effetti" (25/12/2026): ACC/RES,
+            stun/pushback delle skill e Despair, per ogni mostro, divisi per team. */}
+        {/* ADVANCED (Flora, 29/12/2026): gli eventi di battaglia il tool li ignora;
+            chi vuole essere preciso li mette a mano qui. */}
+        {!(state.advanced || state.effects) && (
+          <button className="btn btn-ghost" style={{ marginBottom: 12 }}
+            title="Per chi vuole essere super preciso: effetti sui nemici (pushback, ruba barra, slow, stun, Despair) ed eventi in battaglia"
+            onClick={() => setState((s) => ({ ...s, advanced: true, effects: true }))}>＋ ADVANCED: effetti ed eventi in battaglia</button>
+        )}
+        {(state.advanced || state.effects) && (
+          <div className="card" style={{ marginBottom: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <div style={{ fontWeight: 700 }}>ADVANCED: effetti ed eventi in battaglia</div>
+              <div style={{ flex: 1 }} />
+              <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }} title="Chiudi: la timeline torna senza eventi"
+                onClick={() => setState((s) => ({ ...s, advanced: false, effects: false }))}>Chiudi</button>
+            </div>
+            <div style={{ fontSize: 10, color: "var(--text-faint)", marginBottom: 6 }}>
+              <b>Effetti</b>: acceso = la timeline mostra cosa succede <b>se entra</b> (% = skill × (100% − resistenza); resistenza = RES bersaglio − ACC, min 15%), ogni volta che la skill è pronta.{" "}
+              <b>Eventi</b>: il tool non sa quando succedono (uccisioni, critici, stati, HP…), lo dici tu. <b>Speed extra</b> vale dal suo turno N in poi; <b>Barra a sé</b> e <b>Toglie barra</b> scattano alla fine dei suoi turni scelti (100% a sé = turno extra). Se il mostro ha una frase così nelle skill, il numero è già scritto.
+            </div>
+            {TEAMS.filter((t) => t.id === "green" || state.mode === "dungeon" || state.redOpen).map((t) => {
+              const list = computed[t.id].units.filter((u) => u.fixed == null);
+              if (!list.length) return null;
+              return (
+                <div key={t.id} style={{ marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: t.color, marginBottom: 4 }}>{t.label}</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 6 }}>
+                    {list.map((u) => (
+                      <div key={u.key} style={{ border: `1px solid ${t.color}`, borderRadius: 7, padding: 5, background: "var(--bg-soft)" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          <Icon src={u.icon} src2={u.icon2} name={u.displayName} el={u.element} size={18} />
+                          <span style={{ fontSize: 11, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.displayName}</span>
+                        </div>
+                        <EffectsRow u={u} enemies={computed[enemyOf(t.id)]} foeLabel={t.id === "green" ? "Red" : "Green"} onUnit={(p) => setUnit(t.id, u.key, p)} />
+                        <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--text-faint)", margin: "6px 0 0", borderTop: "1px solid var(--border)", paddingTop: 4 }}>Eventi in battaglia</div>
+                        <AdvancedRow u={u} mates={list.filter((x) => x.key !== u.key)} enemies={computed[enemyOf(t.id)]} onUnit={(p) => setUnit(t.id, u.key, p)} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <div style={{ display: "grid", gap: 12, alignItems: "start",
           // Verde e rosso affiancati (Flora, 21/12/2026); su schermi stretti uno sotto l'altro.
           // Avversario chiuso in Siege/Arena: il verde prende tutta la riga.
@@ -443,51 +488,6 @@ export default function SpeedTunerPage() {
         </div>
 
         <Timeline sim={sim} ticks={state.ticks} onTicks={(v) => setState((s) => ({ ...s, ticks: v }))} />
-        {/* Opzione "Effetti" sotto la timeline (Flora, 25/12/2026): ACC/RES,
-            stun/pushback delle skill e Despair, per ogni mostro, divisi per team. */}
-        {/* ADVANCED (Flora, 29/12/2026): gli eventi di battaglia il tool li ignora;
-            chi vuole essere preciso li mette a mano qui. */}
-        {!(state.advanced || state.effects) && (
-          <button className="btn btn-ghost" style={{ marginTop: 12 }}
-            title="Per chi vuole essere super preciso: effetti sui nemici (pushback, ruba barra, slow, stun, Despair) ed eventi in battaglia"
-            onClick={() => setState((s) => ({ ...s, advanced: true, effects: true }))}>＋ ADVANCED: effetti ed eventi in battaglia</button>
-        )}
-        {(state.advanced || state.effects) && (
-          <div className="card" style={{ marginTop: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-              <div style={{ fontWeight: 700 }}>ADVANCED: effetti ed eventi in battaglia</div>
-              <div style={{ flex: 1 }} />
-              <button className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11 }} title="Chiudi: la timeline torna senza eventi"
-                onClick={() => setState((s) => ({ ...s, advanced: false, effects: false }))}>Chiudi</button>
-            </div>
-            <div style={{ fontSize: 10, color: "var(--text-faint)", marginBottom: 6 }}>
-              <b>Effetti</b>: acceso = la timeline mostra cosa succede <b>se entra</b> (% = skill × (100% − resistenza); resistenza = RES bersaglio − ACC, min 15%), ogni volta che la skill è pronta.{" "}
-              <b>Eventi</b>: il tool non sa quando succedono (uccisioni, critici, stati, HP…), lo dici tu. <b>Speed extra</b> vale dal suo turno N in poi; <b>Barra a sé</b> e <b>Toglie barra</b> scattano alla fine dei suoi turni scelti (100% a sé = turno extra). Se il mostro ha una frase così nelle skill, il numero è già scritto.
-            </div>
-            {TEAMS.filter((t) => t.id === "green" || state.mode === "dungeon" || state.redOpen).map((t) => {
-              const list = computed[t.id].units.filter((u) => u.fixed == null);
-              if (!list.length) return null;
-              return (
-                <div key={t.id} style={{ marginBottom: 10 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: t.color, marginBottom: 4 }}>{t.label}</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 6 }}>
-                    {list.map((u) => (
-                      <div key={u.key} style={{ border: `1px solid ${t.color}`, borderRadius: 7, padding: 5, background: "var(--bg-soft)" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                          <Icon src={u.icon} src2={u.icon2} name={u.displayName} el={u.element} size={18} />
-                          <span style={{ fontSize: 11, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.displayName}</span>
-                        </div>
-                        <EffectsRow u={u} enemies={computed[enemyOf(t.id)]} foeLabel={t.id === "green" ? "Red" : "Green"} onUnit={(p) => setUnit(t.id, u.key, p)} />
-                        <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--text-faint)", margin: "6px 0 0", borderTop: "1px solid var(--border)", paddingTop: 4 }}>Eventi in battaglia</div>
-                        <AdvancedRow u={u} mates={list.filter((x) => x.key !== u.key)} enemies={computed[enemyOf(t.id)]} onUnit={(p) => setUnit(t.id, u.key, p)} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
     </DefCtx.Provider></FxCtx.Provider>
