@@ -102,6 +102,9 @@ export default function SpeedTunerPage() {
       const g = groups.get(`${m.f}|${m.e}`);
       if (!g || g.size < 2) return null;
       const has2 = g.has(2);
+      // Pulsanti delle forme solo se hanno preso una forma "a metà" (Flora, 31/12/2026):
+      // la base, oppure la prima awaken quando esiste la 2A. Sulla forma finale niente.
+      if (m.aw === 2 || (m.aw === 1 && !has2)) return null;
       const label = (aw) => (aw === 0 ? "base" : aw === 2 ? "2A" : has2 ? "1A" : "awaken");
       return [...g.entries()].sort((a, b) => a[0] - b[0]).map(([aw, x]) => ({ aw, label: label(aw), name: x.n, active: aw === m.aw }));
     };
@@ -1168,6 +1171,27 @@ function AddMonster({ monsters, onAdd }) {
       .slice(0, 30)
       .map((x) => x.m)
     : [];
+  // Cercando il nome NON risvegliato esce anche la forma risvegliata (prima),
+  // così chi non ricorda il nome la vede (Flora, 31/12/2026).
+  if (list.length) {
+    const fam = new Map();
+    for (const m of monsters) if (m.f != null && m.aw != null && !/ \(ID \d+\)$/.test(m.n)) {
+      const k = `${m.f}|${m.e}`;
+      if (!fam.has(k)) fam.set(k, []);
+      fam.get(k).push(m);
+    }
+    const seen = new Set(list.map((m) => m.n));
+    const out = [];
+    for (const m of list) {
+      if (m.aw === 0 && m.f != null) {
+        for (const x of (fam.get(`${m.f}|${m.e}`) || []).filter((y) => y.aw > 0).sort((a, b) => b.aw - a.aw)) {
+          if (!seen.has(x.n)) { seen.add(x.n); out.push(x); }
+        }
+      }
+      out.push(m);
+    }
+    list.splice(0, list.length, ...out.slice(0, 40));
+  }
   return (
     <div style={{ position: "relative", border: "1px dashed var(--border)", borderRadius: 8, padding: 7, minHeight: 60 }}>
       <input placeholder="+ mostro" title="Nome in inglese, almeno 2 lettere" value={q} onChange={(e) => setQ(e.target.value)}
