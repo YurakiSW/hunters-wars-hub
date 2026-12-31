@@ -1194,7 +1194,7 @@ function Timeline({ sim, ticks, onTicks }) {
     <div className="card" style={{ marginTop: 12, padding: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
         <strong style={{ fontSize: 13 }}>Timeline</strong>
-        {segs.length === 1 && <Events events={first.events} />}
+        {/* Niente elenco eventi qui (Flora, 31/12/2026): sono già nella timeline e nelle righe sotto. */}
         <div style={{ flex: 1 }} />
         <label style={{ fontSize: 11, color: "var(--text-faint)" }}>Tick{" "}
           <NumStep min="5" max="120" value={ticks} placeholder={`auto ${n}`} title="Vuoto = automatico: finché tutti hanno fatto 2 turni" onChange={(e) => onTicks(e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)))} style={{ width: 84, fontSize: 11 }} />
@@ -1212,7 +1212,6 @@ function Timeline({ sim, ticks, onTicks }) {
                   in ricarica dall'ondata prima: {seg.cdIn.map((x) => `${x.name} ${x.turns} turni`).join(", ")}
                 </span>
               )}
-              <Events events={seg.events} />
             </div>
           )}
           <TickTable seg={seg} />
