@@ -196,5 +196,17 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   check("Dova: buff solo a chi riceve la barra", bR && !bA, `R ${bR} A ${bA}`);
 }
 
+// Bernard, Megan (Flora, 31/12/2026, visto in gioco): la barra "a tutti" sale anche a
+// chi la lancia: col turno si svuota e poi prende il suo +30%.
+{
+  const mk = (noSelf) => simulate([
+    U("gB", "green", 0, { total: 300, support: { atbAll: 30, atbAllCd: 4, atbAllNoSelf: noSelf } }),
+    U("gX", "green", 1, { total: 150 }),
+  ], null, 8);
+  const after = (rows) => { const i = rows.get("gB").findIndex((c) => c.acted); return rows.get("gB")[i + 1].atb; };
+  check("Barra a tutti: chi la lancia riparte da 30 + 21", Math.abs(after(mk(false)) - 51) < 0.01, String(after(mk(false))));
+  check("Barra a tutti esclusa per chi la lancia (Hongyeon): riparte da 21", Math.abs(after(mk(true)) - 21) < 0.01, String(after(mk(true))));
+}
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

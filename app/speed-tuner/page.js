@@ -889,6 +889,8 @@ function advBarOf(u, ae) {
 }
 
 function advAllyOf(u, m) {
+  // "A tutti gli alleati" sale anche a chi la lancia, tranne "excluding yourself" / "other allies".
+  const noSelf = !!m?.an || /\b(?:excluding|except)\s+yourself\b|\bother\s+allies\b/i.test(m?.ae?.ally?.text || "");
   // Solo "a un alleato" a condizione (es. barra piena a un alleato se uccide).
   if (!(m?.a > 0 && m?.ax) && m?.o > 0 && m?.ox) {
     const pct = u.advAllyPct !== "" && u.advAllyPct != null ? Number(u.advAllyPct) : m.o;
@@ -901,14 +903,14 @@ function advAllyOf(u, m) {
     const pct = u.advAllyPct !== "" && u.advAllyPct != null ? Number(u.advAllyPct) : m?.ae?.ally?.pct ?? 0;
     const at = String(u.advAllyAt || "").split(/[^\d]+/).map(Number).filter((x) => x >= 1);
     if (!pct || !at.length) return null;
-    return at.slice(0, 10).map((x) => ({ at: x, pct, one: !!u.advAllyTarget, target: u.advAllyTarget || null }));
+    return at.slice(0, 10).map((x) => ({ at: x, pct, one: !!u.advAllyTarget, target: u.advAllyTarget || null, noSelf }));
   }
   const step = m?.a > 0 ? m.a : 15;
   const n = Number(u.advAllyN || 1);
   const pct = u.advAllyPct !== "" && u.advAllyPct != null ? Number(u.advAllyPct) : step * n;
   const at = String(u.advAllyAt || "").split(/[^\d]+/).map(Number).filter((x) => x >= 1);
   if (!pct || !at.length) return null;
-  return at.slice(0, 10).map((x) => ({ at: x, pct }));
+  return at.slice(0, 10).map((x) => ({ at: x, pct, noSelf }));
 }
 
 function advBuffOf(u, ae) {
