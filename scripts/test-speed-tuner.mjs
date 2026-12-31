@@ -208,5 +208,34 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   check("Barra a tutti esclusa per chi la lancia (Hongyeon): riparte da 21", Math.abs(after(mk(true)) - 21) < 0.01, String(after(mk(true))));
 }
 
+// Regole del 31/12/2026, dal controllo su tutti i 1609 mostri.
+{
+  const order = (rows, n) => { const a = []; const L = [...rows.values()][0].length; for (let t = 0; t < L; t++) for (const [k, r] of rows) if (r[t].acted) a.push(k); return a.slice(0, n).join(" "); };
+  const at = (rows, k, n) => rows.get(k).filter((c) => c.acted)[n - 1];
+  // Una skill per turno: S2 buff e S3 barra con la stessa ricarica non partono insieme.
+  let r = simulate([U("g", "green", 0, { total: 300, support: { buff: true, buffCd: 4, atbAll: 30, atbAllCd: 4, sk: { buff: 1, all: 2 } } }), U("x", "green", 1, { total: 100 })], null, 30);
+  check("una skill per turno (stessa ricarica, skill diverse)", at(r, "g", 1).used.join() === "buff" && at(r, "g", 2).used.join() === "all", JSON.stringify([at(r, "g", 1).used, at(r, "g", 2).used]));
+  // Supporto al 1° turno, pushback di un'altra skill al 2°.
+  r = simulate([U("g", "green", 0, { total: 300, support: { atbAll: 30, atbAllCd: 4, sk: { all: 2 } }, hostile: [{ id: 0, kind: "atb", pct: 30, aoe: true, cd: 3, sk: 1 }] }), U("e", "red", 0, { total: 120 })], null, 30);
+  check("supporto e pushback di skill diverse in turni diversi", !at(r, "g", 1).hostile && !!at(r, "g", 2).hostile);
+  // Turno extra: rigioca subito anche se un altro ha più barra, e gli altri non salgono.
+  r = simulate([U("g", "green", 0, { total: 300, support: { selfAtb: 100, selfAtbCd: 4, selfExtra: true } }), U("e", "red", 0, { total: 299 })], null, 12);
+  check("turno extra: rigioca subito", order(r, 3) === "g g e", order(r, 3));
+  r = simulate([U("g", "green", 0, { total: 300, support: { selfAtb: 100, selfAtbCd: 4 } }), U("e", "red", 0, { total: 299 })], null, 12);
+  check("riempire la barra non è un turno extra: gioca chi ha più barra", order(r, 3) === "g e g", order(r, 3));
+  // Bulldozer / Dr. Matteo: si stunna, salta il turno dopo.
+  r = simulate([U("g", "green", 0, { total: 300, hostile: [{ id: 0, kind: "selfstun", turns: 1, cd: 4, sk: 2 }] }), U("e", "red", 0, { total: 100 })], null, 20);
+  check("si stunna da solo: salta il turno dopo", !!at(r, "g", 1).selfStun && !!at(r, "g", 2).stunned && !at(r, "g", 3).stunned);
+  // Immunità a uno solo (Ariana) e immune di suo alla barra tolta (Gojo Acqua).
+  const push = (s) => simulate([U("a", "green", 0, { total: 300, support: { imm: { who: "one", turns: 2, cd: 4 }, immTarget: "c" } }), U("b", "green", 1, { total: 150, ...s }), U("c", "green", 2, { total: 150 }), U("p", "red", 0, { total: 290, hostile: [{ id: 0, kind: "atb", pct: 50, aoe: true, cd: 4 }] })], null, 8);
+  const out = (rows, k) => rows.get(k).some((c) => c.barOut);
+  r = push({}); check("Immunità a uno solo: protegge lui e non gli altri", !out(r, "c") && out(r, "b"));
+  r = push({ immune: { atb: true } }); check("immune di suo alla barra tolta", !out(r, "b"));
+  // Dice Magician Luce: barra di tutti a 0, buff agli alleati, lei salta il turno.
+  r = simulate([U("g", "green", 0, { total: 300, support: { buff: true, buffCd: 5, buffTurns: 1, buffNoSelf: true, allZero: { stun: 1 } } }), U("x", "green", 1, { total: 200 }), U("e", "red", 0, { total: 280 })], null, 20);
+  const t0 = r.get("g").findIndex((c) => c.acted);
+  check("Dice Magician Luce: tutti a 0, buff agli altri, lei stunnata", Math.abs(r.get("e")[t0 + 1].atb - 19.6) < 0.05 && r.get("x")[t0].buffIn && !r.get("g")[t0].buffIn && at(r, "g", 2).stunned, String(r.get("e")[t0 + 1].atb));
+}
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

@@ -613,7 +613,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           )}
           {u.support.atbAllPct != null && (
             <button onClick={() => onUnit({ atbAllOn: u.support.atbAll == null })} style={chipStyle(u.support.atbAll != null, BAR_WHITE)}
-              title={`Barra +${u.support.atbAllPct}% a tutti gli alleati${u.support.atbAllCd ? ` (ricarica ${u.support.atbAllCd})` : ""}${u.support.atbAllCond ? ". Solo a condizione (es. Mihyang: solo se con la seconda skill toglie buff): accendilo solo se succede" : ""}. Clic per ${u.support.atbAll != null ? "spegnere" : "accendere"}.`}>
+              title={`Barra +${itn(u.support.atbAllPct)}% a tutti gli alleati${u.support.atbAllCd ? ` (ricarica ${u.support.atbAllCd})` : ""}${u.support.atbAllCond ? ". Solo a condizione (es. Mihyang: solo se con la seconda skill toglie buff): accendilo solo se succede" : ""}. Clic per ${u.support.atbAll != null ? "spegnere" : "accendere"}.`}>
               ATK bar
             </button>
           )}
@@ -625,7 +625,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           )}
           {u.support.selfAtbPct != null && (
             <button onClick={() => onUnit({ selfAtbOn: u.support.selfAtb == null })} style={chipStyle(u.support.selfAtb != null, BAR_WHITE)}
-              title={`Barra a sé ${u.support.selfAtbPct >= 100 ? "piena (turno extra)" : `+${u.support.selfAtbPct}%`}${u.support.selfAtbCd ? ` (ricarica ${u.support.selfAtbCd})` : ""}${u.support.selfAtbCond ? ". Solo a condizione (critico, uccisione, probabilità…): accendilo solo se succede" : ""}. Clic per ${u.support.selfAtb != null ? "spegnere" : "accendere"}.`}>
+              title={`Barra a sé ${u.support.selfAtbPct >= 100 ? "piena (turno extra)" : `+${itn(u.support.selfAtbPct)}%`}${u.support.selfAtbCd ? ` (ricarica ${u.support.selfAtbCd})` : ""}${u.support.selfAtbCond ? ". Solo a condizione (critico, uccisione, probabilità…): accendilo solo se succede" : ""}. Clic per ${u.support.selfAtb != null ? "spegnere" : "accendere"}.`}>
               Barra a sé
             </button>
           )}
@@ -645,6 +645,11 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
             <select value={u.fastPaceTarget || ""} onChange={(e) => onUnit({ fastPaceTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A chi va lo speed buff di Fast Pace">
               {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>speed buff a: {x.name}</option>)}
               <option value={u.key}>speed buff a: sé stesso</option>
+            </select>
+          )}
+          {(u.support.imm?.who === "one" || u.support.immMore?.who === "one") && (
+            <select value={u.immTarget || ""} onChange={(e) => onUnit({ immTarget: e.target.value })} style={{ fontSize: 10.5, padding: "1px 3px", width: "100%" }} title="A chi dà l'Immunità">
+              {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>Immunità a: {x.name}</option>)}
             </select>
           )}
           {u.support.atbOne != null && (
@@ -698,7 +703,7 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
   const lab = { fontSize: 9.5, color: "var(--text-faint)", lineHeight: 1.1 };
   const sp = u.support;
   const chip = (on, color) => ({ ...chipStyle(on, color), padding: "2px 8px", fontSize: 11, lineHeight: "16px" });
-  const hasExtra = !!(sp?.homo?.length || sp?.fastPaceHas || (sp?.atbOne != null) || u.chilling || u.defIgnoreSpd || u.spdDmgMax || u.defBossOnly || (u.fixed == null && !u.baseKnown));
+  const hasExtra = !!(sp?.homo?.length || sp?.fastPaceHas || (sp?.atbOne != null) || (sp?.imm?.who === "one" || sp?.immMore?.who === "one") || u.chilling || u.defIgnoreSpd || u.spdDmgMax || u.defBossOnly || (u.fixed == null && !u.baseKnown));
   return (
     <div style={{ border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 9, padding: 6, background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 60%)" : "var(--bg-soft)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
@@ -722,9 +727,9 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
           ))}
           <button onClick={() => onUnit({ swift: !u.swift })} style={chip(u.swift, "var(--ember)")}>Swift</button>
           {sp?.buffHas && <button onClick={() => onUnit({ buffOn: !sp.buff })} style={chip(sp.buff, BLUE)} title="Dà lo speed buff alla squadra"><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><FxIcon kind="speed" title="Speed buff" size={13} fallback="⏩" />SPD buff</span></button>}
-          {sp?.atbAllPct != null && <button onClick={() => onUnit({ atbAllOn: sp.atbAll == null })} style={chip(sp.atbAll != null, BAR_WHITE)} title={`Barra +${sp.atbAllPct}% a tutti${sp.atbAllCond ? " (solo a condizione)" : ""}`}>ATK bar</button>}
-          {sp?.atbOnePct != null && <button onClick={() => onUnit({ atbOneOn: sp.atbOne == null })} style={chip(sp.atbOne != null, BAR_WHITE)} title={`Barra +${sp.atbOnePct}% a un alleato${sp.oneBuff ? " + speed buff solo a lui" : ""}${sp.atbOneCond ? " (solo a condizione)" : ""}`}>ATK bar 1</button>}
-          {sp?.selfAtbPct != null && <button onClick={() => onUnit({ selfAtbOn: sp.selfAtb == null })} style={chip(sp.selfAtb != null, BAR_WHITE)} title={`Barra a sé +${sp.selfAtbPct}%${sp.selfAtbCond ? " (solo a condizione)" : ""}`}>Barra a sé</button>}
+          {sp?.atbAllPct != null && <button onClick={() => onUnit({ atbAllOn: sp.atbAll == null })} style={chip(sp.atbAll != null, BAR_WHITE)} title={`Barra +${itn(sp.atbAllPct)}% a tutti${sp.atbAllCond ? " (solo a condizione)" : ""}`}>ATK bar</button>}
+          {sp?.atbOnePct != null && <button onClick={() => onUnit({ atbOneOn: sp.atbOne == null })} style={chip(sp.atbOne != null, BAR_WHITE)} title={`Barra +${itn(sp.atbOnePct)}% a un alleato${sp.oneBuff ? " + speed buff solo a lui" : ""}${sp.atbOneCond ? " (solo a condizione)" : ""}`}>ATK bar 1</button>}
+          {sp?.selfAtbPct != null && <button onClick={() => onUnit({ selfAtbOn: sp.selfAtb == null })} style={chip(sp.selfAtb != null, BAR_WHITE)} title={`Barra a sé +${itn(sp.selfAtbPct)}%${sp.selfAtbCond ? " (solo a condizione)" : ""}`}>Barra a sé</button>}
           {hasExtra && <button onClick={() => setOpen((o) => !o)} style={{ ...chip(open, "var(--violet)"), marginLeft: "auto" }}>Extra {open ? "▴" : "▾"}</button>}
         </div>
       )}
@@ -770,6 +775,11 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
             <select value={u.fastPaceTarget || ""} onChange={(e) => onUnit({ fastPaceTarget: e.target.value })} style={{ fontSize: 13, padding: "4px" }}>
               {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>speed buff a: {x.name}</option>)}
               <option value={u.key}>speed buff a: sé stesso</option>
+            </select>
+          )}
+          {(sp?.imm?.who === "one" || sp?.immMore?.who === "one") && (
+            <select value={u.immTarget || ""} onChange={(e) => onUnit({ immTarget: e.target.value })} style={{ fontSize: 13, padding: "4px" }}>
+              {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>Immunità a: {x.name}</option>)}
             </select>
           )}
           {sp?.atbOne != null && (
@@ -841,18 +851,18 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
         const tgtKey = u.hxTarget?.[h.id] || foes[0]?.key || "";
         const tgt = foes.find((f) => f.key === tgtKey);
         const p = landChance(h, u.acc === "" || u.acc == null ? 0 : u.acc, tgt ? (tgt.res === "" || tgt.res == null ? 100 : tgt.res) : 100);
-        const label = h.kind === "stun" ? `Stun${h.turns > 1 ? ` ${h.turns}t` : ""}` : h.kind === "slow" ? `Slow ${h.turns || 2}t` : `${h.absorb ? "Ruba" : "Barra −"}${h.pct >= 100 ? "100" : h.pct}%`;
+        const label = h.kind === "selfstun" ? "Si stunna" : h.kind === "stun" ? `Stun${h.turns > 1 ? ` ${h.turns}t` : ""}` : h.kind === "slow" ? `Slow ${h.turns || 2}t` : `${h.absorb ? "Ruba" : "Barra −"}${h.pct >= 100 ? "100" : h.pct}%`;
         return (
           <div key={h.id} style={{ marginTop: 3 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
               <button onClick={() => setArr("hxOn", h.id, !on)} style={{ ...chipStyle(on, "var(--red)"), padding: "0 7px", fontSize: 10 }}
-                title={`${h.kind === "stun" ? "Stun" : h.kind === "slow" ? "Slow (−30% di speed)" : h.absorb ? "Ruba barra (la toglie al nemico e la dà a te)" : "Pushback"}${h.aoe ? " a tutti i nemici" : ""} · probabilità della skill ${h.chance}%${h.hits > 1 ? ` × ${h.hits} colpi` : ""}${h.resist ? "" : " · ignora la resistenza"}${h.cond ? " · solo a una condizione" : ""}${h.cd ? ` · ricarica ${h.cd}` : ""}. Acceso = la timeline mostra cosa succede se entra.`}>
+                title={`${h.kind === "selfstun" ? "Usa la skill che lo lascia stunnato: salta il turno dopo" : h.kind === "stun" ? "Stun" : h.kind === "slow" ? "Slow (−30% di speed)" : h.absorb ? "Ruba barra (la toglie al nemico e la dà a te)" : "Pushback"}${h.aoe ? " a tutti i nemici" : ""} · probabilità della skill ${h.chance}%${h.hits > 1 ? ` × ${h.hits} colpi` : ""}${h.resist ? "" : " · ignora la resistenza"}${h.cond ? " · solo a una condizione" : ""}${h.cd ? ` · ricarica ${h.cd}` : ""}. Acceso = la timeline mostra cosa succede se entra.`}>
                 {label}{h.aoe ? " (tutti)" : ""}
               </button>
               {on && <span style={{ fontSize: 11, fontWeight: 700, color: p >= 0.6 ? "var(--green)" : p >= 0.3 ? "var(--gold)" : "var(--red)" }}>{Math.round(p * 100)}%</span>}
               {h.cond && <span style={small}>cond.</span>}
             </div>
-            {on && !h.aoe && foes.length > 0 && (
+            {on && !h.aoe && h.kind !== "selfstun" && foes.length > 0 && (
               <select value={tgtKey} onChange={(e) => setArr("hxTarget", h.id, e.target.value)} style={{ fontSize: 10, padding: "0 3px", width: "100%", marginTop: 2, height: 20 }}>
                 {foes.map((f) => <option key={f.key} value={f.key}>bersaglio ({foeLabel}): {f.displayName || f.name}</option>)}
               </select>
@@ -885,7 +895,7 @@ function advBarOf(u, ae) {
   const pct = u.advBarPct !== "" && u.advBarPct != null ? Number(u.advBarPct) : aeNum(ae?.bar, true) ?? 100;
   const at = String(u.advBarAt || "").split(/[^\d]+/).map(Number).filter((n) => n >= 1);
   if (!pct || !at.length) return null;
-  return at.slice(0, 10).map((n) => ({ at: n, pct }));
+  return at.slice(0, 10).map((n) => ({ at: n, pct, extra: !!ae?.bar?.extra && pct >= 100 }));
 }
 
 function advAllyOf(u, m) {
@@ -1269,22 +1279,26 @@ function TickTable({ seg }) {
 
 // Cosa succede in una cella della timeline (Flora, 21/12/2026: buff e barre
 // vanno sempre mostrati, quando si attivano e quando si possono attivare).
-const USED_ICON = { buff: "⏩", all: "⤴", one: "➚", reset: "⟲", imm: "🛡" };
+// "34,5" e non "34.5".
+const itn = (v) => String(v).replace(".", ",");
+const USED_ICON = { self: "", buff: "⏩", all: "⤴", one: "➚", reset: "⟲", imm: "🛡" };
 // Specifiche delle skill (Flora, 21/12/2026): sulle carte solo i tasti,
 // i dettagli (quanto, ricarica, condizione) qui sotto la timeline.
 function Specs({ seg }) {
   const list = seg.order.filter((u) => u.support || u.selfBuff || u.stack);
   if (!list.length) return null;
-  const pct = (v) => (v >= 100 ? "piena" : `+${v}%`);
+  const pct = (v) => (v >= 100 ? "piena" : `+${itn(v)}%`);
   return (
     <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 8, borderTop: "1px solid var(--border-soft)", paddingTop: 6, display: "grid", gap: 2 }}>
       {list.map((u) => {
         const sp = u.support || {};
         const bits = [
-          sp.buffHas && `§SPD§speed buff alla squadra per ${sp.buffTurns || 2} turni${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
+          sp.buffHas && `§SPD§speed buff alla squadra per ${sp.buffTurns || 2} turn${sp.buffTurns === 1 ? "o" : "i"}${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
           sp.atbAllPct != null && `⤴ barra ${pct(sp.atbAllPct)} a tutti${sp.atbAllCd ? ` · ricarica ${sp.atbAllCd}` : ""}${sp.atbAllCond ? " · solo a condizione" : ""}${sp.atbAll != null ? "" : " (spento)"}`,
           sp.atbOnePct != null && `➚ barra ${pct(sp.atbOnePct)} a un alleato${sp.oneBuff ? ` + speed buff a lui per ${sp.oneBuff} turni` : ""}${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
           u.selfBuff && `§SPD§speed buff a sé${u.selfBuff.cd > 1 ? ` · ricarica ${u.selfBuff.cd}` : " ogni turno"}`,
+          sp.allZero && `porta a 0 la barra di tutti, alleati e nemici, e resta stunnato`,
+          sp.imm?.who === "one" && `🛡 Immunità a un alleato per ${sp.imm.turns} turn${sp.imm.turns === 1 ? "o" : "i"} · ricarica ${sp.imm.cd}`,
           sp.fastPace && `Fast Pace: barra al 100% a tutti · ricarica ${sp.fastPaceCd || 4}`,
           sp.resetCdTurn && `⟲ azzera le ricariche degli alleati al suo ${sp.resetCdTurn}° turno`,
           u.stack && `↑ +${u.stack.flat != null ? `${u.stack.flat} speed` : `${u.stack.pct}%`} ${u.stack.on === "own" ? "a ogni suo turno" : "a ogni turno nemico"} (max ${u.stack.flat != null ? u.stack.cap : `${u.stack.cap}%`})`,
@@ -1306,8 +1320,9 @@ function cellNote(c) {
   const bits = [];
   if (c.used) bits.push(<span key="u" style={{ display: "inline-flex", gap: 1 }}>{c.used.map((k, i) => k === "buff" ? <FxIcon key={i} kind="speed" title="Dà lo speed buff" size={10} fallback={<span>⏩</span>} /> : <span key={i}>{USED_ICON[k]}</span>)}</span>);
   if (c.cdLeft) bits.push(<span key="c" style={{ opacity: 0.8 }}>cd{c.cdLeft}</span>);
-  if (c.barIn) bits.push(<span key="b" style={{ color: "#fff" }}>+{Math.round(c.barIn)}</span>);
+  if (c.barIn) bits.push(<span key="b" style={{ color: "#fff" }}>+{itn(Math.round(c.barIn * 10) / 10)}</span>);
   if (c.stunned) bits.push(<span key="z" style={{ color: "#ff8a8a" }}>salta</span>);
+  if (c.selfStun) bits.push(<span key="ss" style={{ color: "#ff8a8a" }}>si stunna</span>);
   if (c.hostile) bits.push(<span key="h" style={{ color: "#ff8a8a" }}>{c.hostile.map((k) => (k === "stun" ? "stun" : k === "slow" ? "slow" : "↓")).join(" ")}</span>);
   if (c.barOut) bits.push(<span key="o" style={{ color: "#ff8a8a" }}>−{c.barOut}</span>);
   if (c.stunIn) bits.push(<span key="s" style={{ color: "#ff8a8a" }}>stun</span>);
@@ -1325,9 +1340,11 @@ function cellTitle(c, u) {
   if (c.used?.includes("reset")) t.push(`${u.name} azzera le ricariche degli alleati`);
   if (c.used?.includes("imm")) t.push(`${u.name} dà l'Immunità`);
   if (c.immIn) t.push("Riceve l'Immunità");
-  if (c.immBlock) t.push("Immunità: pushback/slow/stun bloccati");
+  if (c.extra) t.push("Turno extra: rigioca subito");
+  if (c.selfStun) t.push("Si stunna da solo: salta il prossimo turno");
+  if (c.immBlock) t.push(u.immune ? "Immune (sua passiva o Immunità): effetto bloccato" : "Immunità: pushback/slow/stun bloccati");
   if (c.cdLeft) t.push(`Skill di supporto in ricarica: pronta tra ${c.cdLeft} turn${c.cdLeft === 1 ? "o" : "i"}`);
-  if (c.barIn) t.push(`Riceve +${Math.round(c.barIn)}% di barra`);
+  if (c.barIn) t.push(`Riceve +${itn(Math.round(c.barIn * 10) / 10)}% di barra`);
   if (c.buffIn) t.push("Riceve lo speed buff");
   if (c.boosted) t.push("Turno preso grazie alla barra di un alleato");
   if (c.stunned) t.push("Stordito: salta il turno (se lo stun è entrato)");

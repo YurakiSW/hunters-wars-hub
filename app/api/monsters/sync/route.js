@@ -240,7 +240,7 @@ async function fetchBaseStatsAndLeaderSkills() {
 // paginata, poche chiamate, MAI una per mostro (lezione 05/08/2026). Se
 // fallisce la mappa resta vuota e si tengono i valori della sync precedente.
 // Skill che possono cambiare i turni (barra, speed, stun, immunità, turno extra).
-const RELEVANT = /Attack Bar|Attack Speed|Increase SPD|Decrease SPD|\bstuns?\b|Immunity|\b(?:gains?|another|extra)\s+(?:a\s+|an\s+|another\s+)?turn\b/i;
+const RELEVANT = /Attack Bar|Attack Speed|ATB|ATK SPD|Additional Turn|\bstun|immun|\bturn\s+(?:instantly|immediately)|\b(?:gain|get|recover|acquire|grant)\w*\s+(?:you\s+)?(?:an?\s+|another\s+)(?:extra\s+|additional\s+)?turn\b/i;
 async function fetchSkillFlags() {
   const bySkillId = new Map();
   const { results } = await fetchAllPages(`${SWARFARM_BASE}/api/v2/skills/?format=json&page_size=500`, 500, 60);
@@ -253,9 +253,9 @@ async function fetchSkillFlags() {
     bySkillId.set(sk.id, flagsFromSkill(sk));
     bySkillId.desc.set(sk.id, `${sk.cooltime ?? ""} ${sk.passive ? "P" : ""} ${sk.description || ""}`);
     bySkillId.full.set(sk.id, {
-      cooltime: sk.cooltime ?? null, passive: !!sk.passive, description: sk.description || "",
+      cooltime: sk.cooltime ?? null, passive: !!sk.passive, aoe: sk.aoe ?? null, hits: sk.hits ?? null, description: sk.description || "",
       level_progress_description: sk.level_progress_description ?? null,
-      effects: (Array.isArray(sk.effects) ? sk.effects : []).map((x) => ({ name: x?.effect?.name || x?.name || "", self_effect: !!x?.self_effect })),
+      effects: (Array.isArray(sk.effects) ? sk.effects : []).map((x) => ({ name: x?.effect?.name || x?.name || "", self_effect: !!x?.self_effect, aoe: x?.aoe ?? null, chance: x?.chance ?? null })),
     });
     const a = auditSkillFinal(sk);
     if (a.length) bySkillId.audit.set(sk.id, a);
@@ -398,7 +398,7 @@ export async function syncMonstersFromSwarfarm() {
     const haveSkills = skillFlags.size > 0 && e?.skillIds?.length;
     const f = haveSkills ? mergeFlags(e.skillIds.map((id) => skillFlags.get(id))) : null;
     const adv = haveSkills ? mergeAdvEvents(e.skillIds.map((id) => skillFlags.adv?.get(id))) : old.advEv ?? null;
-    const keys = ["spdBuff", "atbBoost", "defIgnoreSpd", "spdCap", "immGrant", "spdDmgMax", "selfAtb", "spdEvent", "advEv", "selfSpd", "supText", "selfBuff", "spdStack", "atbOne", "atbOneCd", "spdBuffCd", "atbBoostCd", "atbBoostCond", "atbOneCond", "spdBuffTurns", "atbOneRule", "atbOneBuff", "atbOneAlt", "atbPassive", "atbBoostNoSelf", "spdBuffNoSelf", "hostile"];
+    const keys = ["spdBuff", "atbBoost", "defIgnoreSpd", "spdCap", "immGrant", "spdDmgMax", "selfAtb", "spdEvent", "advEv", "selfSpd", "supText", "selfBuff", "spdStack", "atbOne", "atbOneCd", "spdBuffCd", "atbBoostCd", "atbBoostCond", "atbOneCond", "spdBuffTurns", "atbOneRule", "atbOneBuff", "atbOneAlt", "atbPassive", "atbBoostNoSelf", "supSk", "selfAtbMore", "allZero", "immMore", "immune", "spdBuffNoSelf", "hostile"];
     // Stessa strada del controllo skill (lib/speedTunerUnit.js); senza skill si tengono i valori di prima.
     const ff = f ? fieldsFromFlags(f, adv) : Object.fromEntries(keys.map((k) => [k, k === "advEv" ? adv : old[k] ?? null]));
     return {

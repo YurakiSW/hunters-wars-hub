@@ -1,5 +1,8 @@
 // Controllo completo delle skill fuori dal sito (Flora, 31/12/2026).
 //   node scripts/check-skills.mjs <file.json> [out.json]
+//   COMPILATO=<cartella col sito buildato> node scripts/check-skills.mjs ...
+//     -> prova il codice dopo il compilatore di Next, come gira online (31/12/2026:
+//        una regex montata a pezzi funzionava qui e online no).
 // file.json = "⬇ Skill di tutti i mostri" dall'Admin. Fa lo stesso controllo
 // della sync (lib/skillCheck.js) e scrive l'elenco dei mostri da sistemare.
 import { readFileSync, writeFileSync, mkdtempSync, readdirSync } from "node:fs";
@@ -9,10 +12,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const tmp = mkdtempSync(join(tmpdir(), "sc-"));
-const libDir = join(here, "../lib");
+const libDir = process.env.LIB || join(here, "../lib");
+let mini = (x) => x;
+if (process.env.COMPILATO) {
+  const { createRequire } = await import("node:module");
+  const swc = createRequire(join(process.env.COMPILATO, "package.json"))("next/dist/build/swc");
+  await swc.loadBindings();
+  mini = async (x) => (await swc.minify(x, { module: true, compress: { ecma: 5, comparisons: false, inline: 2, passes: 1 }, mangle: true, format: { ecma: 5, ascii_only: true, comments: false } })).code;
+}
 for (const f of readdirSync(libDir).filter((x) => x.endsWith(".js"))) {
   const src = readFileSync(join(libDir, f), "utf8").replace(/from\s+"\.\/([\w-]+)"/g, 'from "./$1.mjs"');
-  writeFileSync(join(tmp, f.replace(/\.js$/, ".mjs")), src);
+  writeFileSync(join(tmp, f.replace(/\.js$/, ".mjs")), await mini(src));
 }
 const L = (n) => import(pathToFileURL(join(tmp, n + ".mjs")).href);
 const { flagsFromSkill, mergeFlags } = await L("skillFlags");
