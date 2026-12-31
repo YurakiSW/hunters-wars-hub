@@ -29,6 +29,8 @@ const M = {
   Eluin: [{ cooltime: 3, description: "Attacks an enemy, stunning it for 1 turn with an 80% chance.", effects: [{ name: "Stun" }] }],
   Giselle: [{ cooltime: 3, description: "Increases your Defense for 3 turns and becomes immune to harmful effects for 3 turns. Instantly recovers a turn afterwards.", effects: [{ name: "Immunity", self_effect: true }, { name: "Additional Turn", self_effect: true }] }],
   Ariana: [{ cooltime: 4, description: "Grants Endure and Immunity on the ally target for 2 turns and resets the cooldown time.", effects: [{ name: "Immunity" }] }],
+  Elenoa: [{ cooltime: 7, description: "Sacrifices 10% of an ally target's HP to grant a turn instantly to the target. Decreases the skill cooldown of all allies by 2 turns.", effects: [{ name: "Additional Turn" }] }],
+  Dona: [{ cooltime: 4, description: "Removes all harmful effects on all allies and increases the attack gauge by at least 15%.", effects: [{ name: "Increase ATB", aoe: true }] }],
   Leo: [{ passive: true, description: "The attack speed of all enemies and allies is limited to your attack speed." }],
   Kacey: [{ cooltime: 4, description: "Attacks all enemies, decreasing their Attack Speed and Defense for 2 turns." }],
 };
@@ -51,6 +53,8 @@ const BUGS = [
   ["Eluin", "\"stunning\" non letto", "skillFlags.js", "|\\bstunning\\s+(?:the|all|each|them|it|an?)\\b", ""],
   ["Giselle", "turno extra che riempie solo la barra", "speedTunerCalc.js", "if (own.extra) actor.extraTurn = true;", ""],
   ["Ariana", "immunità data a tutti", "speedTunerCalc.js", 'im.who === "one"\n', 'im.who === "nessuno"\n'],
+  ["Elenoa", "turno regalato ignorato", "skillFlags.js", "if (at) {", "if (false) {"],
+  ["Dona", "\"attack gauge\" non letto", "skillFlags.js", '.replace(/\\battack\\s+gauge\\b/gi, "Attack Bar")', ""],
   ["Adriana", "immunità persa", "speedTunerUnit.js", "imm: m.im || null,", "imm: null,"],
   ["Leo", "limite di speed perso", "skillFlags.js", "out.spdCap = true;\n  // Danno", ";\n  // Danno"],
   ["Kacey", "slow perso", "skillFlags.js", "|| slowAnyForm(sent)", ""],

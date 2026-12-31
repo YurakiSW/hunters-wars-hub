@@ -619,7 +619,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           )}
           {u.support.atbOnePct != null && (
             <button onClick={() => onUnit({ atbOneOn: u.support.atbOne == null })} style={chipStyle(u.support.atbOne != null, BAR_WHITE)}
-              title={`Barra ${u.support.atbOnePct >= 100 ? "piena" : `+${u.support.atbOnePct}%`} a un alleato${u.support.atbOneCd ? ` (ricarica ${u.support.atbOneCd})` : ""}${u.support.atbOneCond ? ". Solo a condizione: accendilo solo se succede" : ""}. Clic per ${u.support.atbOne != null ? "spegnere" : "accendere"}.`}>
+              title={`${u.support.oneExtra ? "Turno extra: " : ""}Barra ${u.support.atbOnePct >= 100 ? "piena" : `+${u.support.atbOnePct}%`} a un alleato${u.support.atbOneCd ? ` (ricarica ${u.support.atbOneCd})` : ""}${u.support.atbOneCond ? ". Solo a condizione: accendilo solo se succede" : ""}. Clic per ${u.support.atbOne != null ? "spegnere" : "accendere"}.`}>
               ATK bar 1
             </button>
           )}
@@ -728,7 +728,7 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
           <button onClick={() => onUnit({ swift: !u.swift })} style={chip(u.swift, "var(--ember)")}>Swift</button>
           {sp?.buffHas && <button onClick={() => onUnit({ buffOn: !sp.buff })} style={chip(sp.buff, BLUE)} title="Dà lo speed buff alla squadra"><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><FxIcon kind="speed" title="Speed buff" size={13} fallback="⏩" />SPD buff</span></button>}
           {sp?.atbAllPct != null && <button onClick={() => onUnit({ atbAllOn: sp.atbAll == null })} style={chip(sp.atbAll != null, BAR_WHITE)} title={`Barra +${itn(sp.atbAllPct)}% a tutti${sp.atbAllCond ? " (solo a condizione)" : ""}`}>ATK bar</button>}
-          {sp?.atbOnePct != null && <button onClick={() => onUnit({ atbOneOn: sp.atbOne == null })} style={chip(sp.atbOne != null, BAR_WHITE)} title={`Barra +${itn(sp.atbOnePct)}% a un alleato${sp.oneBuff ? " + speed buff solo a lui" : ""}${sp.atbOneCond ? " (solo a condizione)" : ""}`}>ATK bar 1</button>}
+          {sp?.atbOnePct != null && <button onClick={() => onUnit({ atbOneOn: sp.atbOne == null })} style={chip(sp.atbOne != null, BAR_WHITE)} title={`${sp.oneExtra ? "Turno extra" : `Barra +${itn(sp.atbOnePct)}%`} a un alleato${sp.oneBuff ? " + speed buff solo a lui" : ""}${sp.atbOneCond ? " (solo a condizione)" : ""}`}>ATK bar 1</button>}
           {sp?.selfAtbPct != null && <button onClick={() => onUnit({ selfAtbOn: sp.selfAtb == null })} style={chip(sp.selfAtb != null, BAR_WHITE)} title={`Barra a sé +${itn(sp.selfAtbPct)}%${sp.selfAtbCond ? " (solo a condizione)" : ""}`}>Barra a sé</button>}
           {hasExtra && <button onClick={() => setOpen((o) => !o)} style={{ ...chip(open, "var(--violet)"), marginLeft: "auto" }}>Extra {open ? "▴" : "▾"}</button>}
         </div>
@@ -1295,7 +1295,7 @@ function Specs({ seg }) {
         const bits = [
           sp.buffHas && `§SPD§speed buff alla squadra per ${sp.buffTurns || 2} turn${sp.buffTurns === 1 ? "o" : "i"}${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
           sp.atbAllPct != null && `⤴ barra ${pct(sp.atbAllPct)} a tutti${sp.atbAllCd ? ` · ricarica ${sp.atbAllCd}` : ""}${sp.atbAllCond ? " · solo a condizione" : ""}${sp.atbAll != null ? "" : " (spento)"}`,
-          sp.atbOnePct != null && `➚ barra ${pct(sp.atbOnePct)} a un alleato${sp.oneBuff ? ` + speed buff a lui per ${sp.oneBuff} turni` : ""}${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
+          sp.atbOnePct != null && `➚ ${sp.oneExtra ? "turno extra" : `barra ${pct(sp.atbOnePct)}`} a un alleato${sp.oneBuff ? ` + speed buff a lui per ${sp.oneBuff} turni` : ""}${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
           u.selfBuff && `§SPD§speed buff a sé${u.selfBuff.cd > 1 ? ` · ricarica ${u.selfBuff.cd}` : " ogni turno"}`,
           sp.allZero && `porta a 0 la barra di tutti, alleati e nemici, e resta stunnato`,
           sp.imm?.who === "one" && `🛡 Immunità a un alleato per ${sp.imm.turns} turn${sp.imm.turns === 1 ? "o" : "i"} · ricarica ${sp.imm.cd}`,
@@ -1336,7 +1336,7 @@ function cellTitle(c, u) {
   const t = [];
   if (c.used?.includes("buff")) t.push(`${u.name} dà lo speed buff alla squadra`);
   if (c.used?.includes("all")) t.push(`${u.name} dà barra a tutti gli alleati`);
-  if (c.used?.includes("one")) t.push(`${u.name} dà barra${u.support?.oneBuff && !c.alt ? " + speed buff" : ""} a un alleato`);
+  if (c.used?.includes("one")) t.push(`${u.name} dà ${u.support?.oneExtra && !c.alt ? "un turno extra" : "barra"}${u.support?.oneBuff && !c.alt ? " + speed buff" : ""} a un alleato`);
   if (c.used?.includes("reset")) t.push(`${u.name} azzera le ricariche degli alleati`);
   if (c.used?.includes("imm")) t.push(`${u.name} dà l'Immunità`);
   if (c.immIn) t.push("Riceve l'Immunità");

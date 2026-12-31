@@ -398,7 +398,7 @@ export async function syncMonstersFromSwarfarm() {
     const haveSkills = skillFlags.size > 0 && e?.skillIds?.length;
     const f = haveSkills ? mergeFlags(e.skillIds.map((id) => skillFlags.get(id))) : null;
     const adv = haveSkills ? mergeAdvEvents(e.skillIds.map((id) => skillFlags.adv?.get(id))) : old.advEv ?? null;
-    const keys = ["spdBuff", "atbBoost", "defIgnoreSpd", "spdCap", "immGrant", "spdDmgMax", "selfAtb", "spdEvent", "advEv", "selfSpd", "supText", "selfBuff", "spdStack", "atbOne", "atbOneCd", "spdBuffCd", "atbBoostCd", "atbBoostCond", "atbOneCond", "spdBuffTurns", "atbOneRule", "atbOneBuff", "atbOneAlt", "atbPassive", "atbBoostNoSelf", "supSk", "selfAtbMore", "allZero", "immMore", "immune", "spdBuffNoSelf", "hostile"];
+    const keys = ["spdBuff", "atbBoost", "defIgnoreSpd", "spdCap", "immGrant", "spdDmgMax", "selfAtb", "spdEvent", "advEv", "selfSpd", "supText", "selfBuff", "spdStack", "atbOne", "atbOneCd", "spdBuffCd", "atbBoostCd", "atbBoostCond", "atbOneCond", "spdBuffTurns", "atbOneRule", "atbOneBuff", "atbOneAlt", "oneExtra", "atbPassive", "atbBoostNoSelf", "supSk", "selfAtbMore", "allZero", "immMore", "immune", "spdBuffNoSelf", "hostile"];
     // Stessa strada del controllo skill (lib/speedTunerUnit.js); senza skill si tengono i valori di prima.
     const ff = f ? fieldsFromFlags(f, adv) : Object.fromEntries(keys.map((k) => [k, k === "advEv" ? adv : old[k] ?? null]));
     return {

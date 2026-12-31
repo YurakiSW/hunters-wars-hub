@@ -231,6 +231,12 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   const out = (rows, k) => rows.get(k).some((c) => c.barOut);
   r = push({}); check("Immunità a uno solo: protegge lui e non gli altri", !out(r, "c") && out(r, "b"));
   r = push({ immune: { atb: true } }); check("immune di suo alla barra tolta", !out(r, "b"));
+  // Turno regalato a un alleato (Elenoa, Jaduel): gioca subito lui, gli altri non salgono.
+  r = simulate([U("g", "green", 0, { total: 300, support: { atbOne: 100, atbOneCd: 6, oneExtra: true, oneTarget: "x" } }), U("x", "green", 1, { total: 100 }), U("e", "red", 0, { total: 299 })], null, 10);
+  check("turno regalato: l'alleato gioca subito", order(r, 3) === "g x e", order(r, 3));
+  // Einheri: stunna tutti, alleati compresi, non sé stessa.
+  r = simulate([U("g", "green", 0, { total: 300, hostile: [{ id: 0, kind: "stun", turns: 1, aoe: true, alliesToo: true, cd: 5, sk: 2 }] }), U("x", "green", 1, { total: 200 }), U("e", "red", 0, { total: 180 })], null, 12);
+  check("Einheri: stun anche agli alleati", at(r, "x", 1).stunned && at(r, "e", 1).stunned && !at(r, "g", 2).stunned);
   // Dice Magician Luce: barra di tutti a 0, buff agli alleati, lei salta il turno.
   r = simulate([U("g", "green", 0, { total: 300, support: { buff: true, buffCd: 5, buffTurns: 1, buffNoSelf: true, allZero: { stun: 1 } } }), U("x", "green", 1, { total: 200 }), U("e", "red", 0, { total: 280 })], null, 20);
   const t0 = r.get("g").findIndex((c) => c.acted);
