@@ -1,4 +1,4 @@
-import { ATB_COND } from "../../../../lib/skillFlags";
+import { condOf, tunerShape } from "../../../../lib/speedTunerUnit";
 import { NextResponse } from "next/server";
 import { getSyncedMonsters, getTwins } from "../../../../lib/monsters";
 import { normalizeMonsterName } from "../../../../lib/textUtils";
@@ -15,16 +15,6 @@ const FX_BASE = "https://swarfarm.com/static/herders/images/buffs/";
 // effetti nel tool partono spenti e si accendono a mano.
 // Dato dalla sincronizzazione (atbBoostCond/atbOneCond); se manca (bestiario
 // sincronizzato prima) si ricava dal testo della skill salvato.
-const condOf = (m) => {
-  const sents = (m.supText || []).filter((x) => /Attack Bar/i.test(x));
-  const one = sents.filter((x) => /\ban?\s+ally\b/i.test(x));
-  const all = sents.filter((x) => !/\ban?\s+ally\b/i.test(x));
-  return {
-    ax: (m.atbBoostCond != null ? m.atbBoostCond : all.some((x) => ATB_COND.test(x))) ? 1 : 0,
-    ox: (m.atbOneCond != null ? m.atbOneCond : one.some((x) => ATB_COND.test(x))) ? 1 : 0,
-  };
-};
-
 async function fxIcons() {
   try {
     const fx = await getEffectIcons();
@@ -68,15 +58,7 @@ export async function GET(request) {
   let withSkills = 0;
   for (const m of synced) {
     if (m.spdBuff != null) withSkills++;
-    const ls = /attack\s*speed|^spd$/i.test(String(m.leaderSkill?.attribute || "")) ? m.leaderSkill : null;
-    monsters.push({
-      n: m.name, c: m.com2usId ?? null, e: m.element || null, s: m.baseSpeed ?? null, i: m.iconUrl || null,
-      f: m.family ?? null, aw: m.awaken ?? null,
-      // Pushback / stun sui nemici (opzione "Effetti" dello Speed Tuner).
-      hx: Array.isArray(m.hostile) && m.hostile.length ? m.hostile.map((h) => ({ k: h.kind, ab: h.absorb ? 1 : 0, p: h.pct ?? null, t: h.turns ?? null, c: h.chance, a: h.aoe ? 1 : 0, r: h.resist === false ? 0 : 1, q: h.cond ? 1 : 0, h: h.hits || 1, cd: h.cd ?? null, ph: h.perHit ? 1 : 0, ii: h.ignImm ? 1 : 0 })) : null,
-      l: ls ? { amount: ls.amount, area: ls.area, element: ls.element || null } : null,
-      b: m.spdBuff ? 1 : 0, a: m.atbBoost ?? null, d: m.defIgnoreSpd ? 1 : 0, cap: m.spdCap ? 1 : 0, ob: m.atbOneBuff ?? null, im: m.immGrant || null, dm: m.spdDmgMax ?? null, sa: m.selfAtb ?? null, ev: m.spdEvent ?? null, ae: m.advEv ?? null, bc: m.spdBuffCd ?? null, ac: m.atbBoostCd ?? null, o: m.atbOne ?? null, oc: m.atbOneCd ?? null, sb: m.selfBuff ?? null, st: m.spdStack ?? null, bt: m.spdBuffTurns ?? null, or: m.atbOneRule ?? null, ...condOf(m),
-    });
+    monsters.push(tunerShape(m));
   }
   // Coppie collab <-> normale (Flora, 22/12/2026): le stesse dell'Admin che
   // fanno l'icona mezza e mezza nei counter. Nello Speed Tuner una voce sola

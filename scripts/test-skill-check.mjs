@@ -1,0 +1,47 @@
+// Il controllo skill deve accorgersi degli errori: si rimettono apposta bug già
+// visti (Dova, Kovarci, Fern...) e deve segnalarli; senza bug non deve dire niente.
+//   node scripts/test-skill-check.mjs
+import { readFileSync, writeFileSync, mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+const lib = join(dirname(fileURLToPath(import.meta.url)), "../lib");
+async function load(file, from, to) {
+  const tmp = mkdtempSync(join(tmpdir(), "sm-"));
+  for (const f of readdirSync(lib).filter((x) => x.endsWith(".js"))) {
+    let s = readFileSync(join(lib, f), "utf8");
+    if (f === file) { if (!s.includes(from)) throw new Error("bug di prova non applicabile: " + from); s = s.replace(from, to); }
+    writeFileSync(join(tmp, f.replace(/\.js$/, ".mjs")), s.replace(/from\s+"\.\/([\w-]+)"/g, 'from "./$1.mjs"'));
+  }
+  return (await import(pathToFileURL(join(tmp, "skillCheck.mjs")).href)).checkMonster;
+}
+const SPD = [{ name: "Increase Attack Speed", self_effect: false }];
+const M = {
+  Dova: [{ cooltime: null, description: "Attacks the target and increases the Attack Bar of the ally with the lowest Attack Bar by 15%." }, { cooltime: 5, description: "Fills up an ally's Attack Bar to the MAX and increases the target's Attack Speed for 2 turns.", effects: SPD }],
+  Kovarci: [{ cooltime: 6, description: "Increases the Attack Power of all allies and grants immunity for 3 turns each. Additionally, increases their Attack Bar by 20%." }],
+  "Wind Fern": [{ cooltime: 6, passive: true, description: "When an ally (including yourself) takes fatal damage from an attack, offsets the damage, and then grants Invincible on the ally target for 1 turn. Afterwards, increases your Attack Speed for 2 turns and increases your Attack Bar by 50%. [Automatic Effect]" }],
+  Bernard: [{ cooltime: 5, level_progress_description: ["Cooltime Turn -1"], description: "Increases the Attack Bar of all allies by 30%, and also increases their Attack Speed for 2 turns.", effects: SPD }],
+  Adriana: [{ cooltime: 5, description: "Grants Increase Attack Power, Increase Attack Speed, and Immunity on all allies for 2 turns.", effects: SPD }],
+  Leo: [{ passive: true, description: "The attack speed of all enemies and allies is limited to your attack speed." }],
+  Kacey: [{ cooltime: 4, description: "Attacks all enemies, decreasing their Attack Speed and Defense for 2 turns." }],
+};
+let ko = 0;
+const t = (n, c, x = "") => { console.log(`  ${c ? "ok  " : "FALLITO"} ${n}${c ? "" : " -> " + x}`); if (!c) ko++; };
+const good = await load();
+for (const [n, sk] of Object.entries(M)) { const r = good(n, sk); t(`${n}: nessuna segnalazione`, !r.issues.length, JSON.stringify(r.issues)); }
+const BUGS = [
+  ["Dova", "buff a tutta la squadra (31/12)", "skillFlags.js", "if (oneSpd && (spdEff", "if (spdEff) out.spdBuff = true; else if (oneSpd && (spdEff"],
+  ["Dova", "buff all'alleato perso", "speedTunerUnit.js", "oneBuff: m.ob || null", "oneBuff: null"],
+  ["Kovarci", "barra a uno invece che a tutti", "skillFlags.js", "|| prevAll)", ")"],
+  ["Wind Fern", "speed buff sempre acceso", "skillFlags.js", "if (passive && afterEvent(sentsSB, iS)) continue;", ""],
+  ["Bernard", "barra solo a uno nella timeline", "speedTunerCalc.js", 'if (k === "all") for (const s of mates)', 'if (k === "all") for (const s of mates.slice(0, 1))'],
+  ["Bernard", "ricarica sbagliata", "skillFlags.js", "Math.max(1, skill.cooltime - cdUps)", "skill.cooltime"],
+  ["Adriana", "immunità persa", "speedTunerUnit.js", "imm: m.im || null,", "imm: null,"],
+  ["Leo", "limite di speed perso", "skillFlags.js", "out.spdCap = true;\n  // Danno", ";\n  // Danno"],
+  ["Kacey", "slow perso", "skillFlags.js", "|| slowAnyForm(sent)", ""],
+];
+for (const [n, why, f, a, b] of BUGS) {
+  const bad = await load(f, a, b);
+  t(`si accorge del bug: ${n}, ${why}`, (n === "Leo" ? bad("Dragon X", M[n]) : bad(n, M[n])).issues.length > 0);
+}
+console.log(ko ? `${ko} falliti` : "tutto ok"); process.exit(ko ? 1 : 0);

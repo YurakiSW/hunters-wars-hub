@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
 import NumStep, { useNarrow, useTouch } from "../../components/NumStep";
+import { unitFromShape, isFastPaceMon, isJamire, homoSkillsOf } from "../../lib/speedTunerUnit";
 import {
   combatSpeed, speedBuffPct, defBossOnlyFor, liveSpeed, autoLead, leadFor, simulate, defIgnore,
   isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance, defFullAtFor, spdDmgBonus } from "../../lib/speedTunerCalc";
@@ -142,59 +143,10 @@ export default function SpeedTunerPage() {
       leaderSkill: m.l ? { attribute: "Attack Speed", ...m.l } : null,
       // Speed buff a sé stesso e speed che si accumula in battaglia (da SWARFARM).
       // Agrius: tutta la passiva (speed buff a sé + DEF) solo contro i boss (Flora, 29/12/2026).
-      selfBuff: u.fixedSpeed || (defBossOnlyFor(u.name) && (state.mode || "siege") !== "dungeon") ? null : m.sb || null,
-      stack: u.fixedSpeed ? null : m.st || null,
-      // Supporti automatici (come l'autoplay): speed buff, barra a tutti, barra a uno.
-      support: u.fixed != null || u.fixedSpeed ? null : (m.b || m.a > 0 || m.o > 0 || m.sa || m.im || isFastPaceMon(u.name) || isJamire(u.name) || homoSkillsOf(u.name))
-        ? {
-          // Ogni effetto si può spegnere/accendere a mano (Roberto, 21/12/2026);
-          // quelli condizionali (Mihyang) partono spenti.
-          buff: !!m.b && u.buffOn !== false, buffCd: m.bc ?? null, buffHas: !!m.b, buffTurns: m.bt || 2,
-          // Immunità a squadra o a sé (blocca pushback, slow, stun nemici).
-          imm: m.im || null,
-          // Barra solo a condizione (es. Mihyang: se toglie buff): spenta finché non la accendi.
-          atbAll: m.a > 0 && (u.atbAllOn ?? !m.ax) ? m.a : null, atbAllCd: m.ac ?? null,
-          atbOne: m.o > 0 && (u.atbOneOn ?? !m.ox) ? m.o : null, atbOneCd: m.oc ?? null,
-          atbAllPct: m.a > 0 ? m.a : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
-          oneTarget: u.oneTarget || null, oneRule: m.or || null, oneBuff: m.ob || null,
-          // Fast Pace: skill a scelta dell'Homunculus Luce (percorso Alpha), parte spenta.
-          fastPaceHas: isFastPaceMon(u.name), fastPace: isFastPaceMon(u.name) && !!u.fastPaceOn, fastPaceCd: 4, fastPaceTarget: u.fastPaceTarget || null, fastPaceTarget2: (state.advanced || state.effects) ? u.fastPaceTarget2 || null : null,
-          resetHas: isJamire(u.name), resetCdTurn: (state.advanced || state.effects) && isJamire(u.name) && u.resetOn ? (u.resetTurn || 2) : null,
-          homo: homoSkillsOf(u.name),
-          // Barra a sé: senza condizioni accesa, con condizioni spenta (si accende a mano).
-          selfAtbPct: m.sa?.pct ?? null, selfAtbCond: !!m.sa?.cond,
-          selfAtb: m.sa && (u.selfAtbOn ?? !m.sa.cond) ? m.sa.pct : null, selfAtbCd: m.sa?.cd ?? null,
-          ...(() => {
-            // Skill a scelta accese a mano: diventano barra/speed buff normali.
-            const on = (homoSkillsOf(u.name) || []).filter((x) => u.homoOn?.[x.id]);
-            const o = {};
-            for (const x of on) {
-              if (x.atbOne) { o.atbOne = x.atbOne; o.atbOneCd = x.atbOneCd; o.atbOnePct = x.atbOne; }
-              if (x.atbAll) { o.atbAll = x.atbAll; o.atbAllCd = x.atbAllCd; o.atbAllPct = x.atbAll; }
-              if (x.buff) { o.buff = true; o.buffCd = x.buffCd; o.buffHas = true; o.buffTurns = 2; }
-            }
-            return o;
-          })(),
-        }
-        : null, defIgnoreSpd: (!!m.d || /\b(ciri|rigna)\b/i.test(u.name) && !/^fire\s/i.test(u.name)) && !(defBossOnlyFor(u.name) && (state.mode || "siege") !== "dungeon"),
-        defFullAt: defFullAtFor(u.name),
-        defBossOnly: defBossOnlyFor(u.name),
-        dungeonMode: (state.mode || "siege") === "dungeon",
-        spdDmgMax: m.dm || null,
-      // Pushback / stun sui nemici: solo con l'opzione "Effetti" accesa, e
-      // solo quelli attivati a mano sulla carta ("e se entra").
-      hostileAll: u.fixed != null || u.fixedSpeed || !m.hx ? null : m.hx.map((h, i) => ({ id: i, kind: h.k, absorb: !!h.ab, pct: h.p, turns: h.t, chance: h.c, aoe: !!h.a, resist: h.r !== 0, cond: !!h.q, hits: h.h || 1, cd: h.cd })),
-      hostile: !(state.effects || state.advanced) || u.fixed != null || u.fixedSpeed ? null : [
-        ...(m.hx || []).map((h, i) => ({ id: i, kind: h.k, absorb: !!h.ab, pct: h.p, turns: h.t, aoe: !!h.a, cd: h.cd, hits: h.ph ? h.h || 1 : 1, ignImm: !!h.ii, target: u.hxTarget?.[i] || null })).filter((h) => u.hxOn?.[h.id]),
-        // Set Despair (Flora, 25/12/2026): 25% di stun a ogni attacco, niente ricarica.
-        ...(u.despair ? [{ id: "despair", kind: "stun", turns: 1, aoe: false, cd: null, target: u.despairTarget || null }] : []),
-      ],
-      chilling: isChilling(u.name),
+      ...unitFromShape(m, u, { mode: state.mode || "siege", adv: !!(state.advanced || state.effects) }),
       // ADVANCED (Flora, 29/12/2026): eventi di battaglia messi a mano, solo se acceso.
       spdEvent: m.ev || aeSpd(m.ae),
       advEv: m.ae || null,
-      // Leo: limita la speed di tutti alla sua (anche prima della nuova sync, dal nome).
-      spdCap: u.fixed == null && (!!m.cap || /^(?:leo|wind dragon knight)$/i.test(String(u.name || ""))),
       advSpd: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advSpdOn ? advSpdOf(u, m.ev || aeSpd(m.ae)) : null,
       advBar: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advBarOn ? advBarOf(u, m.ae) : null,
       advAlly: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advAllyOn ? advAllyOf(u, m) : null,
@@ -220,7 +172,7 @@ export default function SpeedTunerPage() {
         u.lead = leadFor(u, lead);
         u.total = u.fixed != null ? u.fixed : combatSpeed({ base: u.base, plus: u.plus, swift: u.swift, lead: u.lead, tower });
         // Chi dà lo speed buff alla squadra lo riceve sempre anche lui (Flora, 31/12/2026).
-        u.givesBuff = !!u.support?.buff;
+        u.givesBuff = !!u.support?.buff && !u.support?.buffNoSelf;
         u.receivesBuff = u.givesBuff || u.receivesBuff !== false;
         u.buffed = hasBuffGiver && u.receivesBuff ? liveSpeed(u, true) : null;
         u.start = liveSpeed(u, false);
@@ -1133,27 +1085,6 @@ function chipStyle(on, color) {
   };
 }
 
-// Homunculus Luce: le skill si scelgono con l'evoluzione, il bestiario non le
-// conosce; Fast Pace si accende a mano (Nicola, 29/12/2026).
-function isFastPaceMon(name) { return /^light homunculus\b/i.test(String(name || "")); }
-// Jamire (drago Vento): Illusion of Time azzera le ricariche di tutti gli alleati.
-function isJamire(name) { return /^(wind dragon\b|jamire\b)/i.test(String(name || "")); }
-// Altre skill a scelta dell'Homunculus che cambiano i turni (testi di gioco,
-// al massimo delle skill-up).
-const HOMO_SKILLS = {
-  light: [
-    { id: "alphaAcc", label: "Alpha-Accelerate", tip: "Operation Alpha - Accelerate: riempie la barra di un alleato. Ricarica 3.", atbOne: 100, atbOneCd: 3 },
-    { id: "betaAcc", label: "Beta-Accelerate", tip: "Operation Beta - Accelerate: barra +20% a tutti gli alleati. Ricarica 3.", atbAll: 20, atbAllCd: 3 },
-  ],
-  dark: [
-    { id: "unbalanced", label: "Unbalanced Field", tip: "Unbalanced Field: speed buff a tutti gli alleati per 2 turni (lo slow sui nemici non è simulato). Ricarica 4.", buff: true, buffCd: 4 },
-  ],
-};
-function homoSkillsOf(name) {
-  const m = String(name || "").match(/^(light|dark)\s+homunculus\b/i);
-  return m ? HOMO_SKILLS[m[1].toLowerCase()] : null;
-}
-
 function AddMonster({ monsters, onAdd }) {
   const [q, setQ] = useState("");
   // Ricerca (Nicola, 29/12/2026): prima chi INIZIA col testo, poi chi lo
@@ -1388,7 +1319,7 @@ function cellTitle(c, u) {
   const t = [];
   if (c.used?.includes("buff")) t.push(`${u.name} dà lo speed buff alla squadra`);
   if (c.used?.includes("all")) t.push(`${u.name} dà barra a tutti gli alleati`);
-  if (c.used?.includes("one")) t.push(`${u.name} dà barra${u.support?.oneBuff ? " + speed buff" : ""} a un alleato`);
+  if (c.used?.includes("one")) t.push(`${u.name} dà barra${u.support?.oneBuff && !c.alt ? " + speed buff" : ""} a un alleato`);
   if (c.used?.includes("reset")) t.push(`${u.name} azzera le ricariche degli alleati`);
   if (c.used?.includes("imm")) t.push(`${u.name} dà l'Immunità`);
   if (c.immIn) t.push("Riceve l'Immunità");

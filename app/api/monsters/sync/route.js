@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { flagsFromSkill, mergeFlags } from "../../../../lib/skillFlags";
+import { checkMonster } from "../../../../lib/skillCheck";
+import { fieldsFromFlags } from "../../../../lib/speedTunerUnit";
 import { setDungeonsForSpeedTuner, setEffectIcons, setSkillAudit } from "../../../../lib/speedTunerData";
 import { auditSkillFinal, worst, advEventsFromSkill, mergeAdvEvents } from "../../../../lib/skillAudit";
 import { setSkillRaw } from "../../../../lib/speedTunerData";
@@ -237,6 +239,8 @@ async function fetchBaseStatsAndLeaderSkills() {
 // alleati, avanzamento barra, ignora DEF per differenza di speed). Lista
 // paginata, poche chiamate, MAI una per mostro (lezione 05/08/2026). Se
 // fallisce la mappa resta vuota e si tengono i valori della sync precedente.
+// Skill che possono cambiare i turni (barra, speed, stun, immunità, turno extra).
+const RELEVANT = /Attack Bar|Attack Speed|Increase SPD|Decrease SPD|\bstuns?\b|Immunity|\b(?:gains?|another|extra)\s+(?:a\s+|an\s+|another\s+)?turn\b/i;
 async function fetchSkillFlags() {
   const bySkillId = new Map();
   const { results } = await fetchAllPages(`${SWARFARM_BASE}/api/v2/skills/?format=json&page_size=500`, 500, 60);
@@ -244,9 +248,15 @@ async function fetchSkillFlags() {
   bySkillId.audit = new Map();
   bySkillId.desc = new Map();
   bySkillId.adv = new Map();
+  bySkillId.full = new Map(); // la skill intera (con gli effetti del bestiario), per il controllo
   for (const sk of results) if (sk?.id != null) {
     bySkillId.set(sk.id, flagsFromSkill(sk));
     bySkillId.desc.set(sk.id, `${sk.cooltime ?? ""} ${sk.passive ? "P" : ""} ${sk.description || ""}`);
+    bySkillId.full.set(sk.id, {
+      cooltime: sk.cooltime ?? null, passive: !!sk.passive, description: sk.description || "",
+      level_progress_description: sk.level_progress_description ?? null,
+      effects: (Array.isArray(sk.effects) ? sk.effects : []).map((x) => ({ name: x?.effect?.name || x?.name || "", self_effect: !!x?.self_effect })),
+    });
     const a = auditSkillFinal(sk);
     if (a.length) bySkillId.audit.set(sk.id, a);
     const ev = advEventsFromSkill(sk);
@@ -387,33 +397,14 @@ export async function syncMonstersFromSwarfarm() {
     const old = oldTuner.get(comId) || {};
     const haveSkills = skillFlags.size > 0 && e?.skillIds?.length;
     const f = haveSkills ? mergeFlags(e.skillIds.map((id) => skillFlags.get(id))) : null;
+    const adv = haveSkills ? mergeAdvEvents(e.skillIds.map((id) => skillFlags.adv?.get(id))) : old.advEv ?? null;
+    const keys = ["spdBuff", "atbBoost", "defIgnoreSpd", "spdCap", "immGrant", "spdDmgMax", "selfAtb", "spdEvent", "advEv", "selfSpd", "supText", "selfBuff", "spdStack", "atbOne", "atbOneCd", "spdBuffCd", "atbBoostCd", "atbBoostCond", "atbOneCond", "spdBuffTurns", "atbOneRule", "atbOneBuff", "atbOneAlt", "atbPassive", "spdBuffNoSelf", "hostile"];
+    // Stessa strada del controllo skill (lib/speedTunerUnit.js); senza skill si tengono i valori di prima.
+    const ff = f ? fieldsFromFlags(f, adv) : Object.fromEntries(keys.map((k) => [k, k === "advEv" ? adv : old[k] ?? null]));
     return {
       baseSpeed: e?.baseSpeed ?? old.baseSpeed ?? null,
       maxStats: e?.maxStats?.hp ? e.maxStats : old.maxStats ?? null,
-      spdBuff: f ? f.spdBuff : old.spdBuff ?? null,
-      atbBoost: f ? f.atbBoost : old.atbBoost ?? null,
-      defIgnoreSpd: f ? f.defIgnoreSpd : old.defIgnoreSpd ?? null,
-      spdCap: f ? !!f.spdCap : old.spdCap ?? null,
-      immGrant: f ? f.immGrant || null : old.immGrant ?? null,
-      spdDmgMax: f ? f.spdDmgMax ?? null : old.spdDmgMax ?? null,
-      selfAtb: f ? f.selfAtb ?? null : old.selfAtb ?? null,
-      spdEvent: f ? f.spdEvent ?? null : old.spdEvent ?? null,
-      // Eventi per ADVANCED da tutte le frasi delle skill (Flora, 29/12/2026).
-      advEv: haveSkills ? mergeAdvEvents(e.skillIds.map((id) => skillFlags.adv?.get(id))) : old.advEv ?? null,
-      selfSpd: f ? f.selfSpd || null : old.selfSpd ?? null,
-      supText: f ? f.supText || null : old.supText ?? null,
-      selfBuff: f ? f.selfBuff || null : old.selfBuff ?? null,
-      spdStack: f ? f.stack || null : old.spdStack ?? null,
-      atbOne: f ? f.atbOne : old.atbOne ?? null,
-      atbOneCd: f ? f.atbOneCd : old.atbOneCd ?? null,
-      spdBuffCd: f ? f.spdBuffCd : old.spdBuffCd ?? null,
-      atbBoostCd: f ? f.atbBoostCd : old.atbBoostCd ?? null,
-      atbBoostCond: f ? !!f.atbBoostCond : old.atbBoostCond ?? null,
-      atbOneCond: f ? !!f.atbOneCond : old.atbOneCond ?? null,
-      spdBuffTurns: f ? f.spdBuffTurns ?? null : old.spdBuffTurns ?? null,
-      atbOneRule: f ? f.atbOneRule ?? null : old.atbOneRule ?? null,
-      atbOneBuff: f ? f.atbOneBuff ?? null : old.atbOneBuff ?? null,
-      hostile: f ? f.hostile ?? null : old.hostile ?? null,
+      ...ff,
       family: e?.family ?? old.family ?? null,
       awaken: e?.awaken ?? old.awaken ?? null,
     };
@@ -545,15 +536,26 @@ export async function syncMonstersFromSwarfarm() {
       // Testi interi di tutti i mostri (solo skill con barra/speed), per il ricontrollo completo.
       try {
         const raw = [];
+        const toFix = [];
+        let checked = 0;
         for (const m of finalList) {
           if (/ \(ID \d+\)$/.test(m.name)) continue;
           const e = extraByComId.get(m.com2usId);
-          const d = (e?.skillIds || []).map((id) => skillFlags.desc?.get(id)).filter((x) => x && /Attack Bar|Attack Speed/i.test(x));
-          if (d.length) raw.push({ n: m.name, c: m.com2usId ?? null, s: d });
+          const d = (e?.skillIds || []).map((id) => skillFlags.full?.get(id)).filter((x) => x && RELEVANT.test(x.description + x.effects.map((y) => y.name).join()));
+          if (!d.length) continue;
+          raw.push({ n: m.name, c: m.com2usId ?? null, sk: d });
+          // Controllo vero (31/12/2026): cosa dice la skill contro cosa fa la timeline.
+          checked++;
+          try {
+            const r = checkMonster(m.name, d, m);
+            if (r.issues.length) toFix.push({ n: m.name, i: m.iconUrl || null, x: r.issues.slice(0, 12) });
+          } catch (err) { toFix.push({ n: m.name, i: m.iconUrl || null, x: [{ t: "errore", c: "controllo non riuscito", x: String(err?.message || err).slice(0, 120) }] }); }
         }
-        await setSkillRaw({ at: Date.now(), monsters: raw });
+        await setSkillRaw({ at: Date.now(), monsters: raw, toFix });
+        await setSkillAudit({ at: Date.now(), counts, list, check: { checked, toFix } });
+        auditResult.toFix = toFix.length;
       } catch { /* solo controllo */ }
-      auditResult = { ok: true, ...counts };
+      auditResult = { ...auditResult, ok: true, ...counts };
     }
   } catch { /* solo controllo */ }
   let dungeonsResult = { ok: false };

@@ -544,6 +544,7 @@ function SkillAudit() {
   const [tab, setTab] = useState("warn");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [openFix, setOpenFix] = useState(false);
   useEffect(() => { fetch("/api/admin/skill-audit").then((r) => r.json()).then(setD).catch(() => setD({ list: [] })); }, []);
   if (!d) return <p style={{ color: "var(--text-faint)" }}>Caricamento controllo skill...</p>;
   const c = d.counts;
@@ -558,6 +559,21 @@ function SkillAudit() {
       </p>
       {!c ? <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Ancora nessun controllo: lancia "Sincronizza bestiario".</p> : (
         <>
+          {d.check && (
+            <div style={{ background: "var(--bg-soft)", border: `1px solid ${d.check.toFix.length ? "#e5534b" : "#3fae7d"}`, borderRadius: 8, padding: "10px 12px", marginBottom: 12, fontSize: 13 }}>
+              <div style={{ fontWeight: 700, color: d.check.toFix.length ? "#e5534b" : "#3fae7d" }}>
+                {d.check.toFix.length ? `Da sistemare: ${d.check.toFix.length} mostri su ${d.check.checked}` : `Tutti i ${d.check.checked} mostri a posto: la timeline fa quello che dice la skill`}
+              </div>
+              <div style={{ color: "var(--text-faint)", fontSize: 12, marginTop: 4 }}>Ogni mostro viene provato in una battaglia finta e confrontato col testo della skill: chi riceve barra, speed buff, pushback, slow, stun, immunità.</div>
+              {d.check.toFix.length > 0 && <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => setOpenFix((v) => !v)}>{openFix ? "Chiudi" : "Vedi quali"}</button>}
+              {openFix && d.check.toFix.map((m) => (
+                <div key={m.n} style={{ marginTop: 10, fontSize: 12.5 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}>{m.i && <img src={m.i} alt="" width={24} height={24} style={{ borderRadius: 4 }} />}{m.n}</div>
+                  {m.x.map((x, i) => <div key={i} style={{ marginTop: 3 }}><b>{x.t}</b>: {x.c}{x.x ? ` (${x.x})` : ""}{x.text && <span style={{ color: "var(--text-faint)" }}> “{x.text}”</span>}</div>)}
+                </div>
+              ))}
+            </div>
+          )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
             <div style={{ background: "var(--bg-soft)", borderRadius: 8, padding: "6px 10px" }}><div style={{ fontSize: 11, color: "var(--text-faint)" }}>✓ Simulate dal tool</div><div style={{ fontSize: 18, fontWeight: 700 }}>{c.ok}</div></div>
             {["warn", "nosim", "cond"].map((k) => (
