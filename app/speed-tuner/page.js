@@ -19,6 +19,8 @@ const TEAMS = [
   { id: "red", label: "Red team", color: "var(--red)", soft: "var(--red-soft)" },
 ];
 const BLUE = "#4d7ec2";
+// Pulsanti barra (ATK bar, Barra a sé, Fast Pace...) bianchi, per non confonderli col LEAD dorato (Flora, 31/12/2026).
+const BAR_WHITE = "#ecebf3";
 const BLUE_SOFT = "rgba(77,126,194,.22)";
 // Contenuto UNICO per tutta la pagina (le due squadre giocano la stessa
 // cosa): Siege 3 mostri, Arena 4, Dungeon 5. Cambiarlo svuota tutto.
@@ -654,35 +656,35 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           {u.support.buffHas && (
             <button onClick={() => onUnit({ buffOn: !u.support.buff })} style={chipStyle(u.support.buff, BLUE)}
               title={`Dà lo speed buff alla squadra${u.support.buffCd ? ` (ricarica ${u.support.buffCd})` : ""}. Clic per ${u.support.buff ? "spegnere" : "accendere"}.`}>
-              SPD buff
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><FxIcon kind="speed" title="Speed buff" size={13} fallback="⏩" />SPD buff</span>
             </button>
           )}
           {u.support.atbAllPct != null && (
-            <button onClick={() => onUnit({ atbAllOn: u.support.atbAll == null })} style={chipStyle(u.support.atbAll != null, "var(--gold)")}
+            <button onClick={() => onUnit({ atbAllOn: u.support.atbAll == null })} style={chipStyle(u.support.atbAll != null, BAR_WHITE)}
               title={`Barra +${u.support.atbAllPct}% a tutti gli alleati${u.support.atbAllCd ? ` (ricarica ${u.support.atbAllCd})` : ""}${u.support.atbAllCond ? ". Solo a condizione (es. Mihyang: solo se con la seconda skill toglie buff): accendilo solo se succede" : ""}. Clic per ${u.support.atbAll != null ? "spegnere" : "accendere"}.`}>
               ATK bar
             </button>
           )}
           {u.support.atbOnePct != null && (
-            <button onClick={() => onUnit({ atbOneOn: u.support.atbOne == null })} style={chipStyle(u.support.atbOne != null, "var(--gold)")}
+            <button onClick={() => onUnit({ atbOneOn: u.support.atbOne == null })} style={chipStyle(u.support.atbOne != null, BAR_WHITE)}
               title={`Barra ${u.support.atbOnePct >= 100 ? "piena" : `+${u.support.atbOnePct}%`} a un alleato${u.support.atbOneCd ? ` (ricarica ${u.support.atbOneCd})` : ""}${u.support.atbOneCond ? ". Solo a condizione: accendilo solo se succede" : ""}. Clic per ${u.support.atbOne != null ? "spegnere" : "accendere"}.`}>
               ATK bar 1
             </button>
           )}
           {u.support.selfAtbPct != null && (
-            <button onClick={() => onUnit({ selfAtbOn: u.support.selfAtb == null })} style={chipStyle(u.support.selfAtb != null, "var(--gold)")}
+            <button onClick={() => onUnit({ selfAtbOn: u.support.selfAtb == null })} style={chipStyle(u.support.selfAtb != null, BAR_WHITE)}
               title={`Barra a sé ${u.support.selfAtbPct >= 100 ? "piena (turno extra)" : `+${u.support.selfAtbPct}%`}${u.support.selfAtbCd ? ` (ricarica ${u.support.selfAtbCd})` : ""}${u.support.selfAtbCond ? ". Solo a condizione (critico, uccisione, probabilità…): accendilo solo se succede" : ""}. Clic per ${u.support.selfAtb != null ? "spegnere" : "accendere"}.`}>
               Barra a sé
             </button>
           )}
           {u.support.homo?.map((x) => (
-            <button key={x.id} onClick={() => onUnit({ homoOn: { ...(u.homoOn || {}), [x.id]: !u.homoOn?.[x.id] } })} style={chipStyle(!!u.homoOn?.[x.id], "var(--gold)")}
+            <button key={x.id} onClick={() => onUnit({ homoOn: { ...(u.homoOn || {}), [x.id]: !u.homoOn?.[x.id] } })} style={chipStyle(!!u.homoOn?.[x.id], BAR_WHITE)}
               title={`${x.tip} Accendila solo se il tuo Homunculus ha questa skill.`}>
               {x.label}
             </button>
           ))}
           {u.support.fastPaceHas && (
-            <button onClick={() => onUnit({ fastPaceOn: !u.support.fastPace })} style={chipStyle(u.support.fastPace, "var(--gold)")}
+            <button onClick={() => onUnit({ fastPaceOn: !u.support.fastPace })} style={chipStyle(u.support.fastPace, BAR_WHITE)}
               title="Fast Pace (Homunculus Luce, percorso Alpha): porta la barra di TUTTI al 100%, alleati e nemici e anche sé stesso (a barra uguale muove il più veloce), e dà lo speed buff per 2 turni all'alleato scelto. Ricarica 4 (al massimo delle skill-up). Accendilo solo se il tuo Homunculus ha questa skill.">
               Fast Pace
             </button>
@@ -767,10 +769,10 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
             <button key={f.aw} onClick={f.active ? undefined : () => onUnit({ name: f.name, icon: null })} title={f.name} style={chip(f.active, "var(--violet)")}>{f.label}</button>
           ))}
           <button onClick={() => onUnit({ swift: !u.swift })} style={chip(u.swift, "var(--ember)")}>Swift</button>
-          {sp?.buffHas && <button onClick={() => onUnit({ buffOn: !sp.buff })} style={chip(sp.buff, BLUE)} title="Dà lo speed buff alla squadra">SPD buff</button>}
-          {sp?.atbAllPct != null && <button onClick={() => onUnit({ atbAllOn: sp.atbAll == null })} style={chip(sp.atbAll != null, "var(--gold)")} title={`Barra +${sp.atbAllPct}% a tutti${sp.atbAllCond ? " (solo a condizione)" : ""}`}>ATK bar</button>}
-          {sp?.atbOnePct != null && <button onClick={() => onUnit({ atbOneOn: sp.atbOne == null })} style={chip(sp.atbOne != null, "var(--gold)")} title={`Barra +${sp.atbOnePct}% a un alleato${sp.atbOneCond ? " (solo a condizione)" : ""}`}>ATK bar 1</button>}
-          {sp?.selfAtbPct != null && <button onClick={() => onUnit({ selfAtbOn: sp.selfAtb == null })} style={chip(sp.selfAtb != null, "var(--gold)")} title={`Barra a sé +${sp.selfAtbPct}%${sp.selfAtbCond ? " (solo a condizione)" : ""}`}>Barra a sé</button>}
+          {sp?.buffHas && <button onClick={() => onUnit({ buffOn: !sp.buff })} style={chip(sp.buff, BLUE)} title="Dà lo speed buff alla squadra"><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><FxIcon kind="speed" title="Speed buff" size={13} fallback="⏩" />SPD buff</span></button>}
+          {sp?.atbAllPct != null && <button onClick={() => onUnit({ atbAllOn: sp.atbAll == null })} style={chip(sp.atbAll != null, BAR_WHITE)} title={`Barra +${sp.atbAllPct}% a tutti${sp.atbAllCond ? " (solo a condizione)" : ""}`}>ATK bar</button>}
+          {sp?.atbOnePct != null && <button onClick={() => onUnit({ atbOneOn: sp.atbOne == null })} style={chip(sp.atbOne != null, BAR_WHITE)} title={`Barra +${sp.atbOnePct}% a un alleato${sp.atbOneCond ? " (solo a condizione)" : ""}`}>ATK bar 1</button>}
+          {sp?.selfAtbPct != null && <button onClick={() => onUnit({ selfAtbOn: sp.selfAtb == null })} style={chip(sp.selfAtb != null, BAR_WHITE)} title={`Barra a sé +${sp.selfAtbPct}%${sp.selfAtbCond ? " (solo a condizione)" : ""}`}>Barra a sé</button>}
           {hasExtra && <button onClick={() => setOpen((o) => !o)} style={{ ...chip(open, "var(--violet)"), marginLeft: "auto" }}>Extra {open ? "▴" : "▾"}</button>}
         </div>
       )}
@@ -791,7 +793,7 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
             <button onClick={hasBuffGiver && !u.givesBuff ? () => onUnit({ receivesBuff: !u.receivesBuff }) : undefined}
               style={{ ...box, textAlign: "left", cursor: hasBuffGiver && !u.givesBuff ? "pointer" : "default", border: `1px solid ${showBlue ? BLUE : "var(--border)"}`, background: showBlue ? BLUE_SOFT : "var(--surface)" }}
               title={u.givesBuff ? "Lo speed buff lo dà lei: lo riceve sempre anche lei" : "Tocca per dire se riceve lo speed buff"}>
-              <span style={lab}>⏩ Buff</span>
+              <span style={{ ...lab, display: "inline-flex", alignItems: "center", gap: 3 }}><FxIcon kind="speed" title="Speed buff" size={12} fallback="⏩" /> Buff</span>
               <strong style={{ fontSize: 15, lineHeight: "28px", color: showBlue ? "var(--green)" : "var(--text-faint)" }}>{showBlue ? fmt(nowSpeed) : "no"}</strong>
             </button>
           ) : <div style={box}><span style={lab}>Buff</span><strong style={{ fontSize: 15, lineHeight: "28px", color: "var(--text-faint)" }}>—</strong></div>}
@@ -807,9 +809,9 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
           {(sp?.homo?.length || sp?.fastPaceHas) && (
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
               {sp.homo?.map((x) => (
-                <button key={x.id} onClick={() => onUnit({ homoOn: { ...(u.homoOn || {}), [x.id]: !u.homoOn?.[x.id] } })} style={chip(!!u.homoOn?.[x.id], "var(--gold)")} title={x.tip}>{x.label}</button>
+                <button key={x.id} onClick={() => onUnit({ homoOn: { ...(u.homoOn || {}), [x.id]: !u.homoOn?.[x.id] } })} style={chip(!!u.homoOn?.[x.id], BAR_WHITE)} title={x.tip}>{x.label}</button>
               ))}
-              {sp.fastPaceHas && <button onClick={() => onUnit({ fastPaceOn: !sp.fastPace })} style={chip(sp.fastPace, "var(--gold)")} title="Fast Pace: barra di tutti al 100% e speed buff all'alleato scelto">Fast Pace</button>}
+              {sp.fastPaceHas && <button onClick={() => onUnit({ fastPaceOn: !sp.fastPace })} style={chip(sp.fastPace, BAR_WHITE)} title="Fast Pace: barra di tutti al 100% e speed buff all'alleato scelto">Fast Pace</button>}
             </div>
           )}
           {sp?.fastPace && (
@@ -1031,7 +1033,7 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
         <input value={u.advPushAt ?? ""} placeholder="es. 2" onChange={(e) => onUnit({ advPushAt: e.target.value, advPushOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui succede, separati da virgola" />
       </div>}
       {(all || hasAlly) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
-        <button onClick={() => onUnit({ advAllyOn: !u.advAllyOn })} style={chipStyle(!!u.advAllyOn, "var(--gold)")} title={`Barra a tutti gli alleati in un suo turno preciso. Per Mihyang: +${allyStep}% per ogni buff tolto con Blade Fan (da 1 a 3)`}>Barra agli alleati</button>
+        <button onClick={() => onUnit({ advAllyOn: !u.advAllyOn })} style={chipStyle(!!u.advAllyOn, BAR_WHITE)} title={`Barra a tutti gli alleati in un suo turno preciso. Per Mihyang: +${allyStep}% per ogni buff tolto con Blade Fan (da 1 a 3)`}>Barra agli alleati</button>
         {u.support?.atbAllCond && <>
           <select value={u.advAllyN || 1} onChange={(e) => onUnit({ advAllyN: Number(e.target.value), advAllyPct: "", advAllyOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", height: 22 }} title="Quanti buff toglie">
             {[1, 2, 3].map((n) => <option key={n} value={n}>{n} buff = +{allyStep * n}%</option>)}
@@ -1057,7 +1059,7 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
         <input value={u.advBuffAt ?? ""} placeholder="es. 1" onChange={(e) => onUnit({ advBuffAt: e.target.value, advBuffOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui lo dà, separati da virgola" />
       </div>}
       {hasReset && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
-        <button onClick={() => onUnit({ resetOn: !u.resetOn })} style={chipStyle(!!u.resetOn, "var(--gold)")} title="Illusion of Time (S3 di Jamire): azzera le ricariche di tutti gli alleati, così rifanno subito le skill (es. Fast Pace di Homunculus)">Reset ricariche</button>
+        <button onClick={() => onUnit({ resetOn: !u.resetOn })} style={chipStyle(!!u.resetOn, BAR_WHITE)} title="Illusion of Time (S3 di Jamire): azzera le ricariche di tutti gli alleati, così rifanno subito le skill (es. Fast Pace di Homunculus)">Reset ricariche</button>
         <span style={small}>al suo turno</span>
         <select value={u.resetTurn || 2} onChange={(e) => onUnit({ resetTurn: Number(e.target.value), resetOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", height: 22 }}>
           {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}°</option>)}
@@ -1127,7 +1129,7 @@ function chipStyle(on, color) {
   return {
     fontSize: 10.5, fontWeight: 700, padding: "3px 7px", borderRadius: 6, cursor: "pointer",
     border: `1px solid ${on ? color : "var(--border)"}`, background: on ? color : "transparent",
-    color: on ? "#fff" : "var(--text-muted)",
+    color: on ? (color === BAR_WHITE ? "#1a1424" : "#fff") : "var(--text-muted)",
   };
 }
 
