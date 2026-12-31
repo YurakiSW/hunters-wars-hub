@@ -361,7 +361,7 @@ export async function syncMonstersFromSwarfarm() {
   const oldTuner = new Map(); // dati speed tuner della sync precedente (ripiego)
   for (const m of await getSyncedMonsters()) {
     oldIds.add(m.com2usId);
-    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, maxStats: m.maxStats ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdCap: m.spdCap ?? null, immGrant: m.immGrant ?? null, spdDmgMax: m.spdDmgMax ?? null, selfAtb: m.selfAtb ?? null, spdEvent: m.spdEvent ?? null, advEv: m.advEv ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null, family: m.family ?? null, awaken: m.awaken ?? null, hostile: m.hostile ?? null });
+    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, maxStats: m.maxStats ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdCap: m.spdCap ?? null, atbOneBuff: m.atbOneBuff ?? null, immGrant: m.immGrant ?? null, spdDmgMax: m.spdDmgMax ?? null, selfAtb: m.selfAtb ?? null, spdEvent: m.spdEvent ?? null, advEv: m.advEv ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null, family: m.family ?? null, awaken: m.awaken ?? null, hostile: m.hostile ?? null });
     if (m.com2usId != null && m.baseAccuracy != null) oldByComId.set(m.com2usId, m.baseAccuracy);
   }
 
@@ -412,6 +412,7 @@ export async function syncMonstersFromSwarfarm() {
       atbOneCond: f ? !!f.atbOneCond : old.atbOneCond ?? null,
       spdBuffTurns: f ? f.spdBuffTurns ?? null : old.spdBuffTurns ?? null,
       atbOneRule: f ? f.atbOneRule ?? null : old.atbOneRule ?? null,
+      atbOneBuff: f ? f.atbOneBuff ?? null : old.atbOneBuff ?? null,
       hostile: f ? f.hostile ?? null : old.hostile ?? null,
       family: e?.family ?? old.family ?? null,
       awaken: e?.awaken ?? old.awaken ?? null,

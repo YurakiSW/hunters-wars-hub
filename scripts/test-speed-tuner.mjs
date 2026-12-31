@@ -184,5 +184,17 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   check("3 colpi da −50%: barra a 0", first && first.barOut >= 99, first && first.barOut);
 }
 
+// Dova (Flora, 31/12/2026): barra piena + speed buff SOLO all'alleato che la riceve.
+{
+  const units = [
+    U("gD", "green", 0, { total: 300, support: { atbOne: 100, atbOneCd: 5, oneBuff: 2, oneTarget: "gR" } }),
+    U("gR", "green", 1, { total: 200 }),
+    U("gA", "green", 2, { total: 190 }),
+  ];
+  const rows = simulate(units, null, 8);
+  const bR = rows.get("gR").some((c) => c.buffIn), bA = rows.get("gA").some((c) => c.buffIn);
+  check("Dova: buff solo a chi riceve la barra", bR && !bA, `R ${bR} A ${bA}`);
+}
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

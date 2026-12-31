@@ -156,7 +156,7 @@ export default function SpeedTunerPage() {
           atbAll: m.a > 0 && (u.atbAllOn ?? !m.ax) ? m.a : null, atbAllCd: m.ac ?? null,
           atbOne: m.o > 0 && (u.atbOneOn ?? !m.ox) ? m.o : null, atbOneCd: m.oc ?? null,
           atbAllPct: m.a > 0 ? m.a : null, atbAllCond: !!m.ax, atbOnePct: m.o > 0 ? m.o : null, atbOneCond: !!m.ox,
-          oneTarget: u.oneTarget || null, oneRule: m.or || null,
+          oneTarget: u.oneTarget || null, oneRule: m.or || null, oneBuff: m.ob || null,
           // Fast Pace: skill a scelta dell'Homunculus Luce (percorso Alpha), parte spenta.
           fastPaceHas: isFastPaceMon(u.name), fastPace: isFastPaceMon(u.name) && !!u.fastPaceOn, fastPaceCd: 4, fastPaceTarget: u.fastPaceTarget || null, fastPaceTarget2: (state.advanced || state.effects) ? u.fastPaceTarget2 || null : null,
           resetHas: isJamire(u.name), resetCdTurn: (state.advanced || state.effects) && isJamire(u.name) && u.resetOn ? (u.resetTurn || 2) : null,
@@ -215,7 +215,7 @@ export default function SpeedTunerPage() {
       const auto = autoLead(units, mode);
       const override = team.leadOverride !== "" && team.leadOverride != null ? { amount: num(team.leadOverride), element: null } : null;
       const lead = override || auto;
-      const hasBuffGiver = units.some((u) => u.support?.buff || u.support?.fastPace);
+      const hasBuffGiver = units.some((u) => u.support?.buff || u.support?.fastPace || u.support?.oneBuff);
       for (const u of units) {
         u.lead = leadFor(u, lead);
         u.total = u.fixed != null ? u.fixed : combatSpeed({ base: u.base, plus: u.plus, swift: u.swift, lead: u.lead, tower });
@@ -771,7 +771,7 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
           <button onClick={() => onUnit({ swift: !u.swift })} style={chip(u.swift, "var(--ember)")}>Swift</button>
           {sp?.buffHas && <button onClick={() => onUnit({ buffOn: !sp.buff })} style={chip(sp.buff, BLUE)} title="Dà lo speed buff alla squadra"><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><FxIcon kind="speed" title="Speed buff" size={13} fallback="⏩" />SPD buff</span></button>}
           {sp?.atbAllPct != null && <button onClick={() => onUnit({ atbAllOn: sp.atbAll == null })} style={chip(sp.atbAll != null, BAR_WHITE)} title={`Barra +${sp.atbAllPct}% a tutti${sp.atbAllCond ? " (solo a condizione)" : ""}`}>ATK bar</button>}
-          {sp?.atbOnePct != null && <button onClick={() => onUnit({ atbOneOn: sp.atbOne == null })} style={chip(sp.atbOne != null, BAR_WHITE)} title={`Barra +${sp.atbOnePct}% a un alleato${sp.atbOneCond ? " (solo a condizione)" : ""}`}>ATK bar 1</button>}
+          {sp?.atbOnePct != null && <button onClick={() => onUnit({ atbOneOn: sp.atbOne == null })} style={chip(sp.atbOne != null, BAR_WHITE)} title={`Barra +${sp.atbOnePct}% a un alleato${sp.oneBuff ? " + speed buff solo a lui" : ""}${sp.atbOneCond ? " (solo a condizione)" : ""}`}>ATK bar 1</button>}
           {sp?.selfAtbPct != null && <button onClick={() => onUnit({ selfAtbOn: sp.selfAtb == null })} style={chip(sp.selfAtb != null, BAR_WHITE)} title={`Barra a sé +${sp.selfAtbPct}%${sp.selfAtbCond ? " (solo a condizione)" : ""}`}>Barra a sé</button>}
           {hasExtra && <button onClick={() => setOpen((o) => !o)} style={{ ...chip(open, "var(--violet)"), marginLeft: "auto" }}>Extra {open ? "▴" : "▾"}</button>}
         </div>
@@ -1350,7 +1350,7 @@ function Specs({ seg }) {
         const bits = [
           sp.buffHas && `§SPD§speed buff alla squadra per ${sp.buffTurns || 2} turni${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
           sp.atbAllPct != null && `⤴ barra ${pct(sp.atbAllPct)} a tutti${sp.atbAllCd ? ` · ricarica ${sp.atbAllCd}` : ""}${sp.atbAllCond ? " · solo a condizione" : ""}${sp.atbAll != null ? "" : " (spento)"}`,
-          sp.atbOnePct != null && `➚ barra ${pct(sp.atbOnePct)} a un alleato${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
+          sp.atbOnePct != null && `➚ barra ${pct(sp.atbOnePct)} a un alleato${sp.oneBuff ? ` + speed buff a lui per ${sp.oneBuff} turni` : ""}${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
           u.selfBuff && `§SPD§speed buff a sé${u.selfBuff.cd > 1 ? ` · ricarica ${u.selfBuff.cd}` : " ogni turno"}`,
           sp.fastPace && `Fast Pace: barra al 100% a tutti · ricarica ${sp.fastPaceCd || 4}`,
           sp.resetCdTurn && `⟲ azzera le ricariche degli alleati al suo ${sp.resetCdTurn}° turno`,
@@ -1388,7 +1388,7 @@ function cellTitle(c, u) {
   const t = [];
   if (c.used?.includes("buff")) t.push(`${u.name} dà lo speed buff alla squadra`);
   if (c.used?.includes("all")) t.push(`${u.name} dà barra a tutti gli alleati`);
-  if (c.used?.includes("one")) t.push(`${u.name} dà barra a un alleato`);
+  if (c.used?.includes("one")) t.push(`${u.name} dà barra${u.support?.oneBuff ? " + speed buff" : ""} a un alleato`);
   if (c.used?.includes("reset")) t.push(`${u.name} azzera le ricariche degli alleati`);
   if (c.used?.includes("imm")) t.push(`${u.name} dà l'Immunità`);
   if (c.immIn) t.push("Riceve l'Immunità");
