@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
+import NumStep, { useNarrow } from "../../components/NumStep";
 import {
   combatSpeed, speedBuffPct, defBossOnlyFor, liveSpeed, autoLead, leadFor, simulate, defIgnore,
   isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance, defFullAtFor, spdDmgBonus } from "../../lib/speedTunerCalc";
@@ -494,30 +495,34 @@ export default function SpeedTunerPage() {
 function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, effects, onTeam, onUnit, onAdd, onRemove }) {
   // Nemici di un piano (speed fissa): niente buff/barra da impostare.
   const allFixed = comp.units.length > 0 && comp.units.every((u) => u.fixed != null);
+  // Telefono (Roberto/Flora, 31/12/2026): una riga compatta per mostro, così
+  // i 3+3 mostri stanno in poco spazio e la timeline è subito sotto.
+  const narrow = useNarrow(640);
   return (
     <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
         <strong style={{ color: t.color, fontSize: 14 }}>{t.label}</strong>
         {actions}
         <div style={{ flex: 1 }} />
-        {!allFixed && <><Field label="Lead %" w={58}>
-          <input
-            type="number" min="0" value={team.leadOverride}
+        {!allFixed && <><Field label="Lead %" w={narrow ? 112 : 58}>
+          <NumStep
+            min="0" value={team.leadOverride}
             placeholder={comp.auto ? String(comp.auto.amount) : "0"}
             title={comp.auto ? `Leader (primo mostro): ${comp.auto.from}, +${comp.auto.amount}%${comp.auto.element ? ` solo ${comp.auto.element}` : ""}` : comp.units[0] ? `Leader (primo mostro): ${comp.units[0].name}, nessun lead di speed` : "Il leader è il primo mostro"}
             onChange={(e) => onTeam({ leadOverride: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })}
           />
         </Field>
-        <Field label="Torre %" w={52}>
-          <input type="number" min="0" value={team.tower === "" || team.tower == null ? "" : team.tower} placeholder={String(comp.tower)} onChange={(e) => onTeam({ tower: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)) })} />
+        <Field label="Torre %" w={narrow ? 112 : 52}>
+          <NumStep min="0" value={team.tower === "" || team.tower == null ? "" : team.tower} placeholder={String(comp.tower)} onChange={(e) => onTeam({ tower: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)) })} />
         </Field></>}
       </div>
 
       {dungeonPicker}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
-        {comp.units.map((u, i) => (
-          <UnitCard key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} effects={effects} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />
-        ))}
+      <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "repeat(auto-fill, minmax(150px, 1fr))", gap: narrow ? 6 : 8 }}>
+        {comp.units.map((u, i) => {
+          const Card = narrow ? UnitRow : UnitCard;
+          return <Card key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} effects={effects} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />;
+        })}
         {team.units.length < max && <AddMonster monsters={monsters} onAdd={onAdd} />}
       </div>
     </div>
@@ -588,7 +593,7 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
           {u.fixed == null && <div style={{ fontSize: 10, color: "var(--text-faint)" }}>
             S. base{" "}
             {u.baseKnown ? u.base : (
-              <input type="number" min="0" value={u.baseManual} onChange={(e) => onUnit({ baseManual: e.target.value })} style={{ width: 42, padding: "0 3px", fontSize: 10 }} />
+              <NumStep min="0" value={u.baseManual} onChange={(e) => onUnit({ baseManual: e.target.value })} style={{ width: 42, padding: "0 3px", fontSize: 10 }} />
             )}
           </div>}
         </div>
@@ -615,15 +620,15 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
       )}
       {u.fixed != null ? (
         <label style={{ display: "block", fontSize: 9.5, color: "var(--text-faint)", marginBottom: 5 }}>Speed del piano (fissa)
-          <input type="number" min="0" value={u.fixedSpeed} onChange={(e) => onUnit({ fixedSpeed: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+          <NumStep min="0" value={u.fixedSpeed} onChange={(e) => onUnit({ fixedSpeed: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </label>
       ) : (<>
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
         <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }} title="La speed delle rune: il numero VERDE accanto alla SPD nella scheda del mostro (es. 106 +111 → scrivi 111)">SPD rune
-          <input type="number" min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+          <NumStep min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </label>
         <label style={{ flex: 1, fontSize: 9.5, color: "var(--text-faint)" }}>SPD eff %
-          <input type="number" min="0" value={u.eff} onChange={(e) => onUnit({ eff: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+          <NumStep min="0" value={u.eff} onChange={(e) => onUnit({ eff: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
         </label>
       </div>
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
@@ -717,6 +722,116 @@ function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effe
   );
 }
 
+// Versione telefono della carta (Roberto/Flora, 31/12/2026): riga compatta.
+//  riga 1: icona, nome, elemento e speed base, LEAD, ×
+//  riga 2: Swift, skill di supporto, "Extra" (opzioni rare)
+//  riga 3: Rune, Eff %, In gioco, Buff (tocca Buff per riceverlo o no)
+function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUnit, onRemove }) {
+  const [open, setOpen] = useState(false);
+  const showBlue = (hasBuffGiver && u.receivesBuff) || (u.chilling && chillBuffsOf(u) > 0);
+  const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
+  const inputStyle = { width: "100%", padding: "3px 4px", fontSize: 14, height: 28 };
+  const box = { display: "flex", flexDirection: "column", gap: 2, minWidth: 0, background: "var(--surface)", borderRadius: 7, padding: "3px 5px" };
+  const lab = { fontSize: 9.5, color: "var(--text-faint)", lineHeight: 1.1 };
+  const sp = u.support;
+  const chip = (on, color) => ({ ...chipStyle(on, color), padding: "2px 8px", fontSize: 11, lineHeight: "16px" });
+  const hasExtra = !!(sp?.homo?.length || sp?.fastPaceHas || (sp?.atbOne != null) || u.chilling || u.defIgnoreSpd || u.spdDmgMax || u.defBossOnly || (u.fixed == null && !u.baseKnown) || u.altNames?.length);
+  return (
+    <div style={{ border: `${isLeader ? 2 : 1}px solid ${isLeader ? "var(--gold)" : t.color}`, borderRadius: 9, padding: 6, background: isLeader ? "linear-gradient(180deg, var(--gold-soft), var(--bg-soft) 60%)" : "var(--bg-soft)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+        <Icon src={u.icon} src2={u.icon2} name={u.displayName} el={u.element} lead={isLeader} size={34} />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: isLeader ? "var(--gold)" : undefined }} title={u.name}>{u.displayName}</div>
+          <div style={{ fontSize: 10.5, color: "var(--text-faint)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {u.fixed != null ? (u.wave ? `Ondata ${u.wave}` : "Nemico del piano") : `${u.element || "—"} · S. base ${u.baseKnown ? u.base : "?"}`}
+          </div>
+        </div>
+        {u.fixed == null && (
+          <button onClick={isLeader ? undefined : onLeader} style={{ ...chip(isLeader, "var(--gold)"), padding: "2px 7px" }} title={isLeader ? "È il leader" : "Clic per farlo leader"}>L</button>
+        )}
+        <button onClick={onRemove} title="Togli" style={{ background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", fontSize: 17, padding: "0 2px" }}>×</button>
+      </div>
+      {u.fixed == null && (
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap", margin: "5px 0" }}>
+          {u.forms?.map((f) => (
+            <button key={f.aw} onClick={f.active ? undefined : () => onUnit({ name: f.name, icon: null })} title={f.name} style={chip(f.active, "var(--violet)")}>{f.label}</button>
+          ))}
+          <button onClick={() => onUnit({ swift: !u.swift })} style={chip(u.swift, "var(--ember)")}>Swift</button>
+          {sp?.buffHas && <button onClick={() => onUnit({ buffOn: !sp.buff })} style={chip(sp.buff, BLUE)} title="Dà lo speed buff alla squadra">SPD buff</button>}
+          {sp?.atbAllPct != null && <button onClick={() => onUnit({ atbAllOn: sp.atbAll == null })} style={chip(sp.atbAll != null, "var(--gold)")} title={`Barra +${sp.atbAllPct}% a tutti${sp.atbAllCond ? " (solo a condizione)" : ""}`}>ATK bar</button>}
+          {sp?.atbOnePct != null && <button onClick={() => onUnit({ atbOneOn: sp.atbOne == null })} style={chip(sp.atbOne != null, "var(--gold)")} title={`Barra +${sp.atbOnePct}% a un alleato${sp.atbOneCond ? " (solo a condizione)" : ""}`}>ATK bar 1</button>}
+          {sp?.selfAtbPct != null && <button onClick={() => onUnit({ selfAtbOn: sp.selfAtb == null })} style={chip(sp.selfAtb != null, "var(--gold)")} title={`Barra a sé +${sp.selfAtbPct}%${sp.selfAtbCond ? " (solo a condizione)" : ""}`}>Barra a sé</button>}
+          {hasExtra && <button onClick={() => setOpen((o) => !o)} style={{ ...chip(open, "var(--violet)"), marginLeft: "auto" }}>Extra {open ? "▴" : "▾"}</button>}
+        </div>
+      )}
+      {u.fixed != null ? (
+        <div style={box}><span style={lab}>Speed del piano (fissa)</span>
+          <NumStep min="0" value={u.fixedSpeed} onChange={(e) => onUnit({ fixedSpeed: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+        </div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "1.25fr 1.25fr .75fr .85fr", gap: 4 }}>
+          <div style={box}><span style={lab}>Rune</span>
+            <NumStep min="0" value={u.plus} onChange={(e) => onUnit({ plus: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+          </div>
+          <div style={box}><span style={lab}>Eff %</span>
+            <NumStep min="0" value={u.eff} onChange={(e) => onUnit({ eff: e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value))) })} style={inputStyle} />
+          </div>
+          <div style={box}><span style={lab}>In gioco</span><strong style={{ fontSize: 15, lineHeight: "28px" }}>{u.total}</strong></div>
+          {hasBuffGiver || u.chilling ? (
+            <button onClick={hasBuffGiver ? () => onUnit({ receivesBuff: !u.receivesBuff }) : undefined}
+              style={{ ...box, textAlign: "left", cursor: hasBuffGiver ? "pointer" : "default", border: `1px solid ${showBlue ? BLUE : "var(--border)"}`, background: showBlue ? BLUE_SOFT : "var(--surface)" }}
+              title="Tocca per dire se riceve lo speed buff">
+              <span style={lab}>⏩ Buff</span>
+              <strong style={{ fontSize: 15, lineHeight: "28px", color: showBlue ? "var(--green)" : "var(--text-faint)" }}>{showBlue ? fmt(nowSpeed) : "no"}</strong>
+            </button>
+          ) : <div style={box}><span style={lab}>Buff</span><strong style={{ fontSize: 15, lineHeight: "28px", color: "var(--text-faint)" }}>—</strong></div>}
+        </div>
+      )}
+      {open && hasExtra && (
+        <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 5 }}>
+          {u.fixed == null && !u.baseKnown && (
+            <label style={lab}>Speed base
+              <NumStep min="0" value={u.baseManual} onChange={(e) => onUnit({ baseManual: e.target.value })} style={inputStyle} />
+            </label>
+          )}
+          {u.altNames?.length > 0 && <div style={lab}>anche: {u.altNames.join(", ")}</div>}
+          {(sp?.homo?.length || sp?.fastPaceHas) && (
+            <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+              {sp.homo?.map((x) => (
+                <button key={x.id} onClick={() => onUnit({ homoOn: { ...(u.homoOn || {}), [x.id]: !u.homoOn?.[x.id] } })} style={chip(!!u.homoOn?.[x.id], "var(--gold)")} title={x.tip}>{x.label}</button>
+              ))}
+              {sp.fastPaceHas && <button onClick={() => onUnit({ fastPaceOn: !sp.fastPace })} style={chip(sp.fastPace, "var(--gold)")} title="Fast Pace: barra di tutti al 100% e speed buff all'alleato scelto">Fast Pace</button>}
+            </div>
+          )}
+          {sp?.fastPace && (
+            <select value={u.fastPaceTarget || ""} onChange={(e) => onUnit({ fastPaceTarget: e.target.value })} style={{ fontSize: 13, padding: "4px" }}>
+              {mates.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>speed buff a: {x.name}</option>)}
+              <option value={u.key}>speed buff a: sé stesso</option>
+            </select>
+          )}
+          {sp?.atbOne != null && (
+            <select value={u.oneTarget || ""} onChange={(e) => onUnit({ oneTarget: e.target.value })} style={{ fontSize: 13, padding: "4px" }}>
+              <option value="">barra a: auto ({sp.oneRule === "highest" ? "barra più alta" : "barra più bassa"})</option>
+              {mates.map((x) => <option key={x.key} value={x.key}>barra a: {x.name}</option>)}
+            </select>
+          )}
+          {u.chilling && (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-faint)" }}>
+              Buff in testa
+              <button onClick={() => onUnit({ chillBuffs: Math.max(0, chillBuffsOf(u) - 1) })} style={chip(false, BLUE)}>−</button>
+              <strong style={{ color: BLUE, minWidth: 14, textAlign: "center" }}>{chillBuffsOf(u)}</strong>
+              <button onClick={() => onUnit({ chillBuffs: Math.min(10, chillBuffsOf(u) + 1) })} style={chip(false, BLUE)}>+</button>
+            </div>
+          )}
+          {u.defBossOnly && !u.dungeonMode
+            ? <div style={{ fontSize: 11, color: "var(--violet)" }}>Passiva solo contro i <b>boss</b>: la vedi in modalità Dungeon.</div>
+            : (u.defIgnoreSpd || u.spdDmgMax) && <DefIgnoreRow u={u} mySpeed={nowSpeed} enemies={enemies} onUnit={onUnit} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Opzione "Effetti": ACC/RES del mostro e i suoi pushback/stun, ognuno con
 // la probabilità che entri sul bersaglio scelto:
 //   resistenza = RES bersaglio − ACC di chi lancia (minimo 15%)
@@ -732,10 +847,10 @@ function EffectsRow({ u, enemies, foeLabel, onUnit }) {
       {(() => { const myHx = (u.hostileAll || []).length > 0 || !!u.despair; const foeHx = foes.some((f) => (f.hostileAll || []).length > 0 || f.despair); return (myHx || foeHx) && (
       <div style={{ display: "flex", gap: 4 }}>
         {myHx && <label style={{ flex: 1, ...small, display: "flex", alignItems: "center", gap: 3 }}>ACC
-          <input type="number" min={0} max={100} value={u.acc ?? ""} placeholder="0" onChange={(e) => onUnit({ acc: e.target.value })} style={{ width: "100%", padding: "1px 4px", fontSize: 11, height: 22 }} />
+          <NumStep min={0} max={100} value={u.acc ?? ""} placeholder="0" onChange={(e) => onUnit({ acc: e.target.value })} style={{ width: "100%", padding: "1px 4px", fontSize: 11, height: 22 }} />
         </label>}
         {foeHx && <label style={{ flex: 1, ...small, display: "flex", alignItems: "center", gap: 3 }} title="Resistenza: conta solo contro gli effetti negativi degli avversari">RES
-          <input type="number" min={0} max={100} value={u.res ?? ""} placeholder="100" onChange={(e) => onUnit({ res: e.target.value })} style={{ width: "100%", padding: "1px 4px", fontSize: 11, height: 22 }} />
+          <NumStep min={0} max={100} value={u.res ?? ""} placeholder="100" onChange={(e) => onUnit({ res: e.target.value })} style={{ width: "100%", padding: "1px 4px", fontSize: 11, height: 22 }} />
         </label>}
       </div>); })()}
       {(() => {
@@ -883,22 +998,22 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
       ))}
       {(all || hasSpd) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ advSpdOn: !u.advSpdOn })} style={chipStyle(!!u.advSpdOn, BLUE)} title="Speed in più (o in meno) da un evento della battaglia: stato speciale, HP, debuff addosso…">Speed extra</button>
-        <input type="number" value={u.advSpdVal ?? ""} placeholder={def != null ? String(def) : "0"} onChange={(e) => onUnit({ advSpdVal: e.target.value, advSpdOn: true })} style={inp} />
+        <NumStep value={u.advSpdVal ?? ""} placeholder={def != null ? String(def) : "0"} onChange={(e) => onUnit({ advSpdVal: e.target.value, advSpdOn: true })} style={inp} />
         <select value={unit} onChange={(e) => onUnit({ advSpdUnit: e.target.value })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", height: 22 }} title="% = sulla speed base, come le skill; punti = speed piatta">
           <option value="%">% base</option><option value="pt">punti</option>
         </select>
         <span style={small}>dal turno</span>
-        <input type="number" min={1} value={u.advSpdFrom ?? ""} placeholder="1" onChange={(e) => onUnit({ advSpdFrom: e.target.value, advSpdOn: true })} style={{ ...inp, width: 36 }} title="Dal suo turno N in poi (1 = da subito)" />
+        <NumStep min={1} value={u.advSpdFrom ?? ""} placeholder="1" onChange={(e) => onUnit({ advSpdFrom: e.target.value, advSpdOn: true })} style={{ ...inp, width: 36 }} title="Dal suo turno N in poi (1 = da subito)" />
       </div>}
       {(all || hasBar) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ advBarOn: !u.advBarOn })} style={chipStyle(!!u.advBarOn, "var(--green)")} title="Barra in più a sé in un suo turno preciso: uccisione, critico, turno extra (100%)…">Barra a sé</button>
-        <input type="number" value={u.advBarPct ?? ""} placeholder={String(aeNum(ae.bar, true) ?? 100)} title="Anche negativo: barra persa" onChange={(e) => onUnit({ advBarPct: e.target.value, advBarOn: true })} style={inp} />
+        <NumStep value={u.advBarPct ?? ""} placeholder={String(aeNum(ae.bar, true) ?? 100)} title="Anche negativo: barra persa" onChange={(e) => onUnit({ advBarPct: e.target.value, advBarOn: true })} style={inp} />
         <span style={small}>% al turno</span>
         <input value={u.advBarAt ?? ""} placeholder="es. 1, 3" onChange={(e) => onUnit({ advBarAt: e.target.value, advBarOn: true })} style={{ ...inp, width: 60 }} title="Suoi turni in cui succede, separati da virgola" />
       </div>}
       {(all || hasPush) && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ advPushOn: !u.advPushOn })} style={chipStyle(!!u.advPushOn, "#c0392b")} title="Barra tolta al nemico in un suo turno preciso (pushback che scatta solo con un evento)">Toglie barra</button>
-        <input type="number" min={0} value={u.advPushPct ?? ""} placeholder={ae.push?.pct != null ? String(ae.push.pct) : "%"} onChange={(e) => onUnit({ advPushPct: e.target.value, advPushOn: true })} style={inp} />
+        <NumStep min={0} value={u.advPushPct ?? ""} placeholder={ae.push?.pct != null ? String(ae.push.pct) : "%"} onChange={(e) => onUnit({ advPushPct: e.target.value, advPushOn: true })} style={inp} />
         <select value={u.advPushTarget || ""} onChange={(e) => onUnit({ advPushTarget: e.target.value })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 110, height: 22 }}>
           {(enemies?.units || []).map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>a {x.displayName || x.name}</option>)}
           <option value="*">a tutti</option>
@@ -913,7 +1028,7 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
             {[1, 2, 3].map((n) => <option key={n} value={n}>{n} buff = +{allyStep * n}%</option>)}
           </select>
         </>}
-        {!u.support?.atbAllCond && <input type="number" value={u.advAllyPct ?? ""} placeholder={oneOnly ? String(u.support.atbOnePct) : ae.ally?.pct != null ? String(ae.ally.pct) : "%"} onChange={(e) => onUnit({ advAllyPct: e.target.value, advAllyOn: true })} style={inp} />}
+        {!u.support?.atbAllCond && <NumStep value={u.advAllyPct ?? ""} placeholder={oneOnly ? String(u.support.atbOnePct) : ae.ally?.pct != null ? String(ae.ally.pct) : "%"} onChange={(e) => onUnit({ advAllyPct: e.target.value, advAllyOn: true })} style={inp} />}
         {genAlly && <select value={u.advAllyTarget || ""} onChange={(e) => onUnit({ advAllyTarget: e.target.value, advAllyOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 110, height: 22 }}>
           <option value="">a tutti</option>
           {mates.map((x) => <option key={x.key} value={x.key}>a {x.displayName || x.name}</option>)}
@@ -973,7 +1088,7 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
           <option value="">nemico…</option>
           {enemies.units.map((e) => <option key={e.key} value={e.key}>{e.name}</option>)}
         </select>
-        <input type="number" min="0" value={u.defTargetSpeed ?? ""} placeholder={enemySpeed != null ? String(Math.round(enemySpeed)) : "o speed"} title="Oppure scrivi la speed del nemico" onChange={(e) => onUnit({ defTargetSpeed: e.target.value })} style={{ width: 58, fontSize: 10, padding: "1px 3px" }} />
+        <NumStep min="0" value={u.defTargetSpeed ?? ""} placeholder={enemySpeed != null ? String(Math.round(enemySpeed)) : "o speed"} title="Oppure scrivi la speed del nemico" onChange={(e) => onUnit({ defTargetSpeed: e.target.value })} style={{ width: 58, fontSize: 10, padding: "1px 3px" }} />
       </div>
       {turns?.length ? (
         <div title="Al primo turno di questo mostro nella timeline, con la speed del bersaglio in quel momento (buffato o no).">
@@ -1080,7 +1195,7 @@ function Timeline({ sim, ticks, onTicks }) {
         {segs.length === 1 && <Events events={first.events} />}
         <div style={{ flex: 1 }} />
         <label style={{ fontSize: 11, color: "var(--text-faint)" }}>Tick{" "}
-          <input type="number" min="5" max="120" value={ticks} placeholder={`auto ${n}`} title="Vuoto = automatico: finché tutti hanno fatto 2 turni" onChange={(e) => onTicks(e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)))} style={{ width: 84, fontSize: 11 }} />
+          <NumStep min="5" max="120" value={ticks} placeholder={`auto ${n}`} title="Vuoto = automatico: finché tutti hanno fatto 2 turni" onChange={(e) => onTicks(e.target.value === "" ? "" : String(Math.max(0, Number(e.target.value) || 0)))} style={{ width: 84, fontSize: 11 }} />
         </label>
       </div>
       {!first.order.length ? (
