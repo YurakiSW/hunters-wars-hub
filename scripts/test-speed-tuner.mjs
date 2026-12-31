@@ -254,6 +254,23 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   check("Elsharion: speed buff su 3 alleati = +15, poi ×1,3", Math.abs(step - (200 + 25) * 1.3 * 0.07) < 0.11, String(step));
 }
 
+// Elsharion, ADVANCED (Flora, 31/12/2026): il furto vale solo nei turni scelti; il buff va a
+// tutti gli alleati per 2 turni e il bersaglio lo perde. La barra "assorbita" va a lui.
+{
+  const E = { flat: 5, foes: false, steal: true }, M = { pct: 5, foes: true };
+  const team = (steal, extra = {}) => [U("e", "green", 0, { total: 300, buffSpd: E, advSteal: steal, ...extra }), U("x", "green", 1, { total: 200 }), U("c", "green", 2, { total: 200, chilling: true, chillBuffs: 0 }), U("n", "red", 0, { total: 150, support: { buff: false } }), U("m", "red", 1, { total: 200, base: 100, buffSpd: M, allyBuffs: 4 })];
+  const gain = (r, k, i) => Math.round((r.get(k)[i + 1].atb - r.get(k)[i].atb) * 100) / 100;
+  const no = simulate(team(null), null, 10), r = simulate(team([{ at: 1, target: "n" }]), null, 10), t0 = r.get("e").findIndex((c) => c.acted);
+  check("Furto spento: niente cambia", !no.get("x").some((c) => c.stealIn) && gain(no, "e", t0 + 1) === 21, String(gain(no, "e", t0 + 1)));
+  check("Furto al turno 1: 3 alleati = +15 a lui, +19,5 a Chilling", Math.abs(gain(r, "e", t0 + 1) - 315 * 0.07) < 0.11 && Math.abs(gain(r, "c", t0 + 1) - 219.5 * 0.07) < 0.11 && r.get("x")[t0].stealIn && r.get("n")[t0].stealOut, `${gain(r, "e", t0 + 1)} ${gain(r, "c", t0 + 1)}`);
+  // Miles nemico: 4 a mano + 3 dati − 1 tolto = 6 → +30% di 100.
+  check("Furto: Miles conta i 3 dati meno quello tolto", Math.abs(gain(r, "m", t0 + 1) - 230 * 0.07) < 0.11, String(gain(r, "m", t0 + 1)));
+  const sp = simulate(team([{ at: 1, speed: true, target: "n" }]), null, 10);
+  check("Speed buff rubato: +30% a tutta la squadra", Math.abs(gain(sp, "x", t0 + 1) - 260 * 0.07) < 0.11 && Math.abs(gain(sp, "e", t0 + 1) - 315 * 1.3 * 0.07) < 0.11, `${gain(sp, "x", t0 + 1)} ${gain(sp, "e", t0 + 1)}`);
+  const ab = simulate(team(null, { advPush: [{ at: 1, pct: 20, absorb: true, target: "x2" }] }), null, 10);
+  check("Barra assorbita: quella tolta va a lui", ab.get("n")[t0].barOut === 20 && ab.get("e")[t0].barIn === 20 && Math.abs(ab.get("e")[t0 + 1].atb - 41) < 0.11, String(ab.get("e")[t0 + 1].atb));
+}
+
 // Miles (Andrei, 31/12/2026): +5% della speed BASE per ogni buff su alleati, lui e nemici, max +100%.
 {
   const M = (o) => ({ total: 250, base: 105, eff: 0, buffSpd: { pct: 5, foes: true }, ...o });

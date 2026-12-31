@@ -155,6 +155,7 @@ export default function SpeedTunerPage() {
       advAlly: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advAllyOn ? advAllyOf(u, mUp) : null,
       advBuff: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advBuffOn ? advBuffOf(u, m.ae) : null,
       advPush: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advPushOn ? advPushOf(u, m.ae) : null,
+      advSteal: (state.advanced || state.effects) && u.fixed == null && !u.fixedSpeed && u.advStealOn && buffSpdOf(u.name)?.steal ? advStealOf(u) : null,
       fixed: u.fixedSpeed != null && u.fixedSpeed !== "" ? num(u.fixedSpeed) : null, // nemico di dungeon: speed già finale
       teamSize: teamUnits.length,
     };
@@ -953,7 +954,14 @@ function advPushOf(u, ae) {
   const pct = u.advPushPct !== "" && u.advPushPct != null ? Number(u.advPushPct) : aeNum(ae?.push, false) ?? 0;
   const at = String(u.advPushAt || "").split(/[^\d]+/).map(Number).filter((n) => n >= 1);
   if (!(pct > 0) || !at.length) return null;
-  return at.slice(0, 10).map((n) => ({ at: n, pct, all: u.advPushTarget === "*", target: u.advPushTarget && u.advPushTarget !== "*" ? u.advPushTarget : null }));
+  const absorb = /\babsorbs?\b[^.]*\bAttack Bar/i.test(ae?.push?.text || "");
+  return at.slice(0, 10).map((n) => ({ at: n, pct, absorb, all: u.advPushTarget === "*", target: u.advPushTarget && u.advPushTarget !== "*" ? u.advPushTarget : null }));
+}
+
+// Elsharion: buff rubato al nemico e dato a tutti gli alleati nei turni scelti.
+function advStealOf(u) {
+  const at = String(u.advStealAt || "").split(/[^\d]+/).map(Number).filter((n) => n >= 1);
+  return at.length ? at.slice(0, 10).map((n) => ({ at: n, speed: u.advStealKind === "spd", target: u.advStealTarget || null })) : null;
 }
 
 function AdvancedRow({ u, mates = [], enemies, onUnit }) {
@@ -965,6 +973,7 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
   const hasBar = (u.support?.selfAtbPct != null && u.support?.selfAtbCond) || !!ae.bar || u.advBarOn;
   const hasPush = (u.hostileAll || []).some((h) => h.kind === "atb") || !!ae.push || u.advPushOn;
   const hasBuff = !!ae.buff || u.advBuffOn;
+  const hasSteal = !!u.buffSpd?.steal;
   const all = !!u.advAll;
   const hasFp = !!u.support?.fastPace;
   // Barra agli alleati solo a condizione (Mihyang: +15% per buff tolto).
@@ -973,7 +982,7 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
   const genAlly = !u.support?.atbAllCond && !oneOnly;
   const allyStep = u.support?.atbAllPct || 15;
   const hasReset = !!u.support?.resetHas;
-  if (!all && !hasSpd && !hasBar && !hasPush && !hasFp && !hasReset && !hasAlly && !hasBuff) {
+  if (!all && !hasSpd && !hasBar && !hasPush && !hasFp && !hasReset && !hasAlly && !hasBuff && !hasSteal) {
     return (
       <div style={{ marginTop: 3, fontSize: 10, color: "var(--text-faint)" }}>
         Nessun evento che cambia barra o speed nelle sue skill.{" "}
@@ -1040,6 +1049,17 @@ function AdvancedRow({ u, mates = [], enemies, onUnit }) {
         </select>
         <span style={small}>al turno</span>
         <input value={u.advBuffAt ?? ""} placeholder="es. 1" onChange={(e) => onUnit({ advBuffAt: e.target.value, advBuffOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui lo dà, separati da virgola" />
+      </div>}
+      {hasSteal && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+        <button onClick={() => onUnit({ advStealOn: !u.advStealOn })} style={chipStyle(!!u.advStealOn, BLUE)} title="Se il furto riesce: il buff passa a tutti gli alleati, lui compreso, per 2 turni (+5 di speed a testa). Vale solo nei turni che scrivi">Ruba</button>
+        <select value={u.advStealKind || ""} onChange={(e) => onUnit({ advStealKind: e.target.value, advStealOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", height: 22 }} title="Lo speed buff rubato dà anche il +30% di speed a tutta la squadra">
+          <option value="">un buff</option><option value="spd">lo speed buff</option>
+        </select>
+        {(enemies?.units || []).length > 0 && <select value={u.advStealTarget || ""} onChange={(e) => onUnit({ advStealTarget: e.target.value, advStealOn: true })} style={{ fontSize: 10, padding: "1px 2px", width: "auto", maxWidth: 110, height: 22 }}>
+          {enemies.units.map((x, i) => <option key={x.key} value={i === 0 ? "" : x.key}>a {x.displayName || x.name}</option>)}
+        </select>}
+        <span style={small}>al turno</span>
+        <input value={u.advStealAt ?? ""} placeholder="es. 1" onChange={(e) => onUnit({ advStealAt: e.target.value, advStealOn: true })} style={{ ...inp, width: 50 }} title="Suoi turni in cui il furto riesce, separati da virgola" />
       </div>}
       {hasReset && <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
         <button onClick={() => onUnit({ resetOn: !u.resetOn })} style={chipStyle(!!u.resetOn, BAR_WHITE)} title="Illusion of Time (S3 di Jamire): azzera le ricariche di tutti gli alleati, così rifanno subito le skill (es. Fast Pace di Homunculus)">Reset ricariche</button>
@@ -1339,6 +1359,8 @@ function cellNote(c) {
   if (c.stunIn) bits.push(<span key="s" style={{ color: "#ff8a8a" }}>stun</span>);
   if (c.slowIn) bits.push(<span key="sl" style={{ color: "#ff8a8a" }}>slow</span>);
   if (c.defIgn) bits.push(<span key="d" style={{ color: "#c9b6ff" }}>{Math.round(c.defIgn.pct)}%</span>);
+  if (c.stealIn) bits.push(<span key="gi" style={{ color: "#8fb8ff" }}>+buff</span>);
+  if (c.stealOut) bits.push(<span key="go" style={{ color: "#ff8a8a" }}>−buff</span>);
   if (c.buffIn) bits.push(<FxIcon key="f" kind="speed" title="Riceve lo speed buff" size={10} fallback={<span style={{ color: "#8fb8ff" }}>⏩</span>} />);
   if (!bits.length) return null;
   return <div style={{ fontSize: 8.5, lineHeight: 1, marginTop: 1, display: "flex", gap: 2, justifyContent: "center", whiteSpace: "nowrap" }}>{bits}</div>;
@@ -1357,6 +1379,8 @@ function cellTitle(c, u) {
   if (c.cdLeft) t.push(`Skill di supporto in ricarica: pronta tra ${c.cdLeft} turn${c.cdLeft === 1 ? "o" : "i"}`);
   if (c.barIn) t.push(`Riceve +${itn(Math.round(c.barIn * 10) / 10)}% di barra`);
   if (c.buffIn) t.push("Riceve lo speed buff");
+  if (c.stealIn) t.push("Riceve il buff rubato (2 turni)");
+  if (c.stealOut) t.push("Perde un buff (rubato)");
   if (c.boosted) t.push("Turno preso grazie alla barra di un alleato");
   if (c.stunned) t.push("Stordito: salta il turno (se lo stun è entrato)");
   if (c.barOut) t.push(`Perde ${c.barOut}% di barra (se il pushback è entrato)`);
