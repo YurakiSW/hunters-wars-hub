@@ -53,6 +53,8 @@ function FxIcon({ kind, fallback, title, size = 13 }) {
 export default function SpeedTunerPage() {
   const [user, setUser] = useState(null);
   const [db, setDb] = useState(null);
+  // Telefono o tablet, anche in orizzontale: righe compatte, coi due team affiancati se ci stanno.
+  const phone = useNarrow(640), touch = useTouch(), compact = phone || touch;
   const [state, setState] = useState(() => ({ mode: "siege", green: emptyTeam(), red: emptyTeam(), ticks: "" }));
   const loaded = useRef(false);
 
@@ -411,7 +413,7 @@ export default function SpeedTunerPage() {
         <div style={{ display: "grid", gap: 12, alignItems: state.mode === "dungeon" ? "start" : "stretch",
           // Verde e rosso affiancati (Flora, 21/12/2026); su schermi stretti uno sotto l'altro.
           // Avversario chiuso in Siege/Arena: il verde prende tutta la riga.
-          gridTemplateColumns: (state.mode !== "dungeon" && !state.redOpen) ? "1fr" : "repeat(auto-fit, minmax(min(100%, 520px), 1fr))" }}>
+          gridTemplateColumns: (state.mode !== "dungeon" && !state.redOpen) ? "1fr" : `repeat(auto-fit, minmax(min(100%, ${compact ? 330 : 520}px), 1fr))` }}>
           {TEAMS.map((t) => (t.id === "red" && state.mode !== "dungeon" && !state.redOpen) ? (
             <button key="red" className="btn btn-ghost" style={{ justifySelf: "start", alignSelf: "start", color: "var(--red)", borderColor: "var(--red)" }}
               onClick={() => setState((s) => ({ ...s, redOpen: true }))}
@@ -467,7 +469,7 @@ function TeamPanel({ pair, actions, max, dungeonPicker, onLeader, t, team, comp,
   const narrow = small || touch;
   // Arena coi due team affiancati: 2 + 2, così il quarto mostro non resta da solo sotto.
   const stacked = useNarrow(1090);
-  const cols = narrow ? "minmax(0, 1fr)" : pair && max === 4 && !stacked ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(150px, 1fr))";
+  const cols = narrow ? "repeat(auto-fill, minmax(min(100%, 300px), 1fr))" : pair && max === 4 && !stacked ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(150px, 1fr))";
   return (
     <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10, display: "flex", flexDirection: "column", minWidth: 0 }}>
       {/* Due righe fisse, uguali per Green e Red: così le carte restano allineate
@@ -731,7 +733,9 @@ function UnitRow({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUni
   const showBlue = (hasBuffGiver && u.receivesBuff) || headBuffs(u) > 0;
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
   const inputStyle = { width: "100%", padding: "3px 4px", fontSize: 14, height: 28 };
-  const tiny = useNarrow(380); // telefoni piccoli: tutto più stretto, niente fuori dal riquadro
+  // Telefoni piccoli, anche in orizzontale coi due team affiancati: tutto più stretto.
+  const small = useNarrow(380), smallLand = useNarrow(775, 641);
+  const tiny = small || smallLand;
   const box = { display: "flex", flexDirection: "column", gap: 2, minWidth: 0, background: "var(--surface)", borderRadius: 7, padding: tiny ? "3px 3px" : "3px 5px" };
   const lab = { fontSize: 9.5, color: "var(--text-faint)", lineHeight: 1.1 };
   const sp = u.support;
