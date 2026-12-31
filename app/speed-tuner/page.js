@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
-import NumStep, { useNarrow } from "../../components/NumStep";
+import NumStep, { useNarrow, useTouch } from "../../components/NumStep";
 import {
   combatSpeed, speedBuffPct, defBossOnlyFor, liveSpeed, autoLead, leadFor, simulate, defIgnore,
   isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance, defFullAtFor, spdDmgBonus } from "../../lib/speedTunerCalc";
@@ -499,7 +499,11 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
   const allFixed = comp.units.length > 0 && comp.units.every((u) => u.fixed != null);
   // Telefono (Roberto/Flora, 31/12/2026): una riga compatta per mostro, così
   // i 3+3 mostri stanno in poco spazio e la timeline è subito sotto.
-  const narrow = useNarrow(640);
+  // Le carte grandi restano solo per PC (Flora, 31/12/2026): telefono e tablet,
+  // anche in orizzontale, usano le righe compatte.
+  const small = useNarrow(640);
+  const touch = useTouch();
+  const narrow = small || touch;
   return (
     <div className="card" style={{ border: `1px solid ${t.color}`, padding: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
