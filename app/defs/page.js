@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "../../components/Header";
-import MonsterCrest from "../../components/MonsterCrest";
+import MonsterCrest, { getTwinPairs } from "../../components/MonsterCrest";
 import Modal from "../../components/Modal";
 import ConfirmModal from "../../components/ConfirmModal";
 import DefForm from "../../components/DefForm";
@@ -64,7 +64,7 @@ function DefsPageContent() {
     // "Shahat" deve trovare anche le Difese salvate come "Wind Bayek" (e
     // viceversa) — senza questo, cercare il nome "sbagliato" dei due non
     // trova nulla anche se è davvero la stessa identica difesa.
-    fetch("/api/admin/monsters/twins").then((r) => r.json()).then((d) => setTwinPairs(d.pairs || []));
+    getTwinPairs().then(setTwinPairs);
   }, []);
 
   if (!user) return <LoadingScreen />;

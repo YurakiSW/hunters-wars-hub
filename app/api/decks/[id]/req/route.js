@@ -44,7 +44,7 @@ function clean(req) {
 
 export async function PUT(request, { params }) {
   const user = await getCurrentUser();
-  if (!user || !canManageDecks(user)) return NextResponse.json({ error: "Solo Admin e Deck Manager possono cambiare i requisiti." }, { status: 403 });
+  if (!user || !canManageDecks(user)) return NextResponse.json({ error: "Solo Admin e Deck Builder possono cambiare i requisiti." }, { status: 403 });
   const deck = await getDeck(params.id);
   if (!deck) return NextResponse.json({ error: "Deck non trovato." }, { status: 404 });
   const { data, error } = await safeJson(request);
@@ -59,7 +59,7 @@ export async function PUT(request, { params }) {
 
 export async function POST(request, { params }) {
   const user = await getCurrentUser();
-  if (!user || !canManageDecks(user)) return NextResponse.json({ error: "Solo Admin e Deck Manager possono cambiare i requisiti." }, { status: 403 });
+  if (!user || !canManageDecks(user)) return NextResponse.json({ error: "Solo Admin e Deck Builder possono cambiare i requisiti." }, { status: 403 });
   const deck = await getDeck(params.id);
   if (!deck) return NextResponse.json({ error: "Deck non trovato." }, { status: 404 });
   const auto = await computeAutoReq(deck);

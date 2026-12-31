@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, canManage } from "../../../../lib/auth";
-import { getFullMonsterList, getManualMonsters, addManualMonster, removeManualMonster } from "../../../../lib/monsters";
+import { getMonsterListForClient, getManualMonsters, addManualMonster, removeManualMonster } from "../../../../lib/monsters";
 import { safeJson } from "../../../../lib/apiUtils";
 
+// Elenco mostri per icone, menu e build: lo usano tutte le pagine del sito.
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   if (searchParams.get("manualOnly") === "1") {
     const manual = await getManualMonsters();
     return NextResponse.json({ manual });
   }
-  const list = await getFullMonsterList();
-  return NextResponse.json({ monsters: list });
+  return NextResponse.json({ monsters: await getMonsterListForClient() });
 }
 
 export async function POST(request) {

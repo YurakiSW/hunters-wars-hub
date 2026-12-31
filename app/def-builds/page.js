@@ -8,13 +8,13 @@ import ConfirmModal from "../../components/ConfirmModal";
 import UnitBuildView from "../../components/UnitBuildView";
 import LoadingScreen from "../../components/LoadingScreen";
 import Sticker from "../../components/Sticker";
+import { due } from "../../lib/format";
 
 // DEF BUILDS (13/12/2026, Flora): una scheda per ogni squadra di difesa siege,
 // con la copia che va meglio e come è runata. Visibile a tutti i membri
 // approvati; modificano ed eliminano Admin e Revisori (come i Counter).
 // I dati li manda da solo il plugin SWEX — vedi lib/defBuilds.js.
 
-const due = (n) => String(n).padStart(2, "0");
 function fmtDate(t) {
   if (!t) return "?";
   const d = new Date(t);

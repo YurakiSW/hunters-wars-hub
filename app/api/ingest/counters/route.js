@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "crypto";
 import { safeJson } from "../../../../lib/apiUtils";
+import { ingestAuthError } from "../../../../lib/ingestAuth";
 import { ingestCounterLogText } from "../../../../lib/counterIngest";
 
 // Counter dal plugin SWEX (13/12/2026, Flora). Stessa autenticazione di
@@ -17,21 +17,9 @@ import { ingestCounterLogText } from "../../../../lib/counterIngest";
 // captureId), quindi rimandare lo stesso dato è innocuo.
 export const maxDuration = 60;
 
-function tokenOk(request) {
-  const expected = process.env.SWEX_INGEST_TOKEN;
-  if (!expected || expected.length < 16) return "not-configured";
-  const got = request.headers.get("x-ingest-token") || "";
-  const a = Buffer.from(got);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export async function POST(request) {
-  const auth = tokenOk(request);
-  if (auth === "not-configured") {
-    return NextResponse.json({ error: "SWEX_INGEST_TOKEN non configurata su Vercel (almeno 16 caratteri)." }, { status: 503 });
-  }
-  if (!auth) return NextResponse.json({ error: "Chiave non valida." }, { status: 401 });
+  const denied = ingestAuthError(request);
+  if (denied) return denied;
 
   const { data, error: parseError } = await safeJson(request);
   if (parseError) return NextResponse.json({ error: parseError }, { status: 400 });

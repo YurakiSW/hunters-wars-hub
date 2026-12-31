@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { redis } from "../../../../lib/redis";
 import { getCurrentUser, canManage } from "../../../../lib/auth";
 import { getDef, updateDef, deleteDef, findMatchingDef } from "../../../../lib/defs";
-import { isKnownMonster, getCanonicalNameMap } from "../../../../lib/monsters";
+import { findUnknownMonster, getCanonicalNameMap } from "../../../../lib/monsters";
 import { canonicalMonsterName } from "../../../../lib/textUtils";
 import { safeJson } from "../../../../lib/apiUtils";
 import { defenseKey } from "../../../../lib/siegeLogParser";
@@ -16,7 +16,7 @@ export async function GET(request, { params }) {
   // Winrate complessivo della gilda contro questa difesa (29/09/2026,
   // 30/09/2026 — Flora, corretto): i nomi vanno CANONICALIZZATI prima di
   // calcolare la chiave, esattamente come fa l'import quando registra un
-  // attacco (app/api/admin/import-siege-log/route.js, `defense.map(canon)`).
+  // attacco (lib/counterIngest.js, `defense.map(canon)`).
   // Senza questo passaggio, una difesa il cui nome salvato non coincide più
   // con la forma canonica attuale (es. mappatura aggiornata dopo che la
   // difesa era già stata creata) risultava sempre "nessun dato", anche con
@@ -49,11 +49,8 @@ export async function PATCH(request, { params }) {
   if (error) return NextResponse.json({ error }, { status: 400 });
   const { m1, m2, m3, desc } = data;
   const monsters = [m1, m2, m3];
-  for (const m of monsters) {
-    if (!(await isKnownMonster(m))) {
-      return NextResponse.json({ error: `"${m}" non è un mostro riconosciuto.` }, { status: 400 });
-    }
-  }
+  const unknown = await findUnknownMonster(monsters);
+  if (unknown !== null) return NextResponse.json({ error: `"${unknown}" non è un mostro riconosciuto.` }, { status: 400 });
   // Stesso controllo della creazione: valeva anche solo per i membri normali
   // prima, ma modificare i mostri di una difesa già esistente fino a farla
   // combaciare con un'altra è la stessa identica cosa — vale per TUTTI,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, canManage } from "../../../lib/auth";
 import { listDefs, createDef, findMatchingDef } from "../../../lib/defs";
-import { isKnownMonster } from "../../../lib/monsters";
+import { findUnknownMonster } from "../../../lib/monsters";
 import { safeJson } from "../../../lib/apiUtils";
 
 export async function GET() {
@@ -30,11 +30,8 @@ export async function POST(request) {
   if (monsters.some((m) => !m || !m.trim())) {
     return NextResponse.json({ error: "Servono tutti e tre i mostri." }, { status: 400 });
   }
-  for (const m of monsters) {
-    if (!(await isKnownMonster(m))) {
-      return NextResponse.json({ error: `"${m}" non è un mostro riconosciuto.` }, { status: 400 });
-    }
-  }
+  const unknown = await findUnknownMonster(monsters);
+  if (unknown !== null) return NextResponse.json({ error: `"${unknown}" non è un mostro riconosciuto.` }, { status: 400 });
 
   // Stesso leader (il primo mostro, per convenzione) + stessi altri due,
   // in qualunque ordine -> è la stessa difesa già presente: si blocca.

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import MonsterCrest, { getMonsterList } from "../MonsterCrest";
 import { normalizeMonsterName } from "../../lib/textUtils";
 import {
-  STAT_GROUP_1, STAT_GROUP_2, STAT_LABEL, STAT_PCT, MAIN_SHORT, setIcon, setsLabel, DEFAULT_BASE,
+  STAT_GROUP_1, STAT_GROUP_2, STAT_LABEL, STAT_PCT, MAIN_SHORT, setIcon, DEFAULT_BASE,
 } from "../../lib/presetReq";
 
 export const C = {
@@ -83,7 +83,7 @@ export function SetChip({ sets, size = 16, color, label = true }) {
 // Esagono delle 6 rune: slot 1 in alto, poi in senso orario.
 // runes: [{ slot, set, main, color }] (main solo per 2/4/6)
 const HEX_POS = { 1: [0, -1], 2: [0.866, -0.5], 3: [0.866, 0.5], 4: [0, 1], 5: [-0.866, 0.5], 6: [-0.866, -0.5] };
-export function RuneHex({ runes = [], size = 150, sets, onSlot, selected }) {
+export function RuneHex({ runes = [], size = 150, onSlot, selected }) {
   const R = size * 0.335;
   const cell = size * 0.34;
   const bySlot = Object.fromEntries((runes || []).map((r) => [r.slot, r]));
@@ -126,7 +126,7 @@ export function runesForSets(sets, main) {
 }
 
 // Colore e testo del bonus di una statistica, per una versione.
-export function reqFor(reqUnit, key, version) {
+function reqFor(reqUnit, key, version) {
   const r = reqUnit?.stats?.[key];
   if (!r) return null;
   // SPD: nell'ottimale si mostra la suggerita, nell'accettabile il minimo (Flora, 29/12/2026)
@@ -256,4 +256,3 @@ export function deckSpeedContext(deck, idx, norm) {
   return { order: order.length === 3 && new Set(order).size === 3 ? order : null, leadSpd };
 }
 
-export { setsLabel, fmtVal };

@@ -46,7 +46,7 @@ async function fetchAllPages(firstUrl, pageSize, maxPages) {
 // chiamate a ogni sync). Si salvano SOLO risposte vere (pagina letta), mai
 // i fallimenti di rete: quelli si riprovano alla sync dopo.
 const SECOND_AWAKENING_CACHE = "monsters:2a-checked";
-import { getSyncedMonsters, setSyncedMonsters, setNewMonstersSinceLastSync, getNeverCleanIds, addNeverCleanId, getTwins, setTwinsBulk, getTwinsRejected, setTwinsAutoLast, getTwinsAutoLast, removeTwinQuiet } from "../../../../lib/monsters";
+import { getSyncedMonsters, setSyncedMonsters, getNeverCleanIds, addNeverCleanId, getTwins, setTwinsBulk, getTwinsRejected, setTwinsAutoLast, getTwinsAutoLast, removeTwinQuiet } from "../../../../lib/monsters";
 import { detectTwins, isCandidate } from "../../../../lib/collabDetect";
 
 // Chiamata da cron-job.org (stesso meccanismo usato per SW Auto Redeemer):
@@ -79,14 +79,12 @@ import { detectTwins, isCandidate } from "../../../../lib/collabDetect";
 // Quindi: si torna alla regola originale, stabile da mesi, zero sorprese
 // (il primo/più basso ID di un gruppo tiene il nome pulito, gli altri si
 // controllano per la 2A vera) — E gli UNICI casi eccezionali si scrivono
-// a mano, uno alla volta, SOLO dopo averli verificati con
-// /api/admin/monsters/lookup come abbiamo fatto per Tesarion. Mai più un
-// meccanismo automatico che decide da solo su tutto il bestiario.
+// a mano, uno alla volta, SOLO dopo averli verificati, come per Tesarion.
 const SWARFARM_BASE = "https://swarfarm.com";
 const ICON_BASE = "https://swarfarm.com/static/herders/images/monsters/";
 
-// Eccezioni scritte a mano, verificate una per una con il tool di lookup
-// prima di essere aggiunte — MAI un'ipotesi. com2us_id che non devono
+// Eccezioni scritte a mano, verificate una per una prima di essere aggiunte —
+// MAI un'ipotesi. com2us_id che non devono
 // MAI tenere il nome pulito del loro gruppo, anche se hanno l'ID più
 // basso. Questo blocco fisso è solo lo "storico" (Ifrit, verificate il
 // 05/08/2026):
@@ -95,10 +93,8 @@ const ICON_BASE = "https://swarfarm.com/static/herders/images/monsters/";
 //   17113 -> "Akhamamir" vecchio (obtainable:false) — vero: 19213
 //   17114 -> "Elsharion" vecchio (obtainable:false) — vero: 19214
 //   17115 -> "Veromos" vecchio (obtainable:false) — vero: 19215
-// Le eccezioni AGGIUNTE DOPO (es. dal tool "Controlla doppioni collab" in
-// Admin, dal 07/08/2026) vivono su Redis (getNeverCleanIds), non qui —
-// così aggiungerne una nuova ha effetto dal sync successivo, senza
-// bisogno di un pacchetto nuovo.
+// Le eccezioni aggiunte dopo vivono su Redis (getNeverCleanIds): le trova la
+// sincronizzazione stessa, solo nei casi certi (vedi "Doppioni invertiti").
 const NEVER_CLEAN_NAME_IDS_SEED = [17111, 17112, 17113, 17114, 17115];
 
 // Alcuni nomi su swarfarm arrivano già corrotti da una doppia codifica
@@ -179,7 +175,6 @@ async function isConfirmedSecondAwakening(pk, ownName) {
   }
 }
 
-// Logica vera della sincronizzazione, separata dalla route: la usano sia il
 // Scarica da swarfarm le stat base che il replay NON contiene (accuracy,
 // crit rate, crit damage) e la leader skill di ogni mostro.
 //
@@ -304,8 +299,9 @@ async function syncDungeonsForSpeedTuner(knownComIds) {
   return { ok: true, dungeons: out.length };
 }
 
-// link con il segreto (per il cron) sia il pulsante in Diagnostica, così
-// non esistono due copie della stessa cosa che possono divergere.
+// Logica vera della sincronizzazione, separata dalla route: la usano sia il link
+// con il segreto (per il cron) sia il pulsante in Admin → Mostri, così non esistono
+// due copie della stessa cosa che possono divergere.
 export async function syncMonstersFromSwarfarm() {
   const res = await fetch(`${SWARFARM_BASE}/api/bestiary?format=json`, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`swarfarm risposta ${res.status}`);
@@ -320,9 +316,8 @@ export async function syncMonstersFromSwarfarm() {
   const [extraByComId, skillFlags] = await Promise.all([fetchBaseStatsAndLeaderSkills(), fetchSkillFlags()]);
   // Doppioni "invertiti" sistemati da soli (Flora, 26/12/2026): se per lo
   // stesso nome+elemento la scheda che prenderebbe il nome pulito NON è
-  // ottenibile e un'altra SÌ, la prima si esclude dal nome pulito (come il
-  // tasto "Conferma" di "Controlla doppioni collab", ma senza doverlo
-  // premere). Solo i casi chiari: se "obtainable" manca, non si tocca niente.
+  // ottenibile e un'altra SÌ, la prima si esclude dal nome pulito. Solo i casi
+  // chiari: se "obtainable" manca, non si tocca niente.
   const autoExcluded = [];
   {
     const groups = new Map();
@@ -517,7 +512,8 @@ export async function syncMonstersFromSwarfarm() {
       collabResult = { ok: true, added: found.length };
     }
   } catch { /* le coppie si possono sempre fare a mano */ }
-  // Controllo skill dello Speed Tuner: salvato a parte, se fallisce i mostri sono già salvati.
+  // Controllo skill dello Speed Tuner: salvato a parte, se fallisce i mostri sono
+  // già salvati. `list` = solo i mostri con frasi che il lettore non ha capito.
   let auditResult = { ok: false };
   try {
     if (skillFlags.audit?.size) {
@@ -530,7 +526,7 @@ export async function syncMonstersFromSwarfarm() {
         if (!sents.length) continue;
         const w = worst(sents);
         counts[w]++;
-        if (w !== "ok") list.push({ n: m.name, i: m.iconUrl || null, w, s: sents.filter((x) => x.s !== "ok") });
+        if (w === "warn") list.push({ n: m.name, i: m.iconUrl || null, s: sents.filter((x) => x.s === "warn").map((x) => x.t) });
       }
       await setSkillAudit({ at: Date.now(), counts, list });
       // Testi interi di tutti i mostri (solo skill con barra/speed), per il ricontrollo completo.
@@ -563,7 +559,6 @@ export async function syncMonstersFromSwarfarm() {
   let effectsResult = { ok: false };
   try { effectsResult = await effectsPromise; } catch { /* solo icone */ }
   const newSinceLastSync = finalList.filter((m) => !oldIds.has(m.com2usId)).map((m) => ({ name: m.name, com2usId: m.com2usId }));
-  await setNewMonstersSinceLastSync(newSinceLastSync);
   return { count: finalList.length, doppioniSistemati: autoExcluded, collabAuto: collabResult, skillAudit: auditResult, dungeonsForSpeedTuner: dungeonsResult, effectIcons: effectsResult, secondAwakeningsFound: confirmed.length, candidatesChecked: candidates.length, candidatesFetched: toCheck.length, newSinceLastSync };
 }
 

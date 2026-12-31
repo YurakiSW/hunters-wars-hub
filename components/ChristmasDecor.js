@@ -179,17 +179,12 @@ function rectsOf(map, ox = 0, oy = 0, sub = {}) {
   }));
   return out;
 }
-export function Pixels({ map, px, style, className }) {
+function Pixels({ map, px, style, className }) {
   return (
     <svg className={className} width={map[0].length * px} height={map.length * px} viewBox={`0 0 ${map[0].length} ${map.length}`} shapeRendering="crispEdges" style={style}>
       {rectsOf(map)}
     </svg>
   );
-}
-function svgString(map, px) {
-  let r = "";
-  map.forEach((row, y) => [...row].forEach((c, x) => { if (c !== "." && PAL[c]) r += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${PAL[c]}"/>`; }));
-  return `<svg width="${map[0].length * px}" height="${map.length * px}" viewBox="0 0 ${map[0].length} ${map.length}" shape-rendering="crispEdges">${r}</svg>`;
 }
 
 // Gruppo completo: slitta + 2 renne (davanti Rudolph), redini dorate.
@@ -487,7 +482,7 @@ function Tree({ px }) {
     </svg>
   );
 }
-export function ChristmasScene() {
+function ChristmasScene() {
   const [on, setOn] = useState(false);
   useEffect(() => { setOn(isXmas()); }, []);
   if (!on) return null;

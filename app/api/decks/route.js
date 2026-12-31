@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, canManageDecks } from "../../../lib/auth";
 import { listDecks, createDeckFromScratch } from "../../../lib/decks";
-import { isKnownMonster } from "../../../lib/monsters";
+import { findUnknownMonster } from "../../../lib/monsters";
 import { validateCounterPayload } from "../../../lib/gameData";
 import { safeJson } from "../../../lib/apiUtils";
 
@@ -29,11 +29,8 @@ export async function POST(request) {
   if (errors.length) {
     return NextResponse.json({ error: "Campi mancanti o non validi: " + errors.join("; ") }, { status: 400 });
   }
-  for (const u of payload.units) {
-    if (!(await isKnownMonster(u.name))) {
-      return NextResponse.json({ error: `"${u.name}" non è un mostro riconosciuto.` }, { status: 400 });
-    }
-  }
+  const unknown = await findUnknownMonster(payload.units.map((u) => u.name));
+  if (unknown !== null) return NextResponse.json({ error: `"${unknown}" non è un mostro riconosciuto.` }, { status: 400 });
 
   const deck = await createDeckFromScratch({
     units: payload.units,

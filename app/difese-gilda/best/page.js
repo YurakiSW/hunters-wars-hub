@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "../../../components/Header";
 import MonsterCrest from "../../../components/MonsterCrest";
+import { dataItSec, rateColor } from "../../../lib/format";
 import NicknameHeart from "../../../components/NicknameHeart";
 import LoadingScreen from "../../../components/LoadingScreen";
 import Sticker from "../../../components/Sticker";
@@ -10,23 +11,8 @@ import Sticker from "../../../components/Sticker";
 // Pagina A SÉ STANTE, isolata da /difese-gilda (27/09/2026, Flora): classifica
 // dei giocatori per winrate in difesa, sempre su TUTTE le siege caricate, a
 // prescindere dalle spunte incluse/escluse di Difese Gilda. I dati arrivano da
-// /api/guild-defenses?bestPerPlayer=1&allSieges=1 (lib/guildDefenses.js) e si
-// aggiornano da soli a ogni log importato dal pulsante delle difese.
-
-function rateColor(rate) {
-  if (rate >= 0.8) return "var(--green)";
-  if (rate >= 0.5) return "var(--gold)";
-  return "var(--red)";
-}
-
-// Data identica su server e browser (UTC, scritta a mano): toLocaleDateString
-// dipende da lingua e fuso di chi la esegue e causava errori di idratazione.
-const due = (n) => String(n).padStart(2, "0");
-function dataIt(seconds) {
-  if (!seconds) return "?";
-  const d = new Date(seconds * 1000);
-  return `${due(d.getUTCDate())}/${due(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
-}
+// /api/guild-defenses?bestPerPlayer=1 (lib/guildDefenses.js) e si
+// aggiornano da soli con le battaglie mandate dal plugin SWEX.
 
 export default function BestDefRatePage() {
   const [user, setUser] = useState(null);
@@ -51,7 +37,7 @@ export default function BestDefRatePage() {
     setError("");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 55000);
-    fetch("/api/guild-defenses?bestPerPlayer=1&allSieges=1", { signal: controller.signal })
+    fetch("/api/guild-defenses?bestPerPlayer=1", { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw new Error(`Il server ha risposto ${r.status}`);
         return r.json();
@@ -82,7 +68,7 @@ export default function BestDefRatePage() {
           <a href="/difese-gilda" style={{ fontSize: 12.5, color: "var(--gold)" }}>← Torna a Difese Gilda</a>
         </div>
         <p style={{ color: "var(--text-faint)", fontSize: 13, marginBottom: 12 }}>
-          Giocatori dal più forte al più debole in difesa, su tutte le siege mai caricate (a prescindere dalle spunte
+          Giocatori dal più forte al più debole in difesa, su tutte le siege della stagione (a prescindere dalle spunte
           incluse/escluse in Difese Gilda). Apri un giocatore per vedere ogni sua squadra e come è andato siege per siege.
         </p>
 
@@ -99,7 +85,7 @@ export default function BestDefRatePage() {
         ) : vuoto ? (
           <div style={{ textAlign: "center", marginTop: 20, color: "var(--text-faint)" }}>
             <Sticker name="depresso" revealOnClick="emozionato" size={190} />
-            <p>Nessun dato ancora — carica un log di Siege con qualche battaglia di difesa (sezione Difese Gilda).</p>
+            <p>Nessun dato ancora: le battaglie di difesa arrivano da sole dal plugin SWEX.</p>
           </div>
         ) : (
           <>
@@ -216,7 +202,7 @@ function PlayerRow({ player, user, avgRate, lowData }) {
           {player.sieges.map((sg) => (
             <div key={sg.siegeKey} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", background: "var(--bg-soft)", borderRadius: 6, padding: "7px 10px", marginBottom: 5, fontSize: 12.5 }}>
               <span>
-                <span className="f-mono" style={{ color: "var(--text-faint)" }}>{dataIt(sg.dateFrom)}</span>{" "}
+                <span className="f-mono" style={{ color: "var(--text-faint)" }}>{dataItSec(sg.dateFrom)}</span>{" "}
                 <span style={{ color: "var(--text-muted)" }}>{sg.enemyGuilds.length ? sg.enemyGuilds.join(" e ") : "siege"}</span>
               </span>
               <span className="f-mono" style={{ color: rateColor(sg.winRate), fontWeight: 600 }}>

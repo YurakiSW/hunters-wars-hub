@@ -25,9 +25,6 @@ for (const f of readdirSync(libDir).filter((x) => x.endsWith(".js"))) {
   writeFileSync(join(tmp, f.replace(/\.js$/, ".mjs")), await mini(src));
 }
 const L = (n) => import(pathToFileURL(join(tmp, n + ".mjs")).href);
-const { flagsFromSkill, mergeFlags } = await L("skillFlags");
-const { advEventsFromSkill, mergeAdvEvents } = await L("skillAudit");
-const { fieldsFromFlags } = await L("speedTunerUnit");
 const { checkMonster } = await L("skillCheck");
 
 const data = JSON.parse(readFileSync(process.argv[2], "utf8"));

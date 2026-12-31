@@ -1,13 +1,13 @@
 "use client";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
 import NumStep, { useNarrow, useTouch } from "../../components/NumStep";
-import { unitFromShape, isFastPaceMon, isJamire, homoSkillsOf } from "../../lib/speedTunerUnit";
+import { unitFromShape } from "../../lib/speedTunerUnit";
 import {
-  combatSpeed, speedBuffPct, defBossOnlyFor, liveSpeed, autoLead, leadFor, simulate, defIgnore,
-  isChilling, chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance, defFullAtFor, spdDmgBonus } from "../../lib/speedTunerCalc";
+  combatSpeed, speedBuffPct, liveSpeed, autoLead, leadFor, simulate, defIgnore,
+  chillBuffsOf, DEFAULT_TOWER_BY_MODE, landChance, spdDmgBonus,
+} from "../../lib/speedTunerCalc";
 
 // SPEED TUNER (21/12/2026, Flora + Roberto). Impaginazione ispirata a SWCalc:
 // due squadre (verde = noi, rossa = nemico), schede mostro, timeline a tick.
@@ -51,7 +51,6 @@ function FxIcon({ kind, fallback, title, size = 13 }) {
 }
 
 export default function SpeedTunerPage() {
-  const router = useRouter();
   const [user, setUser] = useState(null);
   const [db, setDb] = useState(null);
   const [state, setState] = useState(() => ({ mode: "siege", green: emptyTeam(), red: emptyTeam(), ticks: "" }));
@@ -177,7 +176,6 @@ export default function SpeedTunerPage() {
         u.buffed = hasBuffGiver && u.receivesBuff ? liveSpeed(u, true) : null;
         u.start = liveSpeed(u, false);
       }
-      const anySkillData = !!db?.hasSkills;
       out[t.id] = {
         units, auto, lead, hasBuffGiver, mode, tower,
         supports: units.filter((u) => u.support || u.selfBuff || u.stack),
@@ -436,7 +434,6 @@ export default function SpeedTunerPage() {
               onLeader={(k) => setState((s) => { const us = s[t.id].units; const u = us.find((x) => x.key === k); return { ...s, [t.id]: { ...s[t.id], leadOverride: "", units: [u, ...us.filter((x) => x.key !== k)] } }; })}
               dungeonPicker={state.mode === "dungeon" && t.id === "red" ? <DungeonPicker dungeons={dungeons} enemyInfo={enemyInfo} onLoad={loadWave} /> : null} t={t} team={state[t.id]} comp={computed[t.id]} monsters={db.monsters}
               enemies={computed[enemyOf(t.id)]}
-              effects={!!(state.effects || state.advanced)}
               onTeam={(p) => setTeam(t.id, p)} onUnit={(k, p) => setUnit(t.id, k, p)}
               onAdd={(n) => addUnit(t.id, n)} onRemove={(k) => removeUnit(t.id, k)}
             />
@@ -451,7 +448,7 @@ export default function SpeedTunerPage() {
   );
 }
 
-function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, effects, onTeam, onUnit, onAdd, onRemove }) {
+function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monsters, enemies, onTeam, onUnit, onAdd, onRemove }) {
   // Nemici di un piano (speed fissa): niente buff/barra da impostare.
   const allFixed = comp.units.length > 0 && comp.units.every((u) => u.fixed != null);
   // Telefono (Roberto/Flora, 31/12/2026): una riga compatta per mostro, così
@@ -484,7 +481,7 @@ function TeamPanel({ actions, max, dungeonPicker, onLeader, t, team, comp, monst
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "repeat(auto-fill, minmax(150px, 1fr))", gap: narrow ? 6 : 8 }}>
         {comp.units.map((u, i) => {
           const Card = narrow ? UnitRow : UnitCard;
-          return <Card key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} effects={effects} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />;
+          return <Card key={u.key} u={u} t={t} isLeader={i === 0 && u.fixed == null} onLeader={() => onLeader(u.key)} hasBuffGiver={comp.hasBuffGiver} mates={comp.units.filter((x) => x.key !== u.key)} enemies={enemies} onUnit={(p) => onUnit(u.key, p)} onRemove={() => onRemove(u.key)} />;
         })}
         {team.units.length < max && <AddMonster monsters={monsters} onAdd={onAdd} />}
       </div>
@@ -538,7 +535,7 @@ function Icon({ src, src2, name, size = 34, el, lead = false }) {
   );
 }
 
-function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, effects, onUnit, onRemove }) {
+function UnitCard({ u, t, isLeader, onLeader, hasBuffGiver, mates, enemies, onUnit, onRemove }) {
   const inputStyle = { width: "100%", padding: "3px 5px", fontSize: 12 };
   const showBlue = (hasBuffGiver && u.receivesBuff) || (u.chilling && chillBuffsOf(u) > 0);
   const nowSpeed = hasBuffGiver && u.receivesBuff ? u.buffed : u.start;
@@ -1192,16 +1189,6 @@ function Timeline({ sim, ticks, onTicks }) {
       ))}
     </div>
   );
-}
-
-function Events({ events }) {
-  return events.map((e, i) => (
-    <span key={i} style={{ fontSize: 11.5, color: e.kind === "buff" ? BLUE : e.kind === "push" || e.kind === "stun" || e.kind === "slow" || e.kind === "steal" ? "var(--red)" : "var(--gold)" }}>
-      {e.tick > 0
-        ? `Tick ${e.tick}: ${e.name} ${e.kind === "buff" ? "dà lo speed buff" : e.kind === "imm" ? `${e.who === "self" ? "si dà" : "dà alla squadra"} l'Immunità${e.pct ? ` per ${e.pct} turn${e.pct === 1 ? "o" : "i"}` : ""}` : e.kind === "self" ? `barra ${e.pct >= 100 ? "piena (turno extra)" : `+${e.pct}%`} a sé` : e.kind === "fp" ? "Fast Pace: barra al 100% a tutti" : e.kind === "all" ? `barra +${e.pct}% a tutti` : e.kind === "push" ? `toglie ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "stun" ? `stunna ${e.target || "tutti i nemici"} (se entra)` : e.kind === "slow" ? `slow a ${e.target || "tutti i nemici"} (se entra)` : e.kind === "steal" ? `ruba ${e.pct}% di barra a ${e.target || "tutti i nemici"} (se entra)` : `barra ${e.pct >= 100 ? "piena" : `+${e.pct}%`} a ${e.target || "?"}`}`
-        : `${e.name} non agisce nei tick mostrati`}
-    </span>
-  ));
 }
 
 function TickTable({ seg }) {

@@ -3,27 +3,11 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "../../components/Header";
 import MonsterCrest from "../../components/MonsterCrest";
+import { dataIt, rateColor } from "../../lib/format";
 import ConfirmModal from "../../components/ConfirmModal";
 import Sticker from "../../components/Sticker";
 import NicknameHeart from "../../components/NicknameHeart";
 import LoadingScreen from "../../components/LoadingScreen";
-
-// Data formattata identica su server e browser: toLocaleDateString usa
-// lingua e fuso di chi la esegue, e la differenza fa scartare a React
-// l'intera pagina renderizzata dal server (14/08/2026, Flora).
-function dataIt(value) {
-  if (!value) return "?";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "?";
-  const due = (n) => String(n).padStart(2, "0");
-  return `${due(d.getUTCDate())}/${due(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
-}
-
-function rateColor(rate) {
-  if (rate >= 0.8) return "var(--green)";
-  if (rate >= 0.5) return "var(--gold)";
-  return "var(--red)";
-}
 
 export default function GuildDefensesPage() {
   return (
@@ -67,7 +51,7 @@ function GuildDefensesContent() {
     });
   }, []);
 
-  function loadResults(owner, team, wantBestPerPlayer, wantAllSieges) {
+  function loadResults(owner, team) {
     const myReqId = ++loadReqIdRef.current;
     setLoading(true);
     const params = new URLSearchParams();
@@ -161,7 +145,6 @@ function GuildDefensesContent() {
   // proporre un counter": aperto a tutti, solo l'eliminazione resta
   // riservata). Eliminare una siege invece è irreversibile e tocca dati
   // per sempre — quella resta solo Admin.
-  const canToggle = true;
   const isAdmin = user.role === "admin";
   const includedCount = sieges.filter((s) => s.included).length;
 

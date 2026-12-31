@@ -13,7 +13,7 @@ Next.js (App Router) · Upstash Redis · deploy su Vercel.
 1. [Cosa fa](#cosa-fa)
 2. [Come è organizzato il codice](#come-è-organizzato-il-codice)
 3. [Modello dati su Redis](#modello-dati-su-redis)
-4. [Il percorso di un log di Siege](#il-percorso-di-un-log-di-siege)
+4. [Il percorso di una battaglia di Siege](#il-percorso-di-una-battaglia-di-siege)
 5. [Come si calcolano le statistiche](#come-si-calcolano-le-statistiche)
 6. [Trappole del dominio](#trappole-del-dominio) ← **leggere prima di toccare qualsiasi cosa**
 7. [Ruoli e permessi](#ruoli-e-permessi)
@@ -27,18 +27,21 @@ Next.js (App Router) · Upstash Redis · deploy su Vercel.
 - **Difese e Counter**: catalogo delle difese nemiche incontrate in Siege, con i
   counter che le battono. Ogni counter riporta rune, artefatti, relic,
   statistiche di combattimento, ordine dei turni e strategia.
-- **Import dei log di Siege**: si carica il file JSON prodotto da SWEX/SWProxy e
-  il sito ne estrae ogni battaglia, capisce quali counter funzionano davvero
-  (percentuale di vittorie su tutte le siege osservate) e propone in automatico
-  quelli sopra la soglia. Un Admin approva o rifiuta.
-- **Deck di attacco**: squadre pronte, con l'elenco delle difese nemiche che
-  coprono, ricavato dai counter approvati.
-- **Difese di gilda**: statistiche delle difese schierate dalla propria gilda e
-  di come hanno retto.
+- **Battaglie di Siege in automatico**: il plugin SWEX manda al sito attacchi e
+  difese mentre si gioca. Il sito capisce quali counter funzionano davvero
+  (percentuale di vittorie su tutte le siege viste) e propone quelli dal 90% in
+  su. Un Admin o un Revisore approva o rifiuta.
+- **ATK Deck**: squadre d'attacco pronte, con requisiti, controllo della propria
+  build, runaggio fatto con le proprie rune e difese nemiche che coprono.
+- **Difese Gilda** e **DEF BUILDS**: come hanno retto le difese della gilda, e con
+  che rune sono fatte le migliori.
+- **Previsione**: posizione stimata a fine stagione nella classifica siege.
+- **Speed Tuner**: ordine dei turni di due squadre, tick per tick. È l'unica pagina
+  pubblica, senza login.
 - **Bestiario**: elenco mostri sincronizzato da [swarfarm](https://swarfarm.com),
   con icone, stelle naturali, statistiche base e leader skill.
-- **Roster automatico**: si carica l'export del gioco e utenti e ruoli si
-  allineano da soli in base al grado in gilda.
+- **Roster automatico**: arriva dal plugin (o dall'export del gioco) e utenti e
+  ruoli si allineano da soli in base al grado in gilda.
 
 ---
 
@@ -50,13 +53,20 @@ app/
   login/ register/        accesso, con reset password via email
   defs/                   elenco difese nemiche
   defs/[id]/              dettaglio di una difesa + i suoi counter
-  deck-build/             deck di attacco
-  difese-gilda/           statistiche delle difese della propria gilda
-  mine/ pending/          i propri counter, quelli in attesa di approvazione
-  admin/page.js           pannello Admin — ATTENZIONE: 2.700 righe, tutti i tab
+  deck-build/             ATK Deck
+  def-builds/             DEF BUILDS
+  difese-gilda/           difese della propria gilda, Best Def Rate, archivio
+  previsione-siege/       previsione di fine stagione
+  speed-tuner/            Speed Tuner (pubblico)
+  mine/ pending/          le proprie proposte, pagina di chi aspetta l'approvazione
+  admin/page.js           pannello Admin: solo l'elenco delle schede
   api/                    tutte le route server
+    ingest/               dati dal plugin SWEX (header x-ingest-token)
 lib/                      logica applicativa, nessun componente React
 components/               componenti React condivisi
+  admin/                  una scheda dell'Admin per file, scaricata quando si apre
+  deck/                   pezzi di ATK Deck
+scripts/                  test dello Speed Tuner (npm test)
 ```
 
 ### I file di `lib/`
@@ -64,18 +74,25 @@ components/               componenti React condivisi
 | File | A cosa serve |
 |---|---|
 | `redis.js` | client Upstash unico, riusato ovunque |
-| `auth.js` · `session.js` | login, cookie firmato, controllo ruoli |
+| `auth.js` · `session.js` · `users.js` | login, cookie firmato, controllo ruoli, elenco account |
+| `ingestAuth.js` | chiave del plugin SWEX per `/api/ingest/*` |
 | `passwordReset.js` · `email.js` | reset password via Resend |
-| `roster.js` | roster di gilda dall'export del gioco |
-| `monsters.js` | bestiario: sincronizzati, manuali, nomignoli, gemelli collab |
+| `roster.js` · `rosterSync.js` | roster di gilda e allineamento degli account |
+| `monsters.js` · `collabDetect.js` | bestiario: sincronizzati, manuali, nomignoli, gemelli collab |
 | `defs.js` | difese e counter (creazione, modifica, unione, pulizia doppioni) |
-| `decks.js` | deck di attacco e le difese che coprono |
-| `guildDefenses.js` | statistiche delle difese schierate dalla gilda |
-| `siegeLogParser.js` | **lettura del file di log**: decompressione, estrazione battaglie e rune grezze |
+| `decks.js` · `deckReq.js` · `presetReq.js` | ATK Deck, difese che coprono, requisiti |
+| `runeOptimizer.js` · `accountStore.js` | runaggio migliore con le proprie rune, account salvato |
+| `guildDefenses.js` · `defBuilds.js` | difese della gilda: statistiche, stagioni, rune |
+| `siegeForecast.js` | classifica siege e previsione |
+| `speedTunerCalc.js` · `speedTunerUnit.js` | simulazione dei turni, dal mostro all'unità |
+| `skillFlags.js` · `skillAudit.js` · `skillCheck.js` | lettura delle skill e controllo automatico contro la timeline |
+| `speedTunerData.js` · `speedTunerStats.js` | dungeon, icone e utilizzo dello Speed Tuner |
+| `counterIngest.js` | attacchi e replay dal plugin alle statistiche |
+| `siegeLogParser.js` | **lettura dei dati di gioco**: decompressione, estrazione battaglie e rune grezze |
 | `siegeStats.js` | **cuore del sistema**: accumulo vittorie, varianti, proposte, approvazione |
 | `runeSets.js` | **calcolo delle statistiche**: set, artefatti, relic, torre, leader skill |
 | `artifactEffects.js` · `relicEffects.js` · `gameData.js` | tabelle di traduzione dei codici numerici del gioco |
-| `textUtils.js` | normalizzazione nomi mostri, formattazione testo per chat |
+| `textUtils.js` · `format.js` | nomi dei mostri, testo per chat, date e colori |
 | `backup.js` · `apiUtils.js` | esportazione dati, lettura sicura del corpo richiesta |
 
 ---
@@ -100,8 +117,7 @@ tengono con indici espliciti (set di ID).
 | `monsters:manual` | mostri aggiunti a mano dall'Admin |
 | `monsters:aliases` | `{ "nomignolo di gilda": "Nome Ufficiale" }` |
 | `monsters:twins` | coppie collab ↔ versione normale (vedi trappole) |
-| `monsters:neverCleanIds` | ID il cui nome NON va mai ripulito dal suffisso `(ID xxxxx)` |
-| `monsters:newSinceLastSync` | novità dell'ultima sincronizzazione |
+| `monsters:neverCleanIds` | ID che non devono mai prendere il nome pulito (versioni non ottenibili); la aggiorna la sincronizzazione |
 
 ### Difese e counter
 
@@ -123,7 +139,11 @@ tengono con indici espliciti (set di ID).
 | `siege_proposal:index` | set di tutte le proposte |
 | `siege_battle_seen` | battaglie già conteggiate — impedisce doppi conteggi al reimport |
 | `siege_capture_seen` | catture di rune già conteggiate, stessa funzione |
-| `siege_stats_archive:{seasonId}` | archivio di fine stagione |
+| `siege_stats_archive:{seasonId}` | statistiche archiviate da Admin → Stagioni e backup |
+
+Le altre famiglie di chiavi: `siegeDef:*` (difese della gilda e archivi),
+`siegeRank:*` (classifica e stagioni), `speedtuner:*` (dungeon, icone, controllo
+skill), `acct:*` (account dei giocatori per ATK Deck).
 
 **Due livelli di chiave, e il motivo conta:**
 
@@ -135,10 +155,10 @@ tengono con indici espliciti (set di ID).
 
 ---
 
-## Il percorso di un log di Siege
+## Il percorso di una battaglia di Siege
 
 ```
-file JSON di SWEX
+plugin SWEX → /api/ingest/counters
    │
    ▼
 siegeLogParser.js
@@ -148,7 +168,7 @@ siegeLogParser.js
                                   il blob `replay_data`
    │
    ▼
-app/api/admin/import-siege-log/route.js
+lib/counterIngest.js
    ├─ abbina i mostri per `unit_master_id` (MAI per posizione nell'array)
    └─ costruisce le "catture": una build completa con il nick di chi l'ha giocata
    │
@@ -234,8 +254,8 @@ statistiche: bisogna incrociare nome, icona o la tabella `monsters:twins`. La
 corrispondenza è consultabile su [swgt.io](https://swgt.io).
 
 Quando due voci hanno lo stesso nome, il sito ne rinomina una in
-`Nome (ID xxxxx)`. La lista `monsters:neverCleanIds` protegge gli ID il cui nome
-non va mai ripulito.
+`Nome (ID xxxxx)`. A quale spetta il nome pulito lo decide la sincronizzazione:
+a quella ottenibile in gioco.
 
 ### La torre di gilda dà +15% SPD e non si vede da nessuna parte
 
@@ -286,8 +306,12 @@ differenza della torre.
 | Ruolo | Può fare |
 |---|---|
 | **Admin** | tutto: approvazioni, gestione utenti, sincronizzazioni, manutenzione |
-| **Revisore** | creare e modificare difese, gestire contenuti |
-| **Membro** | proporre counter, consultare tutto |
+| **Revisore** | approvare, creare e modificare difese e counter, gestire i mostri |
+| **Siege Leader** | come Membro, più le DEF BUILDS |
+| **Membro** | proporre difese e counter, consultare tutto |
+| **Accademia** | solo lo Speed Tuner |
+
+Due permessi si sommano al ruolo: caricare il roster e gestire gli ATK Deck.
 
 I ruoli si assegnano da soli in base al grado in gilda quando si carica il
 roster (grado 1 → Admin, grado 3 → può caricare il roster, 2 e 4 → Membro).
@@ -304,7 +328,9 @@ UPSTASH_REDIS_REST_URL
 UPSTASH_REDIS_REST_TOKEN
 SESSION_SECRET      # stringa lunga a caso: openssl rand -base64 32
 CRON_SECRET         # altra stringa a caso, protegge il sync automatico
-RESEND_API_KEY      # solo per il reset password via email
+RESEND_API_KEY      # email: reset password, benvenuto, rifiuto
+SWEX_INGEST_TOKEN   # chiave del plugin SWEX, almeno 16 caratteri
+SITE_URL            # indirizzo del sito, per i link nelle email
 ```
 
 ### Primo avvio
@@ -338,15 +364,27 @@ Scarica l'elenco mostri da swarfarm: nomi, icone, stelle naturali, statistiche
 base e leader skill. Va rilanciata dopo ogni collaborazione o patch che
 modifichi le statistiche. Su cron-job.org conviene schedularla giornaliera.
 
-### Strumenti in Admin → Diagnostica
+### Strumenti in Admin
 
-| Strumento | Quando serve |
+| Scheda | Cosa c'è |
 |---|---|
-| **Ricalcola Combat Stats** | dopo una correzione alle regole di calcolo: i counter pubblicati hanno le statistiche congelate all'approvazione e non si aggiornano da soli. Non tocca i counter corretti a mano. |
-| **Unisci Difese uguali** | quando la stessa difesa esiste in due versioni per via di un mostro collab registrato tardi. Mostra un'anteprima di cosa unirebbe: **controllarla, l'operazione non si annulla**. |
-| **Pulisci counter doppi** | dopo un'unione di difese |
-| **Controlla doppioni collab** | verifica e gestione delle coppie collab ↔ normale |
-| **Salute dati** | difese senza counter, counter senza leader o senza build |
+| **Approvazioni Siege Log** | le proposte nate dalle battaglie |
+| **Gestione def/counter** | in attesa, doppioni (difese e counter, con anteprima), elimina in blocco |
+| **Mostri** | sincronizzazione, controllo skill, coppie collab, nomignoli, mostri a mano |
+| **Roster gilda** · **Utenti & ruoli** · **Utilizzo** | account e chi usa cosa |
+| **Stagioni e backup** | stato del cambio stagione, statistiche dei counter, backup |
+| **Diagnostica** | collegamenti, difese e counter incompleti, ricalcolo Combat Stats |
+
+Il **ricalcolo Combat Stats** serve solo dopo una correzione alle regole di calcolo:
+i counter pubblicati hanno le statistiche congelate all'approvazione. Non tocca i
+counter corretti a mano.
+
+### Test
+
+```bash
+npm test                                   # Speed Tuner e lettura delle skill
+node scripts/check-skills.mjs skill.json   # tutti i mostri, con il file scaricato da Admin → Mostri
+```
 
 ### Nota sui tempi di esecuzione
 

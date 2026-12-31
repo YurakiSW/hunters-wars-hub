@@ -4,15 +4,10 @@ import { useRouter } from "next/navigation";
 import Header from "../../../components/Header";
 import LoadingScreen from "../../../components/LoadingScreen";
 import MonsterCrest from "../../../components/MonsterCrest";
+import { rateColor } from "../../../lib/format";
 import ConfirmModal from "../../../components/ConfirmModal";
 import Sticker from "../../../components/Sticker";
 import NicknameHeart from "../../../components/NicknameHeart";
-
-function rateColor(rate) {
-  if (rate >= 0.8) return "var(--green)";
-  if (rate >= 0.5) return "var(--gold)";
-  return "var(--red)";
-}
 
 export default function GuildDefenseArchivePage() {
   const [user, setUser] = useState(null);

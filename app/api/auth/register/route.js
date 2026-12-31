@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { redis } from "../../../../lib/redis";
+import { listUsers } from "../../../../lib/users";
 import { hashPassword, defaultRoleForGrade, defaultCanUploadRosterForGrade } from "../../../../lib/auth";
 import { getRoster, findRosterEntry, normalizeNickname } from "../../../../lib/roster";
 import { createSessionToken, SESSION_COOKIE } from "../../../../lib/session";
@@ -25,9 +26,8 @@ export async function POST(request) {
     return NextResponse.json({ error: "Esiste già un account con questa email." }, { status: 409 });
   }
 
-  // Nota: KEYS è ok per una gilda (poche decine di utenti).
-  const userKeys = await redis.keys("user:user_*");
-  if (userKeys.length >= MAX_USERS) {
+  const users = await listUsers();
+  if (users.length >= MAX_USERS) {
     return NextResponse.json({ error: `Limite di ${MAX_USERS} account raggiunto. Contatta un Admin.` }, { status: 403 });
   }
 
@@ -36,14 +36,7 @@ export async function POST(request) {
   // essere un doppione o un tentativo di impersonare qualcuno — resta in
   // coda "in attesa" finché un Admin non controlla a mano.
   const cleanNickname = normalizeNickname(nickname);
-  let nicknameTaken = false;
-  for (const key of userKeys) {
-    const existing = await redis.get(key);
-    if (existing && normalizeNickname(existing.nickname) === cleanNickname) {
-      nicknameTaken = true;
-      break;
-    }
-  }
+  const nicknameTaken = users.some((u) => normalizeNickname(u.nickname) === cleanNickname);
 
   const roster = await getRoster();
   const match = findRosterEntry(roster, nickname);

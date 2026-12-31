@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, canManage, isAdmin } from "../../../../../lib/auth";
-import { listProposals, countProposalsByStatus, approveProposal, rejectProposal, purgePendingBelowThreshold, dismissUnderperforming, unpublishProposal, deleteProposal } from "../../../../../lib/siegeStats";
+import { listProposals, countProposalsByStatus, approveProposal, rejectProposal, dismissUnderperforming, unpublishProposal, deleteProposal } from "../../../../../lib/siegeStats";
 import { safeJson } from "../../../../../lib/apiUtils";
 
 export async function GET(request) {
   const user = await getCurrentUser();
   if (!user || !canManage(user)) {
-    return NextResponse.json({ error: "Solo Admin e Revisori possono vedere le proposal." }, { status: 403 });
+    return NextResponse.json({ error: "Solo Admin e Revisori possono vedere le proposte." }, { status: 403 });
   }
   const { searchParams } = new URL(request.url);
   // ?counts=1 -> solo i numeretti per i tab, leggero (niente build decodificate)
@@ -27,15 +27,6 @@ export async function POST(request) {
   const { data, error: parseError } = await safeJson(request);
   if (parseError) return NextResponse.json({ error: parseError }, { status: 400 });
 
-  if (data.action === "purge_below_threshold") {
-    try {
-      const result = await purgePendingBelowThreshold();
-      return NextResponse.json({ ok: true, ...result });
-    } catch (err) {
-      return NextResponse.json({ error: String(err.message || err) }, { status: 400 });
-    }
-  }
-
   const { defK, counterK, action, override } = data;
   if (!defK || !counterK || !["approve", "reject", "dismiss", "unpublish", "delete_proposal"].includes(action)) {
     return NextResponse.json({ error: "Parametri mancanti o azione non valida." }, { status: 400 });
@@ -49,7 +40,7 @@ export async function POST(request) {
   // Tutto il resto (approvare, rifiutare, ignorare, togliere dal sito un
   // counter sotto-performante) resta com'era, aperto anche ai Revisori.
   if (action === "delete_proposal" && !isAdmin(user)) {
-    return NextResponse.json({ error: "Solo un Admin può eliminare definitivamente una proposal rifiutata." }, { status: 403 });
+    return NextResponse.json({ error: "Solo un Admin può eliminare definitivamente una proposta rifiutata." }, { status: 403 });
   }
 
   try {

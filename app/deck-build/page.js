@@ -11,6 +11,7 @@ import { formatNickname, normalizeMonsterName, formatTeamForChat } from "../../l
 import Sticker from "../../components/Sticker";
 import LoadingScreen from "../../components/LoadingScreen";
 import DeckSheet from "../../components/deck/DeckSheet";
+import { getMonsterList } from "../../components/MonsterCrest";
 import { GameMonster, SetChip, Legend, useMonsterIndex } from "../../components/deck/GameBits";
 import { fallbackLook } from "../../components/deck/DeckGuide";
 import { STATUS_COLOR } from "../../components/deck/BuildChecker";
@@ -119,7 +120,6 @@ export default function DeckBuildPage() {
   const [refreshingId, setRefreshingId] = useState(null);
   const [copyToast, setCopyToast] = useState(null);
   const [refreshingAll, setRefreshingAll] = useState(false);
-  const [error, setError] = useState("");
   const [celebration, setCelebration] = useState(null); // "felice" | "trombetta" | null
   const router = useRouter();
 
@@ -140,9 +140,9 @@ export default function DeckBuildPage() {
     load();
     // Stelle NATURALI per mostro, per l'ordinamento "4★/5★ prima" — stesso
     // elenco che MonsterCrest usa già per le icone, nessuna richiesta in più.
-    fetch("/api/admin/monsters").then((r) => r.json()).then((d) => {
+    getMonsterList().then((list) => {
       const map = new Map();
-      for (const m of d.monsters || []) {
+      for (const m of list) {
         if (m.naturalStars != null) map.set(normalizeMonsterName(m.name), m.naturalStars);
       }
       setStarsByName(map);

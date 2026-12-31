@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { getMonsterList } from "./MonsterCrest";
 import { normalizeMonsterName as normalize } from "../lib/textUtils";
 
 export default function MonsterPicker({ value, onChange, placeholder }) {
@@ -7,15 +8,14 @@ export default function MonsterPicker({ value, onChange, placeholder }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    fetch("/api/admin/monsters")
-      .then((r) => r.json())
-      .then((d) => setAllNames((d.monsters || []).map((m) => m.name)))
-      .catch(() => {});
+    let alive = true;
+    getMonsterList().then((list) => { if (alive) setAllNames(list.map((m) => m.name)); });
+    return () => { alive = false; };
   }, []);
 
   const q = normalize(value);
-  // Le versioni "(ID xxxxx)" (doppioni collab vecchi/sbagliati, esclusi dal
-  // nome pulito — vedi Admin → Mostri → Controlla doppioni collab) restano
+  // Le versioni "(ID xxxxx)" (doppioni vecchi o non ottenibili, sistemati dalla
+  // sincronizzazione) restano
   // nella lista SOLO per riconoscere ancora le Difese/Counter vecchi che le
   // hanno già salvate nel testo — non hanno senso come suggerimento per una
   // scelta NUOVA, quindi si tolgono qui dai suggerimenti (ma non da isValid,

@@ -34,11 +34,6 @@ export default function DefForm({ initial, onSubmit, onCancel }) {
 
   return (
     <div>
-      {initial && (
-        <p style={{ color: "var(--text-faint)", fontSize: 12.5, marginBottom: 12 }}>
-          Dopo la modifica la difesa torna in coda "in attesa" per una nuova approvazione.
-        </p>
-      )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
         <MonsterPicker value={m1} onChange={setM1} placeholder="Mostro 1" />
         <MonsterPicker value={m2} onChange={setM2} placeholder="Mostro 2" />

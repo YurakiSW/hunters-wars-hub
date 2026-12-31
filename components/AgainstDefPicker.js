@@ -46,7 +46,7 @@ export default function AgainstDefPicker({ onSelect, onCancel }) {
             >
               <div style={{ display: "flex", gap: 3 }}>
                 {d.monsters.map((m, i) => (
-                  <MonsterCrest key={i} name={m} size={26} square lead={i === 0} />
+                  <MonsterCrest key={i} name={m} size={26} lead={i === 0} />
                 ))}
               </div>
               <span style={{ fontSize: 13 }}>{d.monsters.join(" / ")}</span>

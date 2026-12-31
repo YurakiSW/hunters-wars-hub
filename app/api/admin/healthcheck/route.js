@@ -11,7 +11,7 @@ export async function GET() {
   const checks = [];
 
   // Variabili d'ambiente presenti (non ne mostriamo mai il valore, solo se ci sono)
-  const envVars = ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "SESSION_SECRET", "CRON_SECRET", "RESEND_API_KEY"];
+  const envVars = ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "SESSION_SECRET", "CRON_SECRET", "RESEND_API_KEY", "SWEX_INGEST_TOKEN"];
   for (const name of envVars) {
     checks.push({ name: `Variabile ${name}`, ok: Boolean(process.env[name]), detail: process.env[name] ? "presente" : "MANCANTE" });
   }

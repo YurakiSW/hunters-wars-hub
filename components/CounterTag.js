@@ -2,12 +2,12 @@
 
 // Tag di un counter (21/12/2026, Flora): "MAIN COUNTER" oppure "ALTERNATIVA".
 // Se non è mai stato scelto vale MAIN COUNTER (anche per i counter già esistenti).
-export const COUNTER_TAGS = [
+const COUNTER_TAGS = [
   { value: "main", label: "MAIN COUNTER" },
   { value: "alternative", label: "ALTERNATIVA" },
 ];
 export const normalizeTag = (t) => (t === "alternative" ? "alternative" : "main");
-export const tagLabel = (t) => COUNTER_TAGS.find((x) => x.value === normalizeTag(t)).label;
+const tagLabel = (t) => COUNTER_TAGS.find((x) => x.value === normalizeTag(t)).label;
 
 const chip = {
   fontSize: 10.5, fontWeight: 700, letterSpacing: "0.04em", padding: "3px 9px", borderRadius: 999,

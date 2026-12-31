@@ -9,7 +9,7 @@ import { safeJson } from "../../../../../lib/apiUtils";
 export async function POST(request) {
   const user = await getCurrentUser();
   if (!user || !isAdmin(user)) {
-    return NextResponse.json({ error: "Solo Admin possono confermare l'eliminazione di un account." }, { status: 403 });
+    return NextResponse.json({ error: "Solo un Admin può confermare l'eliminazione di un account." }, { status: 403 });
   }
 
   const { data, error: parseError } = await safeJson(request);

@@ -3,27 +3,23 @@ import { getCurrentUser, isAdmin } from "../../../../lib/auth";
 import { getRoster, normalizeNickname } from "../../../../lib/roster";
 import { applyRosterUpdate } from "../../../../lib/rosterSync";
 import { redis } from "../../../../lib/redis";
+import { listUsers } from "../../../../lib/users";
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Non autorizzato." }, { status: 401 });
-  const roster = await getRoster();
-  const notFound = (await redis.get("roster:removal_candidates")) || [];
+  const [roster, savedNotFound, updatedAt] = await Promise.all([getRoster(), redis.get("roster:removal_candidates"), redis.get("guild:roster:updatedAt")]);
+  const notFound = savedNotFound || [];
 
   // Nickname del roster che non combaciano con NESSUN account esistente —
   // probabili candidati per un "associa nuovo nickname" (cambio nome in
   // gioco), da mostrare in un menu invece di dover eliminare l'account.
-  const userIds = await redis.keys("user:user_*");
-  const existingNicknames = new Set();
-  for (const key of userIds) {
-    const u = await redis.get(key);
-    if (u?.nickname) existingNicknames.add(normalizeNickname(u.nickname));
-  }
+  const existingNicknames = new Set((await listUsers()).filter((u) => u.nickname).map((u) => normalizeNickname(u.nickname)));
   const unassigned = roster
     .filter((r) => !existingNicknames.has(normalizeNickname(r.nickname)))
     .map((r) => r.nickname);
 
-  return NextResponse.json({ roster, notFound, unassigned });
+  return NextResponse.json({ roster, notFound, unassigned, updatedAt: updatedAt || null });
 }
 
 export async function POST(request) {

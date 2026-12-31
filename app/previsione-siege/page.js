@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
+import { due } from "../../lib/format";
 
 // Previsione di fine stagione della classifica siege (27/10/2026, Flora).
 // Visibile a tutti i membri approvati. I dati li manda da solo il plugin SWEX quando in
 // gioco si apre la classifica siege; i calcoli stanno in lib/siegeForecast.js.
 
-const due = (n) => String(n).padStart(2, "0");
 function fmt(t) {
   if (!t) return "?";
   const d = new Date(t * 1000);
@@ -23,7 +23,6 @@ const pctText = (p) => (p >= 0.995 ? "≈100%" : p <= 0.005 ? "≈0%" : `${Math.
 const probColor = (p) => (p >= 0.8 ? "var(--green)" : p >= 0.2 ? "var(--gold)" : "var(--red)");
 const gr = (n) => (n ? "★".repeat(n) : "?"); // stelle rosse del livello siege (3 = G3, 2 = G2, 1 = G1)
 const sign = (n) => (n > 0 ? `+${n}` : String(n));
-const rankRange = (r) => (r.p10 === r.p90 ? `${r.p50}°` : `${r.p50}° (${r.p10}°–${r.p90}°)`);
 
 // Ricerca che ignora maiuscole, accenti e lettere "stilizzate" (es. ᴍɪꜱꜰɪᴛꜱ = misfits).
 const SMALL_CAPS = { "ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e", "ꜰ": "f", "ɢ": "g", "ʜ": "h", "ɪ": "i", "ᴊ": "j", "ᴋ": "k", "ʟ": "l", "ᴍ": "m", "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ʀ": "r", "ꜱ": "s", "ᴛ": "t", "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z" };
@@ -37,7 +36,6 @@ export default function PrevisioneSiegePage() {
   const [query, setQuery] = useState("");
   const [sieges, setSieges] = useState(""); // "" = automatico
   const [state, setState] = useState({ loading: true, error: null, empty: false, forecast: null });
-  const [showAll, setShowAll] = useState(false);
   const [showOpp, setShowOpp] = useState(false);
   const reqRef = useRef(0);
 

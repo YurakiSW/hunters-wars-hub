@@ -8,6 +8,7 @@ import { normalizeMonsterName as normalize } from "../lib/textUtils";
 // quelli aggiunti a mano dall'Admin.
 let cache = null;
 let pending = null;
+let byName = new Map(); // nome normalizzato -> mostro, rifatto insieme alla cache
 export function getMonsterList() {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
@@ -15,6 +16,8 @@ export function getMonsterList() {
       .then((r) => r.json())
       .then((d) => {
         cache = d.monsters || [];
+        byName = new Map();
+        for (const m of cache) if (!byName.has(normalize(m.name))) byName.set(normalize(m.name), m);
         return cache;
       })
       .catch(() => []);
@@ -26,7 +29,7 @@ export function getMonsterList() {
 // richiesta per pagina, condivisa da tutte le icone.
 let twinCache = null;
 let twinPending = null;
-function getTwinPairs() {
+export function getTwinPairs() {
   if (twinCache) return Promise.resolve(twinCache);
   if (!twinPending) {
     twinPending = fetch("/api/admin/monsters/twins")
@@ -63,29 +66,22 @@ function hashHue(str) {
   return h;
 }
 
-export default function MonsterCrest({ name, size = 40, lead = false, noSplit = false, square = false }) {
+export default function MonsterCrest({ name, size = 40, lead = false, noSplit = false }) {
   const [icon, setIcon] = useState(undefined);
   const [twinIcon, setTwinIcon] = useState(null);
   const [info, setInfo] = useState(null); // elemento e awakening, per la cornice "come in gioco"
 
   useEffect(() => {
     let alive = true;
-    Promise.all([getMonsterList(), noSplit ? Promise.resolve([]) : getTwinPairs()]).then(([list, pairs]) => {
+    Promise.all([getMonsterList(), noSplit ? Promise.resolve([]) : getTwinPairs()]).then(([, pairs]) => {
       if (!alive) return;
       const target = normalize(name);
-      const iconOf = (n) => list.find((m) => normalize(m.name) === normalize(n))?.iconUrl || null;
-      // Fallback (07/08/2026, Flora): un counter/difesa già approvato tiene
-      // il nome congelato a quando è stato creato — se quel giorno il sync
-      // aveva quel mostro come "Nome (ID xxxxx)" (disambiguato) e poi
-      // abbiamo confermato che il nome pulito spetta a lui, la stringa
-      // esatta "Nome (ID xxxxx)" sparisce dall'elenco e l'icona smette di
-      // trovarsi — pur restando lo stesso identico mostro. Se la ricerca
-      // esatta fallisce, si riprova senza il suffisso "(ID...)": stessa
-      // icona, senza dover toccare i dati salvati del counter.
-      const iconOfWithFallback = (n) => iconOf(n) || iconOf(n.replace(/ \(ID \d+\)$/, ""));
-      setIcon(iconOfWithFallback(name));
-      const m = list.find((x) => normalize(x.name) === target) || list.find((x) => normalize(x.name) === normalize(name.replace(/ \(ID \d+\)$/, "")));
-      const off = m?.isAlias && m.officialName ? list.find((x) => normalize(x.name) === normalize(m.officialName)) : m;
+      // Un nome salvato come "Nome (ID xxxxx)" che non è più in elenco è lo stesso
+      // mostro del nome pulito: si riprova senza il suffisso.
+      const find = (n) => byName.get(normalize(n)) || byName.get(normalize(n).replace(/ \(id \d+\)$/, "")) || null;
+      const m = find(name);
+      setIcon(m?.iconUrl || find((name || "").replace(/ \(ID \d+\)$/, ""))?.iconUrl || null);
+      const off = m?.isAlias && m.officialName ? find(m.officialName) : m;
       setInfo(off ? { element: off.element || null, awaken: off.awaken ?? null } : null);
       // Se questo mostro fa parte di una coppia collab <-> normale, mostriamo
       // metà faccia per ciascuna versione: si capisce a colpo d'occhio che il
@@ -98,7 +94,7 @@ export default function MonsterCrest({ name, size = 40, lead = false, noSplit = 
       // alternativa a destra) e non dipende da quale dei due nomi è salvato
       // nel counter: altrimenti lo stesso mostro apparirebbe specchiato da
       // una card all'altra, rendendo impossibile riconoscerlo a colpo d'occhio.
-      setTwinIcon({ left: iconOf(pair.canonical), right: iconOf(pair.alts[0]) });
+      setTwinIcon({ left: find(pair.canonical)?.iconUrl || null, right: find(pair.alts[0])?.iconUrl || null });
     });
     return () => { alive = false; };
   }, [name, noSplit]);

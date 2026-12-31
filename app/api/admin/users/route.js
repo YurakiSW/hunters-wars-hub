@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, isAdmin } from "../../../../lib/auth";
 import { redis } from "../../../../lib/redis";
+import { listUsers } from "../../../../lib/users";
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user || !isAdmin(user)) {
     return NextResponse.json({ error: "Solo l'Admin può vedere l'elenco utenti." }, { status: 403 });
   }
-  const keys = await redis.keys("user:user_*");
-  const users = keys.length ? await Promise.all(keys.map((k) => redis.get(k))) : [];
-  const present = users.filter(Boolean);
+  const present = await listUsers();
   // 24/10/2026 (Flora): serve vedere con che email si è registrato ognuno. In
   // più si controlla che l'email sia davvero "agganciata" all'account (stesso
   // indice che usano login e recupero password): se non lo è, per quell'account

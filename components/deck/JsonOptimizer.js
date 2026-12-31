@@ -6,19 +6,15 @@
 // (Flora, 29/12/2026).
 import { useEffect, useRef, useState } from "react";
 import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, SetIcon, monsterOf, C, deckSpeedContext } from "./GameBits";
+import { getTwinPairs } from "../MonsterCrest";
 import { TeamResult, STATUS_COLOR } from "./BuildChecker";
 import { compactAccount, optimizeDeck, statLine } from "../../lib/runeOptimizer";
 import { evaluateTeam, STAT_CODE_LABEL, STATUS_LABEL } from "../../lib/presetReq";
 import { normalizeMonsterName } from "../../lib/textUtils";
 
 const KEY = "hwh_account_v1";
-let twinsCache = null;
-function getTwins() {
-  if (!twinsCache) twinsCache = fetch("/api/admin/monsters/twins").then((r) => r.json()).then((d) => d.pairs || []).catch(() => []);
-  return twinsCache;
-}
 
-export function loadAccount() {
+function loadAccount() {
   try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
 }
 
@@ -123,17 +119,16 @@ export default function JsonOptimizer({ deck, idx }) {
   const [busy, setBusy] = useState(false);
   // Le rune delle difese non contano: i team d'attacco salvati usano qualsiasi
   // runa, basta che non stia su due mostri dello stesso team (Flora, 29/12/2026).
-  const exclude = false;
   const [res, setRes] = useState(null);
   const [open, setOpen] = useState({});
   const [showPanel, setShowPanel] = useState(false);
   // si calcola da solo appena c'è l'account (niente tasto da premere)
-  useEffect(() => { if (acct && deck.req && idx) run(); /* eslint-disable-next-line */ }, [acct, exclude, idx, deck.id]);
+  useEffect(() => { if (acct && deck.req && idx) run(); }, [acct, idx, deck.id]);
 
   async function run() {
     if (!acct || !deck.req) return;
     setBusy(true); setRes(null); setErr("");
-    const pairs = await getTwins();
+    const pairs = await getTwinPairs();
     await new Promise((r) => setTimeout(r, 30));
     try {
       const idsByName = new Map();
@@ -148,7 +143,7 @@ export default function JsonOptimizer({ deck, idx }) {
       }
       const three = deck.units.slice(0, 3);
       const { order, leadSpd } = deckSpeedContext(deck, idx, normalizeMonsterName);
-      const out = optimizeDeck({ deckUnits: three, req: deck.req, acct, idsByName, normalize: normalizeMonsterName, excludeSiegeDef: exclude, turnOrder: order, leadSpd });
+      const out = optimizeDeck({ deckUnits: three, req: deck.req, acct, idsByName, normalize: normalizeMonsterName, turnOrder: order, leadSpd });
       if (out.status === "ok") {
         const team = evaluateTeam(deck.req, out.units.map((u) => ({ sets: u.sets, stats: u.stats || {} })), out.units.map((u) => u.name));
         setRes({ ...out, team });
@@ -159,7 +154,7 @@ export default function JsonOptimizer({ deck, idx }) {
     setBusy(false);
   }
 
-  if (!deck.req) return <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Questo deck non ha ancora i requisiti: serve che un admin o un deck manager li inserisca.</p>;
+  if (!deck.req) return <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Questo deck non ha ancora i requisiti: serve che un Admin o un Deck Builder li inserisca.</p>;
 
   const verdict = res?.team ? (res.team.status === "opt" ? "Ottimale: le tue rune bastano per il runaggio migliore." : res.team.status === "acc" ? "Accettabile: il deck si può usare. Sotto cosa manca per l'ottimale." : "Non realizzabile con le rune attuali: questa è la combinazione più vicina.") : null;
 

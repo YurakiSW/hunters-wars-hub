@@ -34,7 +34,6 @@ export function useNarrow(max = 640) {
 }
 
 export default function NumStep({ value, onChange, min, max, step = 1, placeholder, style, force, ...rest }) {
-  const touch = useTouch();
   const timer = useRef(null);
   const cur = useRef(value);
   cur.current = value;

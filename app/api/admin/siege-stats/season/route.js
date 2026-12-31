@@ -20,7 +20,9 @@ export async function GET(request) {
   // Backup "al volo": stesso contenuto che verrebbe archiviato, scaricabile
   // subito senza svuotare nulla.
   const proposals = await listProposals();
-  return NextResponse.json({ exportedAt: new Date().toISOString(), proposals });
+  return new NextResponse(JSON.stringify({ exportedAt: new Date().toISOString(), proposals }), {
+    headers: { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="statistiche-counter.json"' },
+  });
 }
 
 // POST: fine stagione — archivia tutto sotto seasonId e svuota le tabelle
@@ -29,7 +31,7 @@ export async function GET(request) {
 export async function POST(request) {
   const user = await getCurrentUser();
   if (!user || !isAdmin(user)) {
-    return NextResponse.json({ error: "Solo Admin possono chiudere la stagione." }, { status: 403 });
+    return NextResponse.json({ error: "Solo un Admin può chiudere la stagione." }, { status: 403 });
   }
   const { data, error: parseError } = await safeJson(request);
   if (parseError) return NextResponse.json({ error: parseError }, { status: 400 });

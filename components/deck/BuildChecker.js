@@ -3,15 +3,15 @@
 // statistiche (solo quelle con un requisito) nello stesso pannello del
 // runaggio e il risultato si aggiorna mentre scrive.
 import { useEffect, useMemo, useState } from "react";
-import { GameMonster, GamePanel, StatPanel, SetChip, monsterOf, C, combatFromSheet, deckSpeedContext } from "./GameBits";
+import { GameMonster, GamePanel, StatPanel, monsterOf, C, combatFromSheet, deckSpeedContext } from "./GameBits";
 import { normalizeMonsterName } from "../../lib/textUtils";
-import { evaluateTeam, STAT_KEYS, STAT_LABEL, STAT_PCT, STATUS_LABEL, setsLabel, DEFAULT_BASE } from "../../lib/presetReq";
+import { evaluateTeam, STAT_KEYS, STAT_PCT, STATUS_LABEL, setsLabel, DEFAULT_BASE } from "../../lib/presetReq";
 
 // v2 (29/12/2026): si scrive solo il bonus verde, come lo mostra il gioco.
 const STORE = (id) => `hwh_deck_check2_${id}`;
 export const STATUS_COLOR = { opt: C.green, acc: C.yellow, no: C.red, nd: "var(--text-faint)" };
 
-export function ScoreGauge({ score, status, size = 120 }) {
+function ScoreGauge({ score, status, size = 120 }) {
   const r = size * 0.4, cx = size / 2, cy = size / 2, len = 2 * Math.PI * r;
   const v = score == null ? 0 : Math.max(0, Math.min(100, score));
   const col = STATUS_COLOR[status] || "var(--text-faint)";
@@ -27,43 +27,6 @@ export function ScoreGauge({ score, status, size = 120 }) {
       <text x={cx} y={cy + size * 0.22} textAnchor="middle" fontSize={size * 0.09} fill="rgba(255,255,255,.6)">/ 100</text>
     </svg>
   );
-}
-
-// Barra con due tacche (gialla = accettabile, verde = ottimale) e il segno del giocatore.
-// Le rosse hanno una tacca sola: raggiunta o no.
-export function StatBar({ label, v, red, acc, opt, pct }) {
-  const top = Math.max(red ?? 0, opt ?? 0, v ?? 0) * 1.15 || 1;
-  const lo = Math.min(...[red, acc, v].filter((x) => x != null)) * 0.8;
-  const pos = (x) => `${Math.max(0, Math.min(100, ((x - lo) / (top - lo)) * 100))}%`;
-  const ok = red != null ? v >= red : v >= opt ? "opt" : v >= acc ? "acc" : false;
-  const col = red != null ? (ok ? C.red : "#777") : ok === "opt" ? C.green : ok === "acc" ? C.yellow : "#ff8a8a";
-  const f = (x) => (x == null ? "—" : `${Math.round(x).toLocaleString("it-IT")}${pct ? "%" : ""}`);
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "78px 1fr 62px", alignItems: "center", gap: 6, fontSize: 11.5 }}>
-      <span style={{ color: "var(--text-muted)" }}>{label}</span>
-      <div style={{ position: "relative", height: 8, background: "rgba(255,255,255,.07)", borderRadius: 4 }}>
-        {v != null && <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: pos(v), background: col, opacity: 0.55, borderRadius: 4 }} />}
-        {red != null && <span title={`Obbligatorio: ${f(red)}`} style={{ position: "absolute", left: pos(red), top: -3, bottom: -3, width: 3, marginLeft: -1, background: C.red, borderRadius: 1 }} />}
-        {acc != null && <span title={`Accettabile: ${f(acc)}`} style={{ position: "absolute", left: pos(acc), top: -3, bottom: -3, width: 3, marginLeft: -1, background: C.yellow, borderRadius: 1 }} />}
-        {opt != null && <span title={`Ottimale: ${f(opt)}`} style={{ position: "absolute", left: pos(opt), top: -3, bottom: -3, width: 3, marginLeft: -1, background: C.green, borderRadius: 1 }} />}
-        {v != null && <span title={`Tuo: ${f(v)}`} style={{ position: "absolute", left: pos(v), top: -5, width: 0, height: 0, marginLeft: -5, borderLeft: "5px solid transparent", borderRight: "5px solid transparent", borderTop: "7px solid #fff" }} />}
-      </div>
-      <span style={{ textAlign: "right", color: col, fontWeight: 800 }}>{f(v)}</span>
-    </div>
-  );
-}
-
-export function UnitBars({ reqUnit, ev }) {
-  if (!reqUnit || !ev) return null;
-  const rows = [];
-  for (const k of STAT_KEYS) {
-    const r = reqUnit.stats?.[k];
-    if (!r) continue;
-    const s = ev.stats[k] || {};
-    rows.push(<StatBar key={k} label={STAT_LABEL[k]} v={s.v} red={r.lvl === "red" ? r.min : null} acc={r.lvl === "range" ? r.acc : null} opt={r.lvl === "range" ? r.opt : r.sug ?? null} pct={STAT_PCT[k]} />);
-  }
-  if (ev.tank) rows.push(<StatBar key="tank" label="HP effettivi" v={ev.tank.me} acc={ev.tank.acc} opt={ev.tank.opt} />);
-  return <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>{rows}</div>;
 }
 
 export function TeamResult({ deck, team, idx, title }) {
@@ -122,7 +85,6 @@ export default function BuildChecker({ deck, idx }) {
       const raw = localStorage.getItem(STORE(deck.id));
       if (raw) { const d = JSON.parse(raw); if (Array.isArray(d) && d.length === units.length) setData(d); }
     } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck.id]);
   const save = (next) => { setData(next); try { localStorage.setItem(STORE(deck.id), JSON.stringify(next)); } catch {} };
   const setStat = (i, k, v) => save(data.map((d, j) => (j === i ? { ...d, stats: { ...d.stats, [k]: v } } : d)));
@@ -151,7 +113,7 @@ export default function BuildChecker({ deck, idx }) {
   const filled = data.some((d) => Object.values(d.stats || {}).some((v) => v !== "" && v != null));
   const team = useMemo(() => (deck.req ? evaluateTeam(deck.req, players, units.map((u) => u.name)) : null), [players, deck]);
 
-  if (!deck.req) return <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Questo deck non ha ancora i requisiti: il controllo si attiva quando un admin o un deck manager li inserisce.</p>;
+  if (!deck.req) return <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Questo deck non ha ancora i requisiti: il controllo si attiva quando un Admin o un Deck Builder li inserisce.</p>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

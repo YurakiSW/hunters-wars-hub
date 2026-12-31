@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "sync-monsters": "node scripts/sync-monsters.mjs"
+    "test": "node scripts/test-speed-tuner.mjs && node scripts/test-skill-check.mjs && node scripts/fuzz-speed-tuner.mjs 3000 1"
   },
   "dependencies": {
     "@upstash/redis": "^1.34.3",
