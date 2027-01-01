@@ -9,12 +9,12 @@ import { SetsPicker } from "../deck/ReqEditor";
 import { STAT_KEYS, STAT_LABEL, STAT_PCT, MAIN_OPTIONS, DEFAULT_BASE } from "../../lib/presetReq";
 import { newUnit, CAPPED } from "../../lib/teamModel";
 import { normalizeMonsterName } from "../../lib/textUtils";
-import { fmt, Panel } from "./TeamBits";
+import { fmt, Panel, TurnPicks } from "./TeamBits";
 
 const SHORT = { critRate: "CRI R", critDmg: "CRI D", resistance: "RES", accuracy: "ACC" };
 const small = { background: "none", border: "1px solid var(--border)", color: "var(--text-muted)", borderRadius: 8, minWidth: 34, height: 32, fontSize: 14, padding: "0 8px" };
 
-export default function UnitWish({ u, i, n, team, idx, phone, onChange, onLead, onMove }) {
+export default function UnitWish({ u, i, team, idx, phone, onChange, onLead, onTurn }) {
   const [typing, setTyping] = useState("");
   const base = monsterOf(idx, u.name)?.maxStats || {};
   const baseOf = (k) => base[k] ?? DEFAULT_BASE[k] ?? null;
@@ -51,17 +51,21 @@ export default function UnitWish({ u, i, n, team, idx, phone, onChange, onLead, 
         {!phone && <GameMonster name={u.name} lead={u.lead} idx={idx} size={38} />}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="f-display" style={{ fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name}</div>
-          {team.ordered && !phone && <div className="f-mono" style={{ fontSize: 11, color: "var(--violet)", fontWeight: 700 }}>Turno {i + 1}</div>}
+          {!phone && <div style={{ marginTop: 4 }}><TurnPicks turns={team.turns} i={i} name={u.name} onTurn={onTurn} /></div>}
         </div>
         <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
           {!u.lead && <button style={{ ...small, color: C.gold, fontSize: 11, fontWeight: 800 }} onClick={onLead} title="Fallo leader">LEAD</button>}
-          {team.ordered && i > 0 && <button style={small} onClick={() => onMove(-1)} aria-label="Prima nei turni" title="Prima nei turni">←</button>}
-          {team.ordered && i < n - 1 && <button style={small} onClick={() => onMove(1)} aria-label="Dopo nei turni" title="Dopo nei turni">→</button>}
           <button style={{ ...small, color: "var(--red)" }} onClick={() => onChange({ ...newUnit(), lead: u.lead })} aria-label="Cambia mostro" title="Cambia mostro">✕</button>
         </div>
       </div>
 
-      <SetsPicker value={u.setsOpt} onChange={(v) => onChange({ ...u, setsOpt: v })} />
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <div style={{ flex: 1, minWidth: 0 }}><SetsPicker value={u.setsOpt} onChange={(v) => onChange({ ...u, setsOpt: v, flex: v.length ? u.flex : false })} width={92} /></div>
+        {u.setsOpt.length > 0 && (
+          <button onClick={() => onChange({ ...u, flex: !u.flex })} aria-pressed={!!u.flex} title={u.flex ? "Se con questi set non arriva alle stats minime, ne usa altri" : "Set obbligatorio. Premi se ti va bene anche un altro set"}
+            style={{ flexShrink: 0, height: 27, borderRadius: 7, padding: "0 8px", fontSize: 11, fontWeight: 800, border: `1px solid ${u.flex ? C.gold : "var(--border)"}`, background: u.flex ? C.gold : "transparent", color: u.flex ? "#1a1408" : "var(--text-faint)" }}>o altro</button>
+        )}
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 5, margin: "6px 0 8px" }}>
         {[2, 4, 6].map((slot) => (
           <select key={slot} value={u.main?.[slot] || ""} onChange={(e) => onChange({ ...u, main: { ...u.main, [slot]: e.target.value || null } })} style={{ fontSize: 12, padding: "4px 4px" }} aria-label={`Main stat slot ${slot}`}>

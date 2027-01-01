@@ -10,7 +10,7 @@ function emptyUnit(u) {
   return { setsOpt: parseSets(u?.runes), setsAcc: null, main: parseMains(u?.stats) || { 2: null, 4: null, 6: null }, stats: {} };
 }
 
-export function SetsPicker({ value, onChange, label }) {
+export function SetsPicker({ value, onChange, label, width = 112 }) {
   const list = value || [];
   const set = (i, v) => {
     const next = [...list];
@@ -25,7 +25,7 @@ export function SetsPicker({ value, onChange, label }) {
         {[0, 1, 2].map((i) => (i <= list.length) && (
           <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
             {list[i] && <SetIcon name={list[i]} size={18} />}
-            <select value={list[i] || ""} onChange={(e) => set(i, e.target.value)} style={{ fontSize: 12, width: 112, padding: "2px 4px" }}>
+            <select value={list[i] || ""} onChange={(e) => set(i, e.target.value)} style={{ fontSize: 12, width, padding: "2px 4px" }}>
               <option value="">{i === 0 ? "Set libero" : "—"}</option>
               {SET_NAMES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>

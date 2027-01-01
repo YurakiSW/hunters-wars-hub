@@ -5,12 +5,16 @@ import { useState } from "react";
 import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, C } from "../deck/GameBits";
 import { RuneCard } from "../deck/JsonOptimizer";
 import { STAT_CODE_LABEL, STAT_KEYS, STAT_LABEL } from "../../lib/presetReq";
+import { whoHas, hasSets } from "../../lib/teamOptimizer";
+import { orderOf } from "../../lib/teamModel";
 import { fmt, UnitStrip } from "./TeamBits";
 
 export default function TeamResultView({ team, units, idx, orderOk, phone, sel, onSel }) {
   const [open, setOpen] = useState({});
   const move = units.reduce((a, u) => a + u.runes.filter((r) => !r.already).length, 0);
   const short = units.some((u) => u.short.length);
+  const ord = orderOf(team) || units.map((_, i) => i);
+  const team3 = whoHas(team.teamSets, units), other = units.filter((u, i) => !hasSets(team.units[i].setsOpt, u.sets));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: phone ? 8 : 12 }}>
       <GamePanel>
@@ -22,12 +26,14 @@ export default function TeamResultView({ team, units, idx, orderOk, phone, sel, 
             {u.name}: {u.short.map((s) => `${STAT_LABEL[s.k]} ${fmt(s.k, s.v)}, mancano ${fmt(s.k, s.min - s.v)}`).join(" · ")}
           </div>
         ))}
+        {team3.map((x, i) => <div key={i} style={{ fontSize: 12.5, color: x.i < 0 ? "#ffb3b5" : "var(--text)", marginTop: 4 }}>{x.set} su chiunque: {x.i < 0 ? "manca, ricalcola" : <>ce l'ha <b>{units[x.i].name}</b></>}</div>)}
+        {other.map((u) => <div key={u.name} style={{ fontSize: 12.5, color: C.yellow, marginTop: 4 }}>{u.name}: {team.units[units.indexOf(u)].flex ? `con ${team.units[units.indexOf(u)].setsOpt.join(" + ")} non arrivavi alle stats, ho usato altri set.` : "hai cambiato i set, ricalcola."}</div>)}
         <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6 }}>{move ? `${move} rune da spostare in gioco${move < 18 ? `, ${18 - move} già al loro posto` : ""}.` : "Hai già addosso tutte le rune giuste."}</div>
         {!phone && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-          {units.map((u, i) => (
-            <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              {i > 0 && <span style={{ color: "var(--text-faint)" }}>{team.ordered ? "›" : "·"}</span>}
-              <GameMonster name={u.name} lead={team.units[i].lead} idx={idx} size={30} />
+          {ord.map((j, i) => [units[j], j, i]).map(([u, j, i]) => (
+            <span key={j} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              {i > 0 && <span style={{ color: "var(--text-faint)" }}>{team.turns ? "›" : "·"}</span>}
+              <GameMonster name={u.name} lead={team.units[j].lead} idx={idx} size={30} />
               <b>{u.combat}</b>
             </span>
           ))}

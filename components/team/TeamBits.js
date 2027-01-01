@@ -13,7 +13,7 @@ export const teamLink = (id) => `${window.location.origin}/miei-team/${id}`;
 export function chatText(team) {
   const deck = toDeck(team);
   deck.units.forEach((u, i) => { const m = minsText(team.units[i]); if (m) u.notes = [`Minimi: ${m}`]; });
-  return `${team.kind === "def" ? "🛡 *Difesa*\n" : ""}${formatTeamForChat(deck)}${team.notes?.trim() ? `\n\n${team.notes.trim()}` : ""}\n\n${teamLink(team.id)}`;
+  return `${team.kind === "def" ? "🛡 *Difesa*\n" : ""}${formatTeamForChat(deck)}${deck.strategy ? `\n\n${deck.strategy}` : ""}\n\n${teamLink(team.id)}`;
 }
 export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { window.prompt("Copia da qui:", text); return false; }
@@ -45,17 +45,34 @@ export function TeamTile({ units, idx, onOpen, children }) {
     </div>
   );
 }
+// Turno di un mostro: un tocco su 1, 2 o 3. Ritoccando quello acceso l'ordine si spegne.
+export function TurnPicks({ turns, i, name, onTurn }) {
+  return (
+    <div style={{ display: "flex", gap: 4 }}>
+      {[1, 2, 3].map((n) => {
+        const on = turns?.[i] === n;
+        return (
+          <button key={n} onClick={() => onTurn(i, n)} aria-pressed={on} aria-label={`${name}: turno ${n}`} title={on ? "Ritocca per non contare l'ordine dei turni" : `Gioca per ${n}°`}
+            style={{ width: 28, height: 26, borderRadius: 7, padding: 0, fontSize: 13, fontWeight: 800, border: `1px solid ${on ? "var(--violet)" : "var(--border)"}`, background: on ? "var(--violet)" : "transparent", color: on ? "#fff" : "var(--text-faint)" }}>{n}</button>
+        );
+      })}
+    </div>
+  );
+}
 // Telefono: i 3 mostri in fila, si tocca quello da vedere (Flora, 1/1/2027).
-export function UnitStrip({ units, sel, onSel, idx, ordered, notes = [] }) {
+export function UnitStrip({ units, sel, onSel, idx, turns, onTurn, notes = [] }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
       {units.map((u, i) => (
-        <button key={i} onClick={() => onSel(i)} aria-pressed={sel === i} aria-label={u.name || `Mostro ${i + 1}`}
-          style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 0, padding: "9px 4px 6px", borderRadius: 11, border: `1.5px solid ${sel === i ? C.gold : "var(--border)"}`, background: sel === i ? "rgba(211,169,79,.13)" : "var(--surface)", color: "var(--text)" }}>
-          {u.name ? <GameMonster name={u.name} lead={u.lead} idx={idx} size={40} /> : <EmptySlot size={46} />}
-          <span style={{ fontSize: 11, fontWeight: 700, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name || "Scegli"}</span>
-          {(notes[i] || ordered) && <span className="f-mono" style={{ fontSize: 10.5, color: notes[i]?.color || "var(--violet)", fontWeight: 700 }}>{notes[i]?.text || `Turno ${i + 1}`}</span>}
-        </button>
+        <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 0, paddingBottom: 7, borderRadius: 11, border: `1.5px solid ${sel === i ? C.gold : "var(--border)"}`, background: sel === i ? "rgba(211,169,79,.13)" : "var(--surface)" }}>
+          <button onClick={() => onSel(i)} aria-pressed={sel === i} aria-label={u.name || `Mostro ${i + 1}`}
+            style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, width: "100%", minWidth: 0, padding: "9px 4px 5px", border: "none", background: "none", color: "var(--text)" }}>
+            {u.name ? <GameMonster name={u.name} lead={u.lead} idx={idx} size={40} /> : <EmptySlot size={46} />}
+            <span style={{ fontSize: 11, fontWeight: 700, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name || "Scegli"}</span>
+            {notes[i] && <span className="f-mono" style={{ fontSize: 10.5, color: notes[i].color, fontWeight: 700 }}>{notes[i].text}</span>}
+          </button>
+          {onTurn && <TurnPicks turns={turns} i={i} name={u.name || `Mostro ${i + 1}`} onTurn={onTurn} />}
+        </div>
       ))}
     </div>
   );

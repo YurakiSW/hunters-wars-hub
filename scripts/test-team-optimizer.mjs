@@ -12,7 +12,8 @@ for (const f of readdirSync(lib).filter((x) => x.endsWith(".js"))) {
   writeFileSync(join(tmp, f.replace(/\.js$/, ".mjs")), readFileSync(join(lib, f), "utf8").replace(/from\s+"\.\/([\w-]+)"/g, 'from "./$1.mjs"'));
 }
 const L = (n) => import(pathToFileURL(join(tmp, n + ".mjs")).href);
-const { optimizeTeam } = await L("teamOptimizer");
+const { optimizeTeam, whoHas, hasSets } = await L("teamOptimizer");
+const { setTurn, orderOf, cleanTeam } = await L("teamModel");
 const { runeVec, sheetFast, unitBase } = await L("runeOptimizer");
 const { SET_ID, setPieces } = await L("presetReq");
 
@@ -85,5 +86,20 @@ ok("SPD vuota = ignorata", hit(s0) >= hit(s2) * 0.985, JSON.stringify([hit(s0), 
 const miss = await optimizeTeam({ units: team, owned: [own[0], null, own[2]], acct });
 ok("mostro che non hai", miss.status === "missing" && miss.missing.length === 1);
 ok("set che non stanno in 6 rune", (await optimizeTeam({ units: [wish({ setsOpt: ["Violent", "Swift"] })], owned: [own[0]], acct })).tooMany === true);
+// 3) set su chiunque, "o altro", turni
+const shield = await optimizeTeam({ units: team, owned: own, acct, order: [0, 1, 2], teamSets: ["Shield"] });
+ok("Shield su chiunque: c'è, minimi e turni rispettati", shield.status === "ok" && whoHas(["Shield"], shield.units)[0].i >= 0 && shield.orderOk && shield.units.every((u) => !u.short.length) && shield.units[0].sets.includes("Violent"));
+const fullUp = [wish({ setsOpt: ["Violent", "Will"] }), wish({ setsOpt: ["Violent", "Will"] }), wish({ setsOpt: ["Swift", "Will"] })];
+ok("nessun posto per il set: lo dice", (await optimizeTeam({ units: fullUp, owned: own, acct, teamSets: ["Shield"] })).status === "nospace");
+ok("lo porta già uno: basta quello", (await optimizeTeam({ units: fullUp, owned: own, acct, teamSets: ["Will"] })).status === "ok");
+const top = await one({ mins: { spd: 1 } }), need = top.spd - 2; // raggiungibile solo col set migliore per la SPD
+const strict = await one({ setsOpt: ["Fatal", "Blade"], mins: { spd: need } }), loose = await one({ setsOpt: ["Fatal", "Blade"], flex: true, mins: { spd: need } });
+ok("set obbligatorio resta, anche se non ci arriva", strict.spd < need);
+ok("o altro: cambia set e ci arriva", loose.spd >= need, `${loose.spd} / ${need}`);
+const keep = (await optimizeTeam({ units: [wish({ setsOpt: ["Violent", "Will"], flex: true, mins: { spd: 120 } })], owned: [own[0]], acct })).units[0];
+ok("o altro: se il mio set ci arriva, resta", hasSets(["Violent", "Will"], keep.sets));
+ok("turni: un tocco scambia", setTurn([1, 2, 3], 2, 1).join() === "3,2,1" && setTurn([1, 2, 3], 0, 1) === null && setTurn(null, 1, 1).join() === "2,1,3");
+ok("turni: dal primo all'ultimo", orderOf({ turns: [2, 3, 1] }).join() === "2,0,1" && orderOf({ turns: null }) === null);
+ok("team salvati coi turni vecchi", cleanTeam({ ordered: true }).turns.join() === "1,2,3" && cleanTeam({ ordered: false }).turns === null && cleanTeam({ turns: [1, 1, 3] }).turns === null);
 console.log(`ottimizzatore team: ${n - bad} ok, ${bad} errori (massimo esatto ${exact}/${cases})`);
 if (bad) process.exit(1);

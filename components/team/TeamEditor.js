@@ -9,7 +9,9 @@ import { AccountPanel, useAccount } from "../deck/JsonOptimizer";
 import { deckSpeedContext, comIdsOf, C } from "../deck/GameBits";
 import { normalizeMonsterName } from "../../lib/textUtils";
 import { optimizeTeam, readSaved, ownedUnit, orderOk } from "../../lib/teamOptimizer";
-import { STAT_CODE_LABEL } from "../../lib/presetReq";
+import { orderOf, setTurn } from "../../lib/teamModel";
+import { SetIcon } from "../deck/GameBits";
+import { STAT_CODE_LABEL, SET_NAMES } from "../../lib/presetReq";
 import { callApi } from "../admin/shared";
 import { useNarrow } from "../NumStep";
 import UnitWish from "./UnitWish";
@@ -19,7 +21,7 @@ import { Panel, StatusBadge, UnitStrip, teamTitle, chatText, copyText, teamLink 
 const tabStyle = (on) => ({ flex: 1, padding: "10px 8px", fontSize: 13.5, fontWeight: 800, borderRadius: 9, border: `1px solid ${on ? C.gold : "var(--border)"}`, background: on ? "rgba(211,169,79,.14)" : "transparent", color: on ? C.gold : "var(--text-muted)" });
 const mainsOf = (runes) => Object.fromEntries(runes.filter((r) => r.slot % 2 === 0).map((r) => [r.slot, STAT_CODE_LABEL[r.pri?.[0]] || null]));
 // Cambiare cosa si vuole rende vecchio il risultato; le note no.
-const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.main, u.mins, u.stop]), t.ordered]);
+const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.flex, u.main, u.mins, u.stop]), t.turns, t.teamSets]);
 
 export default function TeamEditor({ initial, user, idx }) {
   const router = useRouter();
@@ -57,8 +59,7 @@ export default function TeamEditor({ initial, user, idx }) {
     if (!team.units[i].name && u.name) { const next = team.units.findIndex((x, j) => j !== i && !x.name); setSel(next < 0 ? 0 : next); }
   };
   const setLead = (i) => setTeam((t) => ({ ...t, units: t.units.map((x, j) => ({ ...x, lead: j === i })) }));
-  const move = (i, d) => setTeam((t) => { const units = [...t.units]; [units[i], units[i + d]] = [units[i + d], units[i]]; return { ...t, units, result: null }; });
-  const moveSel = (i, d) => { move(i, d); setSel(i + d); };
+  const onTurn = (i, n) => setTeam((t) => ({ ...t, turns: setTurn(t.turns, i, n) }));
 
   const full = team.units.every((u) => u.name);
   const speed = useMemo(() => (idx && full ? deckSpeedContext({ units: team.units, turnOrder: [] }, idx, normalizeMonsterName).leadSpd : [0, 0, 0]), [team.units, idx, full]);
@@ -86,7 +87,7 @@ export default function TeamEditor({ initial, user, idx }) {
     if (!team.result || !acct || !owned) return null;
     return readSaved({ units: team.units, owned, acct, runeIds: team.result.runes, leadSpd: speed });
   }, [fresh, team, acct, owned, speed]);
-  const order = team.ordered ? [0, 1, 2] : null;
+  const order = orderOf(team);
 
   async function save(t = team) {
     const r = await callApi(t.id ? `/api/my-teams/${t.id}` : "/api/my-teams", t.id ? "PUT" : "POST", { team: t });
@@ -102,12 +103,12 @@ export default function TeamEditor({ initial, user, idx }) {
     setMsg(null); setFound(null); setBusy({ pct: 0 });
     top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     setTab("runes");
-    let step = 0;
-    const pause = async () => { step++; setBusy({ pct: Math.min(97, Math.round((step / 54) * 100)) }); await new Promise((r) => setTimeout(r)); };
+    let shown = 0;
+    const pause = async (part) => { const pct = Math.round(part * 100); if (pct > shown) { shown = pct; setBusy({ pct }); } await new Promise((r) => setTimeout(r)); };
     await new Promise((r) => setTimeout(r, 40));
     try {
       const banned = new Set(sources.filter((s) => s.on).flatMap((s) => s.ids));
-      const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, pause });
+      const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, teamSets: team.teamSets, pause });
       setFound({ ...out, wish });
       if (out.status === "ok") {
         const result = { at: Date.now(), runes: out.units.map((u) => u.runes.map((r) => r.id)), units: out.units.map((u) => ({ sets: u.sets, main: mainsOf(u.runes), stats: u.stats, combat: u.combat })) };
@@ -174,17 +175,17 @@ export default function TeamEditor({ initial, user, idx }) {
 
       {tab === "wish" ? (
         <>
-          {phone && <UnitStrip units={team.units} sel={sel} onSel={setSel} idx={idx} ordered={team.ordered} />}
+          {phone && <UnitStrip units={team.units} sel={sel} onSel={setSel} idx={idx} turns={team.turns} onTurn={onTurn} />}
           <div style={{ fontSize: phone ? 11.5 : 12.5, color: "var(--text-muted)", lineHeight: 1.4 }}>
-            Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo: poi la porta più in alto che può. <b>Vuota</b> = ignorata. <b style={{ color: C.gold }}>CAP</b> = fermati lì, oltre non serve.
+            Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo: poi la porta più in alto che può. <b>Vuota</b> = ignorata. <b style={{ color: C.gold }}>CAP</b> = fermati lì, oltre non serve. <b style={{ color: "var(--violet)" }}>1 2 3</b> = ordine dei turni, ritocca per spegnerlo.
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
-            {team.units.map((u, i) => (phone && i !== sel ? null : <UnitWish key={i} u={u} i={i} n={3} team={team} idx={idx} phone={phone} onChange={(x) => pickUnit(i, x)} onLead={() => setLead(i)} onMove={(d) => moveSel(i, d)} />))}
+            {team.units.map((u, i) => (phone && i !== sel ? null : <UnitWish key={i} u={u} i={i} team={team} idx={idx} phone={phone} onChange={(x) => pickUnit(i, x)} onLead={() => setLead(i)} onTurn={onTurn} />))}
           </div>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-            <input type="checkbox" checked={team.ordered} onChange={(e) => patch({ ordered: e.target.checked })} style={{ accentColor: C.gold, width: 18, height: 18 }} />
-            Rispetta l'ordine dei turni (dal primo all'ultimo)
-          </label>
+          <Panel style={{ padding: 10 }}>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}><b style={{ color: C.gold }}>Set su chiunque</b> (basta che uno ce l'abbia)</div>
+            <TeamSets value={team.teamSets} onChange={(v) => patch({ teamSets: v })} />
+          </Panel>
           {sources.length > 0 && (
             <Panel style={{ padding: 10 }}>
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 7 }}><b style={{ color: C.gold }}>Rune da non toccare</b> (accese = bloccate)</div>
@@ -212,12 +213,16 @@ export default function TeamEditor({ initial, user, idx }) {
               <div style={{ height: 8, borderRadius: 4, background: "rgba(255,255,255,.08)", overflow: "hidden" }}><div style={{ width: `${busy.pct}%`, height: "100%", background: C.gold, transition: "width .2s" }} /></div>
             </Panel>
           )}
+          {!busy && found?.status === "nospace" && (
+            <Panel><b style={{ color: C.red }}>Nessun mostro ha posto per {found.sets.join(" + ")}.</b>
+              <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4 }}>I set scritti occupano già tutte le rune: togline uno o accendi "o altro".</div></Panel>
+          )}
           {!busy && found?.status === "norunes" && (
             <Panel><b style={{ color: C.red }}>{found.tooMany ? `I set di ${found.name} chiedono più di 6 rune.` : found.name ? `Non hai abbastanza rune${found.sets.length ? ` ${found.sets.join(" + ")}` : ""} libere per ${found.name}.` : "Con le rune libere non esce un team completo."}</b>
               <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4 }}>Cambia set o main stat, o sblocca qualche runa da "Rune da non toccare".</div></Panel>
           )}
           {!busy && view && <TeamResultView team={team} units={view} idx={idx} orderOk={orderOk(order, view)} phone={phone} sel={sel} onSel={setSel} />}
-          {!busy && !view && found?.status !== "norunes" && (
+          {!busy && !view && !["norunes", "nospace"].includes(found?.status) && (
             loaded && !acct ? <NoAccount onSaved={(c, m) => { setAcct(c); setMeta(m); }} />
               : <Panel><div style={{ fontSize: 13, color: "var(--text-muted)" }}>{team.result ? "Le rune o i requisiti sono cambiati dall'ultima volta: ricalcola." : !full ? "Scegli prima i 3 mostri in \"Cosa voglio\"." : missing.length ? `Nel tuo account non c'è: ${missing.join(", ")}.` : "Premi Ottimizza: sceglie le 6 rune migliori per ogni mostro fra tutte le tue."}</div></Panel>
           )}
@@ -255,5 +260,25 @@ function NoAccount({ onSaved }) {
     <Panel title="Mi servono le tue rune">
       <AccountPanel acct={null} meta={null} onSaved={onSaved} />
     </Panel>
+  );
+}
+
+// Prima i set che danno qualcosa a tutta la squadra, poi gli altri.
+const FOR_ALL = ["Shield", "Fight", "Determination", "Enhance", "Accuracy", "Tolerance"];
+function TeamSets({ value = [], onChange }) {
+  const set = (i, v) => onChange((v ? Object.assign([...value], { [i]: v }) : value.filter((_, j) => j !== i)).filter(Boolean));
+  return (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      {[0, 1, 2].map((i) => i <= value.length && (
+        <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+          {value[i] && <SetIcon name={value[i]} size={18} />}
+          <select value={value[i] || ""} onChange={(e) => set(i, e.target.value)} style={{ fontSize: 12.5, width: 118, padding: "4px 5px" }} aria-label={`Set su chiunque ${i + 1}`}>
+            <option value="">{i ? "+ altro" : "Nessuno"}</option>
+            <optgroup label="Per tutta la squadra">{FOR_ALL.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>
+            <optgroup label="Altri">{SET_NAMES.filter((x) => !FOR_ALL.includes(x)).map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>
+          </select>
+        </span>
+      ))}
+    </div>
   );
 }
