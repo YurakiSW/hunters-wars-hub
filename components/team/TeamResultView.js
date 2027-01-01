@@ -16,11 +16,12 @@ function ArtMissing({ mine, arts }) {
   const no = fxTotals(mine, arts).filter(([, v]) => !v).map(([c]) => fxShort(c));
   return no.length ? <div style={{ fontSize: 12, color: "#ffb3b5", marginTop: 6 }}>Artefatti: non trovato {no.join(", ")}.</div> : null;
 }
-// Statistiche coi buff del team e le sue passive, su ogni mostro che li riceve.
+// Statistiche coi buff del team e le sue passive, su ogni mostro che li riceve. Il buff SPD no:
+// serve solo al calcolo dei turni, la SPD da leggere è quella delle rune (Flora, 1/1/2027).
 function BuffLine({ u, on, units }) {
   const late = <span style={{ color: "var(--text-faint)" }}> dal 2° turno</span>, who = (b) => `Da ${b.from.map((j) => units[j].name).join(", ")}`;
   const parts = [(on.C || on.own > 0) && <span key="C" title={[on.C && who(on.C), on.own && `sua skill +${on.own}%`].filter(Boolean).join(", ")}>CRI Rate <b style={{ color: C.green }}>{Math.min(100, u.stats.critRate + (on.C?.pct || 0) + on.own)}%</b>{on.C?.late && late}</span>,
-    ...[["S", "SPD"], ["A", "ATK"], ["D", "DEF"]].map(([b, name]) => on[b] && <span key={b} title={who(on[b])}>{name} <b style={{ color: C.green }}>+{on[b].pct}%</b>{on[b].late && late}</span>)].filter(Boolean);
+    ...[["A", "ATK"], ["D", "DEF"]].map(([b, name]) => on[b] && <span key={b} title={who(on[b])}>{name} <b style={{ color: C.green }}>+{on[b].pct}%</b>{on[b].late && late}</span>)].filter(Boolean);
   return parts.length ? <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>Coi buff: {parts.flatMap((x, k) => (k ? [" · ", x] : [x]))}</div> : null;
 }
 // Chi può infilarsi fra i nostri turni: stessa simulazione dello Speed Tuner.
@@ -33,13 +34,13 @@ function TurnLine({ turns, order, units }) {
 const spd = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
 export default function TeamResultView({ team, units, profiles, idx, turns, order, phone, sel, onSel }) {
   const orderOk = !turns || turns.ok;
-  // In grande la SPD che si vede in siege; sotto quella della scheda e, per chi li conta, coi buff.
+  // In grande la SPD che si vede in siege; sotto quella della scheda.
   const shown = units.map((u, i) => siegeSpd(team.units[i], u.combat, u.base.spd));
-  const under = units.map((u, i) => [`${Math.round(u.stats.spd)} scheda`, Math.round(u.combat) !== shown[i] && `${spd(u.combat)} coi buff`].filter(Boolean));
+  const under = units.map((u) => `${Math.round(u.stats.spd)} scheda`);
   // Manca SPD perché chi gioca prima è al suo massimo e fa da tetto: detto chiaro.
   const brake = (u) => {
     const o = orderOf(team), p = o ? o.indexOf(units.indexOf(u)) : 0, prev = p > 0 ? units[o[p - 1]] : null;
-    return prev && u.short.some((s) => s.k === "spd") && prev.combat - u.combat < 3 ? `. Lo frena ${prev.name}, che gioca prima e arriva a ${spd(prev.combat)}.` : "";
+    return prev && u.short.some((s) => s.k === "spd") && prev.combat - u.combat < 3 ? `. Lo frena ${prev.name}, che gioca prima.` : "";
   };
   const move = units.reduce((a, u) => a + u.runes.filter((r) => !r.already).length, 0);
   const moveArt = units.reduce((a, u) => a + (u.arts || []).filter((x) => x && !x.already).length, 0);
@@ -72,14 +73,14 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
             <span key={j} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               {i > 0 && <span style={{ color: "var(--text-faint)" }}>{team.turns ? "›" : "·"}</span>}
               <GameMonster name={u.name} lead={team.units[j].lead} idx={idx} size={30} />
-              <span style={{ lineHeight: 1.15 }}><b style={{ display: "block" }}>{shown[j]}</b><span style={{ fontSize: 11, color: "var(--text-faint)" }}>{under[j].join(" · ")}</span></span>
+              <span style={{ lineHeight: 1.15 }}><b style={{ display: "block" }}>{shown[j]}</b><span style={{ fontSize: 11, color: "var(--text-faint)" }}>{under[j]}</span></span>
             </span>
           ))}
           <span style={{ fontSize: 11, color: "var(--text-faint)" }}>SPD che leggi in siege, con torre 15% e leader</span>
         </div>}
         {phone && <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>Sotto ogni mostro: la SPD che leggi in siege, con torre 15% e leader.</div>}
       </GamePanel>
-      {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} notes={units.map((u, i) => ({ text: `SPD ${shown[i]}`, sub: under[i].join("\n"), color: u.short.length ? C.red : C.green }))} />}
+      {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} notes={units.map((u, i) => ({ text: `SPD ${shown[i]}`, sub: under[i], color: u.short.length ? C.red : C.green }))} />}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
       {units.map((u, i) => {
         if (phone && i !== sel) return null;
