@@ -1268,8 +1268,9 @@ function TickTable({ seg }) {
             // altrimenti grigio con la speed normale. "S" arancione = Swift.
             // Blu = al suo primo turno ha già lo speed buff (Roberto).
             const getsBuff = !!seg.firstBuffed?.get(u.key);
-            // Prende almeno un turno grazie alla barra di un alleato (bar booster).
-            const getsBar = seg.rows.get(u.key).some((c) => c.boosted);
+            // Riceve la barra da una skill di squadra, anche se nei tick mostrati non fa in
+            // tempo a muovere (Roberto, 1/1/2027: con Bernard sembrava la desse a uno solo).
+            const getsBar = seg.rows.get(u.key).some((c) => c.barGot || c.boosted);
             const blue = getsBuff || headBuffs(u) > 0;
             const shown = seg.boxSpeed?.get(u.key) ?? u.start;
             return (
@@ -1281,7 +1282,7 @@ function TickTable({ seg }) {
                     <span title={getsBuff ? `Con speed buff (senza: ${fmt(u.start)})` : "Speed in battaglia"} style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE : "var(--surface)", color: blue ? "#fff" : "var(--text-muted)", border: `1px solid ${color}` }}>
                       {fmt(shown)}
                       {(getsBuff || seg.rows.get(u.key).some((c) => c.buffed)) && <FxIcon kind="speed" title={getsBuff ? "Speed buff (già al primo turno)" : "Speed buff (arriva durante la battaglia, es. se lo lancia lui)"} fallback={<span style={{ fontSize: 10 }}>⏩</span>} />}
-                      {getsBar && <span title="Prende il turno anche grazie alla barra di un alleato" style={{ fontSize: 9.5, fontWeight: 800, background: "#fff", color: "#1a1626", borderRadius: 3, padding: "0 3px" }}>⤴</span>}
+                      {getsBar && <span title="Riceve barra" style={{ fontSize: 9.5, fontWeight: 800, background: "#fff", color: "#1a1626", borderRadius: 3, padding: "0 3px" }}>⤴</span>}
                       {u.chilling && chillBuffsOf(u) >= 1 && <FxIcon kind="immunity" title="Immunità" fallback={<BuffDot l="W" title="Will (Immunità)" />} />}
                       {u.chilling && chillBuffsOf(u) >= 2 && <FxIcon kind="shield" title="Shield" fallback={<BuffDot l="S" title="Shield" />} />}
                       {u.chilling && chillBuffsOf(u) > 2 && <BuffDot l={`+${chillBuffsOf(u) - 2}`} title="Altri buff in testa" />}
@@ -1308,7 +1309,7 @@ function TickTable({ seg }) {
       {/* Legenda compatta (Flora, 25/12/2026): tutto su poche righe. */}
       <div style={{ fontSize: 10, lineHeight: 1.35, color: "var(--text-faint)", marginTop: 5, display: "flex", gap: "2px 10px", flexWrap: "wrap" }}>
         <span><FxIcon kind="speed" title="Speed buff" size={10} fallback={<b style={{ color: BLUE }}>⏩</b>} /> dà/riceve speed buff</span>
-        <span><b style={{ color: "var(--gold)" }}>⤴</b> barra a tutti · <b style={{ color: "var(--gold)" }}>➚</b> a uno</span>
+        <span><b style={{ color: "var(--gold)" }}>⤴</b> barra a tutti · <b style={{ color: "var(--gold)" }}>⤴1</b> a uno</span>
         <span><b style={{ color: "#fff" }}>+30</b> barra ricevuta</span>
         <span><b>cd2</b> ricarica</span>
         <span>bordo bianco: turno grazie alla barra</span>
@@ -1324,7 +1325,7 @@ function TickTable({ seg }) {
 // vanno sempre mostrati, quando si attivano e quando si possono attivare).
 // "34,5" e non "34.5".
 const itn = (v) => String(v).replace(".", ",");
-const USED_ICON = { self: "", buff: "⏩", all: "⤴", one: "➚", reset: "⟲", imm: "🛡" };
+const USED_ICON = { self: "", buff: "⏩", all: "⤴", one: "⤴1", reset: "⟲", imm: "🛡" };
 // Specifiche delle skill (Flora, 21/12/2026): sulle carte solo i tasti,
 // i dettagli (quanto, ricarica, condizione) qui sotto la timeline.
 function Specs({ seg }) {
@@ -1338,7 +1339,7 @@ function Specs({ seg }) {
         const bits = [
           sp.buffHas && `§SPD§speed buff alla squadra per ${sp.buffTurns || 2} turn${sp.buffTurns === 1 ? "o" : "i"}${sp.buffCd ? ` · ricarica ${sp.buffCd}` : ""}${sp.buff ? "" : " (spento)"}`,
           sp.atbAllPct != null && `⤴ barra ${pct(sp.atbAllPct)} a tutti${sp.atbAllCd ? ` · ricarica ${sp.atbAllCd}` : ""}${sp.atbAllCond ? " · solo a condizione" : ""}${sp.atbAll != null ? "" : " (spento)"}`,
-          sp.atbOnePct != null && `➚ ${sp.oneExtra ? "turno extra" : `barra ${pct(sp.atbOnePct)}`} a un alleato${sp.oneBuff ? ` + speed buff a lui per ${sp.oneBuff} turni` : ""}${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
+          sp.atbOnePct != null && `⤴1 ${sp.oneExtra ? "turno extra" : `barra ${pct(sp.atbOnePct)}`} a un alleato${sp.oneBuff ? ` + speed buff a lui per ${sp.oneBuff} turni` : ""}${sp.atbOneCd ? ` · ricarica ${sp.atbOneCd}` : ""}${sp.atbOneCond ? " · solo a condizione" : ""}${sp.atbOne != null ? "" : " (spento)"}`,
           u.selfBuff && `§SPD§speed buff a sé${u.selfBuff.cd > 1 ? ` · ricarica ${u.selfBuff.cd}` : " ogni turno"}`,
           sp.allZero && `porta a 0 la barra di tutti, alleati e nemici, e resta stunnato`,
           sp.imm?.who === "one" && `🛡 Immunità a un alleato per ${sp.imm.turns} turn${sp.imm.turns === 1 ? "o" : "i"} · ricarica ${sp.imm.cd}`,
