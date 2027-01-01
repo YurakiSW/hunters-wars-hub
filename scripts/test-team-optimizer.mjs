@@ -112,5 +112,14 @@ ok("tutti obbligatori ma con 2 rune libere: si usa quelle", (await place([V, V, 
 const chill = async (buffs) => (await optimizeTeam({ units: [{ ...wish({ mins: { spd: 120 } }), name: "Chilling", buffs }], owned: [own[0]], acct })).units[0];
 const c0 = await chill(0), c2 = await chill(2);
 ok("Chilling: +19,5 SPD in battaglia per buff, non sulla scheda", Math.abs(c2.combat - c0.combat - 39) < 1e-6 && c2.stats.spd === c0.stats.spd, `${c0.combat} ${c2.combat}`);
+// 6) freccia ↑: prima le stats scritte, poi quella; e col set libero si completano i set da 4
+const plain = await one({ mins: { spd: 120 } }), bonus = await one({ mins: { spd: 120 }, then: { hp: true } }), even = await one({ mins: { spd: 120, hp: 1 } });
+ok("↑ HP: la SPD resta al massimo", bonus.spd >= plain.spd - 3, `${bonus.spd} / ${plain.spd}`);
+ok("↑ HP: non meno HP di prima", bonus.hp >= plain.hp, `${bonus.hp} / ${plain.hp}`);
+ok("HP=1 invece li mette alla pari", even.hp > bonus.hp && even.spd < bonus.spd);
+const capped = await one({ mins: { spd: 150 }, stop: { spd: true }, then: { hp: true } });
+ok("SPD col CAP e ↑ HP: tutto il resto in HP", capped.spd >= 150 && capped.hp > bonus.hp);
+const swift = await one({ setsOpt: ["Swift"], mins: { spd: 120 } });
+ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${plain.spd} / ${swift.spd}`);
 console.log(`ottimizzatore team: ${n - bad} ok, ${bad} errori (massimo esatto ${exact}/${cases})`);
 if (bad) process.exit(1);

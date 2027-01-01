@@ -21,7 +21,7 @@ import { Panel, StatusBadge, UnitStrip, teamTitle, chatText, copyText, teamLink 
 const tabStyle = (on) => ({ flex: 1, padding: "10px 8px", fontSize: 13.5, fontWeight: 800, borderRadius: 9, border: `1px solid ${on ? C.gold : "var(--border)"}`, background: on ? "rgba(211,169,79,.14)" : "transparent", color: on ? C.gold : "var(--text-muted)" });
 const mainsOf = (runes) => Object.fromEntries(runes.filter((r) => r.slot % 2 === 0).map((r) => [r.slot, STAT_CODE_LABEL[r.pri?.[0]] || null]));
 // Cambiare cosa si vuole rende vecchio il risultato; le note no.
-const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.flex, u.main, u.mins, u.stop, u.buffs]), t.turns, t.teamSets]);
+const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.flex, u.main, u.mins, u.stop, u.then, u.buffs]), t.turns, t.teamSets]);
 
 export default function TeamEditor({ initial, user, idx }) {
   const router = useRouter();
@@ -180,7 +180,7 @@ export default function TeamEditor({ initial, user, idx }) {
         <>
           {phone && <UnitStrip units={team.units} sel={sel} onSel={setSel} idx={idx} turns={team.turns} onTurn={onTurn} />}
           <div style={{ fontSize: phone ? 11.5 : 12.5, color: "var(--text-muted)", lineHeight: 1.4 }}>
-            Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo: poi la porta più in alto che può. <b>Vuota</b> = ignorata. <b style={{ color: C.gold }}>CAP</b> = fermati lì, oltre non serve. <b style={{ color: "var(--violet)" }}>1 2 3</b> = ordine dei turni, ritocca per spegnerlo.
+            Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo: la porta più in alto che può. <b>Vuota</b> = ignorata. <b style={{ color: C.gold }}>CAP</b> = oltre non serve. <b style={{ color: "var(--violet)" }}>↑</b> = dopo quelle col numero, alza anche questa. <b style={{ color: "var(--violet)" }}>1 2 3</b> = turni, ritocca per spegnerli.
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
             {team.units.map((u, i) => (phone && i !== sel ? null : <UnitWish key={i} u={u} i={i} team={team} idx={idx} phone={phone} onChange={(x) => pickUnit(i, x)} onLead={() => setLead(i)} onTurn={onTurn} />))}

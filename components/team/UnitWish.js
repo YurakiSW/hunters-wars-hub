@@ -38,11 +38,13 @@ export default function UnitWish({ u, i, team, idx, phone, onChange, onLead, onT
   }
 
   const setMin = (k, raw) => {
-    const mins = { ...u.mins }, stop = { ...u.stop }, b = baseOf(k);
+    const mins = { ...u.mins }, stop = { ...u.stop }, then = { ...u.then }, b = baseOf(k);
+    delete then[k];
     if (raw === "" || !Number.isFinite(Number(raw))) { delete mins[k]; delete stop[k]; }
     else { const v = (b ?? 0) + Number(raw); mins[k] = CAPPED.has(k) ? Math.min(100, v) : v; }
-    onChange({ ...u, mins, stop });
+    onChange({ ...u, mins, stop, then });
   };
+  const later = (k) => { const then = { ...u.then }; if (then[k]) delete then[k]; else then[k] = true; onChange({ ...u, then }); };
   const toggle = (k) => { const stop = { ...u.stop }; if (stop[k]) delete stop[k]; else stop[k] = true; onChange({ ...u, stop }); };
 
   return (
@@ -80,9 +82,9 @@ export default function UnitWish({ u, i, team, idx, phone, onChange, onLead, onT
         {STAT_KEYS.map((k) => {
           const b = baseOf(k), min = u.mins?.[k], off = min == null, stop = !!u.stop?.[k], pct = STAT_PCT[k] ? "%" : "";
           return (
-            <div key={k} title={STAT_LABEL[k]} style={{ display: "grid", gridTemplateColumns: "34px minmax(0, 1fr) 36px", alignItems: "center", gap: 4, height: 39, borderTop: "1px solid rgba(255,255,255,.05)" }}>
+            <div key={k} title={STAT_LABEL[k]} style={{ display: "grid", gridTemplateColumns: `34px minmax(0, 1fr) ${off ? 30 : 36}px`, alignItems: "center", gap: 4, height: 39, borderTop: "1px solid rgba(255,255,255,.05)" }}>
               <span style={{ lineHeight: 1.15 }}>
-                <b style={{ display: "block", fontSize: 11.5, whiteSpace: "nowrap", color: off ? "var(--text-muted)" : "var(--text)" }}>{SHORT[k] || STAT_LABEL[k]}</b>
+                <b style={{ display: "block", fontSize: 11.5, whiteSpace: "nowrap", color: off && !u.then?.[k] ? "var(--text-muted)" : "var(--text)" }}>{SHORT[k] || STAT_LABEL[k]}</b>
                 <span style={{ fontSize: 10, color: "var(--text-faint)" }}>{b != null ? `${b}${pct}` : ""}</span>
               </span>
               <span style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 0 }}>
@@ -90,7 +92,10 @@ export default function UnitWish({ u, i, team, idx, phone, onChange, onLead, onT
                 <input type="number" inputMode="numeric" value={min != null ? min - (b ?? 0) : ""} placeholder="—" onChange={(e) => setMin(k, e.target.value)} aria-label={`${STAT_LABEL[k]} minimo di ${u.name}`}
                   style={{ minWidth: 0, flex: 1, padding: "2px 4px", height: 30, fontSize: 16, color: C.green }} />
               </span>
-              {off ? <span /> : (
+              {off ? (
+                <button onClick={() => later(k)} aria-pressed={!!u.then?.[k]} aria-label={`Alza anche ${STAT_LABEL[k]}`} title={u.then?.[k] ? "Prima le stats col numero, poi alza anche questa" : "Premi per alzare anche questa, dopo le stats col numero"}
+                  style={{ width: 30, height: 28, borderRadius: 7, fontSize: 15, fontWeight: 900, lineHeight: 1, border: `1px solid ${u.then?.[k] ? "var(--violet)" : "var(--border)"}`, background: u.then?.[k] ? "var(--violet)" : "transparent", color: u.then?.[k] ? "#fff" : "var(--text-faint)", padding: 0 }}>↑</button>
+              ) : (
                 <span style={{ textAlign: "center", lineHeight: 1 }}>
                   <span style={{ display: "block", fontSize: 9.5, color: "var(--text-muted)", marginBottom: 2, whiteSpace: "nowrap" }}>{fmt(k, min)}</span>
                   <button onClick={() => toggle(k)} aria-pressed={stop} title={stop ? "Cappata a questo valore: le rune vanno sulle altre" : "Premi se oltre questo valore non serve"}

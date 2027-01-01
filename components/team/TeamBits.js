@@ -2,7 +2,7 @@
 // Pezzi comuni di "I miei team": riquadro del team, stato, testo per la chat.
 import { GameMonster, SetChip, C } from "../deck/GameBits";
 import { STAT_KEYS, STAT_LABEL, STAT_PCT } from "../../lib/presetReq";
-import { teamTitle, toDeck, KIND_LABEL } from "../../lib/teamModel";
+import { teamTitle, toDeck, thenText, KIND_LABEL } from "../../lib/teamModel";
 import { formatTeamForChat } from "../../lib/textUtils";
 
 export const fmt = (k, v) => (v == null ? "—" : `${Math.round(v).toLocaleString("it-IT")}${STAT_PCT[k] ? "%" : ""}`);
@@ -12,7 +12,7 @@ export const teamLink = (id) => `${window.location.origin}/miei-team/${id}`;
 // Testo pronto per WhatsApp, con il link in fondo.
 export function chatText(team) {
   const deck = toDeck(team);
-  deck.units.forEach((u, i) => { const m = minsText(team.units[i]); if (m) u.notes = [`Minimi: ${m}`]; });
+  deck.units.forEach((u, i) => { const m = minsText(team.units[i]); const t = thenText(team.units[i]); if (m || t) u.notes = [[m && `Minimi: ${m}.`, t].filter(Boolean).join(" ")]; });
   return `${team.kind === "def" ? "🛡 *Difesa*\n" : ""}${formatTeamForChat(deck)}${deck.strategy ? `\n\n${deck.strategy}` : ""}\n\n${teamLink(team.id)}`;
 }
 export async function copyText(text) {
