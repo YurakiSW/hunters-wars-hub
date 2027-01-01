@@ -7,6 +7,7 @@ import { RuneCard } from "../deck/JsonOptimizer";
 import { STAT_CODE_LABEL, STAT_KEYS, STAT_LABEL } from "../../lib/presetReq";
 import { whoHas, hasSets } from "../../lib/teamOptimizer";
 import { orderOf } from "../../lib/teamModel";
+import { critBonus } from "../../lib/teamTurns";
 import { fxTotals, fxName, fxShort, fxText, autoFx, mainAuto, ART_MAIN_NAME, SIDES } from "../../lib/artifacts";
 import { fmt, UnitStrip } from "./TeamBits";
 
@@ -37,8 +38,22 @@ function ArtCard({ a, label, fx, idx }) {
   );
 }
 
+// CRI Rate vero quando attacca, coi buff e le sue passive.
+function CritLine({ u, bonus, units }) {
+  if (!bonus.pct) return null;
+  const why = [bonus.buff && `buff di ${units[bonus.from].name} +${bonus.buff}%`, bonus.own && `sua skill +${bonus.own}%`].filter(Boolean).join(", ");
+  return <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>CRI Rate quando attacca: <b style={{ color: C.green }}>{Math.min(100, u.stats.critRate + bonus.pct)}%</b> ({why})</div>;
+}
+// Chi può infilarsi fra i nostri turni: stessa simulazione dello Speed Tuner.
+function TurnLine({ turns, order, units }) {
+  const top = units[order[0]], cut = turns.cuts.filter((c) => c.from < top.combat - 1.5);
+  if (!cut.length) return <div style={{ fontSize: 12.5, color: "var(--text)", marginTop: 4 }}>Turni attaccati ✓ Un nemico più lento di {top.name} ({spd(top.combat)}) non si infila in mezzo.</div>;
+  return cut.map((c) => <div key={c.i} style={{ fontSize: 12.5, color: C.yellow, marginTop: 4 }}>Prima di {units[c.i].name} può infilarsi un nemico da {c.from} SPD in su.</div>);
+}
+
 const spd = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
-export default function TeamResultView({ team, units, profiles, idx, orderOk, phone, sel, onSel }) {
+export default function TeamResultView({ team, units, profiles, idx, turns, order, phone, sel, onSel }) {
+  const orderOk = !turns || turns.ok;
   const [open, setOpen] = useState({});
   // Manca SPD perché chi gioca prima è al suo massimo e fa da tetto: detto chiaro.
   const brake = (u) => {
@@ -64,6 +79,7 @@ export default function TeamResultView({ team, units, profiles, idx, orderOk, ph
             {u.name}: {u.short.map((s) => `${STAT_LABEL[s.k]} ${fmt(s.k, s.v)}, mancano ${fmt(s.k, s.min - s.v)}`).join(" · ")}{brake(u)}
           </div>
         ))}
+        {turns?.ok && <TurnLine turns={turns} order={order} units={units} />}
         {team3.map((x, i) => <div key={i} style={{ fontSize: 12.5, color: x.i < 0 ? "#ffb3b5" : "var(--text)", marginTop: 4 }}>{x.set} su chiunque: {x.i < 0 ? "manca, ricalcola" : <>ce l'ha <b>{units[x.i].name}</b>{gave.some((g) => g.set === x.set && g.i === x.i) ? `, il team rende di più che su ${units[gave.find((g) => g.set === x.set && g.i === x.i).from].name}` : ""}</>}</div>)}
         {other.map((u) => <div key={u.name} style={{ fontSize: 12.5, color: C.yellow, marginTop: 4 }}>{u.name}: {team.units[units.indexOf(u)].flex ? `con ${team.units[units.indexOf(u)].setsOpt.join(" + ")} non arrivavi alle stats, ho usato altri set.` : "hai cambiato i set, ricalcola."}</div>)}
         <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6 }}>{move || moveArt ? `Da spostare in gioco: ${[move && `${move} rune`, moveArt && `${moveArt} artefatt${moveArt > 1 ? "i" : "o"}`].filter(Boolean).join(" e ")}${move && move < 18 ? `, ${18 - move} rune già al loro posto` : ""}.` : `Hai già addosso tutt${units[0].arts ? "o" : "e le rune giuste"}.`}</div>
@@ -98,6 +114,7 @@ export default function TeamResultView({ team, units, profiles, idx, orderOk, ph
               <StatPanel reqUnit={reqUnit} base={u.base} values={u.stats} plainColor="var(--text)" compact />
               <RuneHex size={118} runes={u.runes.map((r) => ({ slot: r.slot, set: r.set, main: [2, 4, 6].includes(r.slot) ? STAT_CODE_LABEL[r.pri?.[0]] : null }))} />
             </div>
+            {(w.mins.critRate || w.mins.critDmg || w.then?.critRate) && <CritLine u={u} bonus={critBonus(i, { profiles, ord: order, eff: u.arts ? fxTotals([207], u.arts)[0][1] : 0 })} units={units} />}
             {u.arts && <ArtTotals mine={mine} fx={fx} arts={u.arts} />}
             <button onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 12.5, padding: "8px 0 0" }}>
               {open[i] ? "▾ Nascondi" : `▸ Vedi ${u.arts ? "rune e artefatti" : "le 6 rune"}${mv ? ` (${mv} da spostare)` : " (già addosso)"}`}

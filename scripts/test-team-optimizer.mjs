@@ -75,7 +75,7 @@ const team = [wish({ setsOpt: ["Violent"], mins: { spd: 180 } }), wish({ mins: {
 const a = await optimizeTeam({ units: team, owned: own, acct, order: [0, 1, 2] });
 ok("18 rune diverse", new Set(ids(a)).size === 18);
 ok("minimi raggiunti", a.units.every((u) => !u.short.length));
-ok("turni in ordine", a.orderOk && a.units[0].combat > a.units[1].combat && a.units[1].combat > a.units[2].combat);
+ok("turni in ordine", a.turns.ok && a.units[0].combat > a.units[1].combat && a.units[1].combat > a.units[2].combat);
 ok("set richiesto", a.units[0].sets.includes("Violent"));
 const b = await optimizeTeam({ units: team, owned: own, acct, order: [0, 1, 2], banned: new Set(ids(a)) });
 ok("rune escluse mai usate", b.status === "ok" && !ids(b).some((x) => ids(a).includes(x)));
@@ -89,7 +89,7 @@ ok("mostro che non hai", miss.status === "missing" && miss.missing.length === 1)
 ok("set che non stanno in 6 rune", (await optimizeTeam({ units: [wish({ setsOpt: ["Violent", "Swift"] })], owned: [own[0]], acct })).tooMany === true);
 // 3) set su chiunque, "o altro", turni
 const shield = await optimizeTeam({ units: team, owned: own, acct, order: [0, 1, 2], teamSets: ["Shield"] });
-ok("Shield su chiunque: c'è, minimi e turni rispettati", shield.status === "ok" && whoHas(["Shield"], shield.units)[0].i >= 0 && shield.orderOk && shield.units.every((u) => !u.short.length) && shield.units[0].sets.includes("Violent"));
+ok("Shield su chiunque: c'è, minimi e turni rispettati", shield.status === "ok" && whoHas(["Shield"], shield.units)[0].i >= 0 && (!shield.turns || shield.turns.ok) && shield.units.every((u) => !u.short.length) && shield.units[0].sets.includes("Violent"));
 const fullUp = [wish({ setsOpt: ["Violent", "Will"] }), wish({ setsOpt: ["Violent", "Will"] }), wish({ setsOpt: ["Swift", "Will"] })];
 ok("nessun posto per il set: lo dice", (await optimizeTeam({ units: fullUp, owned: own, acct, teamSets: ["Shield"] })).status === "nospace");
 ok("lo porta già uno: basta quello", (await optimizeTeam({ units: fullUp, owned: own, acct, teamSets: ["Will"] })).status === "ok");
@@ -122,6 +122,27 @@ const capped = await one({ mins: { spd: 150 }, stop: { spd: true }, then: { hp: 
 ok("SPD col CAP e ↑ HP: tutto il resto in HP", capped.spd >= 150 && capped.hp > bonus.hp);
 const swift = await one({ setsOpt: ["Swift"], mins: { spd: 120 } });
 ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${plain.spd} / ${swift.spd}`);
+// turni e buff: chi non ha la SPD scritta gioca attaccato, con barra e speed buff ne serve meno; CRI Rate coi buff
+{
+  const { makeTurns, critBonus } = await L("teamTurns"), { tunerShape } = await L("speedTunerUnit"), { readProfile } = await L("artProfile");
+  const U = [wish({ name: "A" }), wish({ name: "B" }), wish({ name: "C" })], bases = [100, 100, 100];
+  const boost = tunerShape({ name: "A", com2usId: 1, baseSpeed: 100, spdBuff: true, spdBuffCd: 4, atbBoost: 30, atbBoostCd: 4, supSk: { buff: 3, all: 3 } });
+  const plain = makeTurns({ units: U, ord: [0, 1, 2], bases }), help = makeTurns({ units: U, shapes: [boost], ord: [0, 1, 2], bases }), up = makeTurns({ units: U, shapes: [boost], ord: [0, 1, 2], bases, effs: [0, 40, 0] });
+  const n = (t) => t.window(1, [300, null, null]);
+  ok("senza aiuti serve la SPD del primo", n(plain).near > 298 && n(plain).hi < 300.1, JSON.stringify(n(plain)));
+  ok("con barra e speed buff ne serve molta meno", n(help).near < 240 && n(help).near > 150, n(help).near);
+  ok("SPD UP Effect: ancora meno", n(up).near < n(help).near, `${n(up).near} ${n(help).near}`);
+  ok("attaccati: nessuno si infila", help.report([300, n(help).near + 1, n(help).near + 0.5]).cuts.length === 0 || help.report([300, n(help).near + 1, n(help).near + 0.5]).cuts[0].i === 2);
+  ok("staccati: dice da che SPD lo tagliano", (() => { const r = help.report([300, 180, 170]); return r.ok && r.cuts.length === 2 && r.cuts[0].from < 300 && r.cuts[0].from > 200; })(), JSON.stringify(help.report([300, 180, 170])));
+  ok("ordine sbagliato visto", !plain.report([200, 250, 150]).ok);
+  const t = await optimizeTeam({ units: [wish({ name: "A", mins: { spd: 190 } }), wish({ name: "B", mins: { atk: 1200 } }), wish({ name: "C", mins: { hp: 15000 } })], owned: own, acct, shapes: [boost], order: [0, 1, 2] });
+  const far = await optimizeTeam({ units: [wish({ name: "A", mins: { spd: 190 } }), wish({ name: "B", mins: { atk: 1200, spd: 1 }, stop: { spd: true } }), wish({ name: "C", mins: { hp: 15000 } })], owned: own, acct, shapes: [boost], order: [0, 1, 2] });
+  ok("SPD vuota: più vicino che con la SPD lasciata stare", t.turns.ok && t.units[1].combat > far.units[1].combat, `${t.units.map((u) => Math.round(u.combat))} / ${far.units.map((u) => Math.round(u.combat))}`);
+  const P = [readProfile("1;SC;;52AS|xg1|"), readProfile("1;;;37A|64Ax|84A"), readProfile("1;;;40A|60A|90Ax;30")];
+  ok("CRI Rate: +30 dal buff di chi gioca prima", critBonus(1, { profiles: P, ord: [0, 1, 2] }).pct === 30 && critBonus(1, { profiles: P, ord: [1, 0, 2] }).pct === 0);
+  ok("CRI Rate: buff più bonus della sua skill, e CRIT Rate UP", critBonus(2, { profiles: P, ord: [0, 1, 2] }).pct === 60 && critBonus(1, { profiles: P, ord: [0, 1, 2], eff: 20 }).pct === 36);
+}
+
 // artefatti: elemento e tipo giusti, mai lo stesso su due, bloccati fuori, scelta a logica e scelta scritta
 {
   const { autoFx, mainAuto, pickArtifacts, MAX_FX } = await L("artifacts"), { readProfile, artProfile } = await L("artProfile");

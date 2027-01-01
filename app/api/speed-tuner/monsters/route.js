@@ -26,6 +26,12 @@ async function fxIcons() {
 export async function GET(request) {
   // Pubblico (Speed Tuner aperto a tutti): sono solo dati di gioco da SWARFARM.
   const synced = await getSyncedMonsters();
+  // ?ids=1,2,3 -> solo quei mostri ("I miei team": bastano i 3 del team).
+  const ids = new URL(request.url).searchParams.get("ids");
+  if (ids) {
+    const want = new Set(ids.split(",").slice(0, 12).map(Number));
+    return NextResponse.json({ monsters: synced.filter((m) => want.has(m.com2usId)).map(tunerShape) }, { headers: { "Cache-Control": "public, max-age=300" } });
+  }
   // ?selfspeed=1 -> elenco dei mostri la cui speed cambia da sola in battaglia,
   // con la frase della skill (per decidere le regole del tool).
   // ?supports=1 -> tutti i mostri che il tool tratta come supporti (speed buff,

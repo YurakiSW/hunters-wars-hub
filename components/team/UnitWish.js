@@ -11,11 +11,12 @@ import { newUnit, CAPPED, countsBuffs, buffsOf, maxBuffs, headSpd } from "../../
 import { normalizeMonsterName } from "../../lib/textUtils";
 import { fmt, Panel, TurnPicks } from "./TeamBits";
 import ArtWish from "./ArtWish";
+import { critBonus } from "../../lib/teamTurns";
 
 const SHORT = { critRate: "CRI R", critDmg: "CRI D", resistance: "RES", accuracy: "ACC" };
 const small = { background: "none", border: "1px solid var(--border)", color: "var(--text-muted)", borderRadius: 8, minWidth: 34, height: 32, fontSize: 14, padding: "0 8px" };
 
-export default function UnitWish({ u, i, team, idx, phone, profiles, onChange, onLead, onTurn }) {
+export default function UnitWish({ u, i, team, idx, phone, profiles, order, onChange, onLead, onTurn }) {
   const [typing, setTyping] = useState("");
   const base = monsterOf(idx, u.name)?.maxStats || {};
   const baseOf = (k) => base[k] ?? DEFAULT_BASE[k] ?? null;
@@ -45,6 +46,10 @@ export default function UnitWish({ u, i, team, idx, phone, profiles, onChange, o
     else { const v = (b ?? 0) + Number(raw); mins[k] = CAPPED.has(k) ? Math.min(100, v) : v; }
     onChange({ ...u, mins, stop, then });
   };
+  // CRI Rate che prende in battaglia da buff e passive: sulla scheda ne basta meno.
+  const crit = critBonus(i, { profiles, ord: order }), critWho = [crit.buff && (crit.from === i ? "il suo buff" : `il buff di ${team.units[crit.from].name}`), crit.own && "la sua skill"].filter(Boolean).join(" e ");
+  // Bonus di una skill che non è quella che picchia di più: si dice, non si conta.
+  const skills = profiles[i]?.skills || [], hard = Math.max(0, ...skills.map((s) => s.pow)), critSkills = skills.map((s, n) => [n + 1, s.crit, s.pow]).filter(([, c, pow]) => c && pow < hard);
   const later = (k) => { const then = { ...u.then }; if (then[k]) delete then[k]; else then[k] = true; onChange({ ...u, then }); };
   const toggle = (k) => { const stop = { ...u.stop }; if (stop[k]) delete stop[k]; else stop[k] = true; onChange({ ...u, stop }); };
 
@@ -90,7 +95,7 @@ export default function UnitWish({ u, i, team, idx, phone, profiles, onChange, o
               </span>
               <span style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 0 }}>
                 <b style={{ color: off ? "var(--text-faint)" : C.green, fontSize: 13 }}>+</b>
-                <input type="number" inputMode="numeric" value={min != null ? min - (b ?? 0) : ""} placeholder="—" onChange={(e) => setMin(k, e.target.value)} aria-label={`${STAT_LABEL[k]} minimo di ${u.name}`}
+                <input type="number" inputMode="numeric" value={min != null ? min - (b ?? 0) : ""} placeholder={k === "spd" && order && !u.then?.spd ? "auto" : "—"} onChange={(e) => setMin(k, e.target.value)} aria-label={`${STAT_LABEL[k]} minimo di ${u.name}`}
                   style={{ minWidth: 0, flex: 1, padding: "2px 4px", height: 30, fontSize: 16, color: C.green }} />
               </span>
               {off ? (
@@ -107,6 +112,9 @@ export default function UnitWish({ u, i, team, idx, phone, profiles, onChange, o
           );
         })}
       </div>
+      {crit.pct > 0 && <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>CRI Rate: con {critWho} ha <b style={{ color: C.green }}>+{crit.pct}%</b>, sulla scheda basta <b style={{ color: "var(--text)" }}>{100 - crit.pct}%</b> (+{Math.max(0, 100 - crit.pct - (baseOf("critRate") || 15))}).</div>}
+      {critSkills.length > 0 && <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>Solo con la {critSkills.map(([n, c]) => `S${n} altri +${c}% CRI Rate`).join(", con la ")}.</div>}
+      {profiles[i]?.critMaybe && <div style={{ fontSize: 11.5, color: "var(--text-faint)", marginTop: 4 }}>Ha una skill che alza il CRI Rate solo in certi casi: non la conto.</div>}
       <ArtWish u={u} i={i} profiles={profiles} onChange={onChange} />
       {countsBuffs(u.name) && (
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 12, color: "var(--text-muted)" }} title="La sua passiva: più SPD per ogni buff. Conta per l'ordine dei turni.">

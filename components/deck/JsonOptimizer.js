@@ -103,9 +103,8 @@ export function AccountPanel({ acct, meta, onSaved }) {
             Se usi SWEX sul PC, scarica il <b>tuo</b> plugin e mettilo nella cartella <b>plugins</b> di SWEX, poi riavvia SWEX. Da lì, ogni volta che entri nel gioco con SWEX acceso, mostri, rune e artefatti qui si aggiornano da soli.
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
               <a className="btn btn-gold" href="/api/account-json/plugin" download="HuntersWarsAccount.js" style={{ textDecoration: "none" }}>⬇ Scarica il mio plugin SWEX</a>
-              <button className="btn btn-ghost" onClick={async () => { if (!confirm("Creare una chiave nuova? Il plugin già installato smette di funzionare finché non scarichi e metti quello nuovo.")) return; await fetch("/api/account-json/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ renew: true }) }); alert("Chiave cambiata: riscarica il plugin."); }}>Cambia chiave</button>
             </div>
-            <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>Il plugin manda solo mostri, rune e artefatti, nient'altro del profilo. Se l'hai scaricato prima dell'1/1/2027 riscaricalo: quello vecchio non manda gli artefatti. Dentro c'è una chiave personale: non passarlo ad altri.</div>
+            <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>Il plugin manda solo mostri, rune e artefatti, nient'altro del profilo. Se l'hai scaricato prima dell'1/1/2027 riscaricalo: quello vecchio non manda gli artefatti. Il file è solo tuo: non passarlo ad altri.</div>
           </div>
         )}
       </div>

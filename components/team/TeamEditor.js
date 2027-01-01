@@ -8,7 +8,7 @@ import { getTwinPairs } from "../MonsterCrest";
 import { AccountPanel, useAccount } from "../deck/JsonOptimizer";
 import { deckSpeedContext, comIdsOf, monsterOf, C } from "../deck/GameBits";
 import { normalizeMonsterName } from "../../lib/textUtils";
-import { optimizeTeam, readSaved, ownedUnit, orderOk } from "../../lib/teamOptimizer";
+import { optimizeTeam, readSaved, ownedUnit, turnsOf } from "../../lib/teamOptimizer";
 import { profileOf, autoFx, mainAuto, ART_MAIN_NAME } from "../../lib/artifacts";
 import { orderOf, setTurn } from "../../lib/teamModel";
 import { SetIcon } from "../deck/GameBits";
@@ -71,6 +71,16 @@ export default function TeamEditor({ initial, user, idx }) {
   // Carta di ogni mostro (tipo, skill, buff che dà): da qui gli artefatti scelti a logica.
   const profiles = useMemo(() => team.units.map((w, i) => { const m = idx && w.name ? monsterOf(idx, w.name) : null, u = owned?.[i]; return m ? profileOf(u?.mid ?? m.com2usId, !u || u.mid === m.com2usId ? m.arts : null, u, acct) : null; }), [owned, acct, idx, team.units]);
 
+  // Effetti sui turni dei 3 mostri (speed buff, barre, passive): gli stessi dati dello Speed Tuner.
+  const [tuner, setTuner] = useState({}); // id di gioco -> dati
+  const comIds = team.units.map((w) => (idx && w.name ? monsterOf(idx, w.name)?.com2usId : null));
+  const askIds = comIds.filter((id) => id && !(id in tuner)).join();
+  useEffect(() => {
+    if (!askIds) return;
+    fetch(`/api/speed-tuner/monsters?ids=${askIds}`).then((r) => r.json()).then((d) => setTuner((t) => ({ ...t, ...Object.fromEntries(askIds.split(",").map((id) => [id, null])), ...Object.fromEntries((d.monsters || []).map((m) => [m.c, m])) }))).catch(() => {});
+  }, [askIds]);
+  const shapes = comIds.map((id) => tuner[id] || null);
+
   // Rune e artefatti da non toccare: le difese che ho in gioco e gli altri miei team già runati.
   // In difesa si parte con le altre difese escluse, in attacco con niente (le rune dei
   // team d'attacco salvati in gioco si possono ripetere).
@@ -114,7 +124,7 @@ export default function TeamEditor({ initial, user, idx }) {
     await new Promise((r) => setTimeout(r, 40));
     try {
       const off = sources.filter((s) => s.on), banned = new Set(off.flatMap((s) => s.ids)), bannedArts = new Set(off.flatMap((s) => s.arts));
-      const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, profiles, bannedArts, teamSets: team.teamSets, pause });
+      const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, profiles, shapes, bannedArts, teamSets: team.teamSets, pause });
       setFound({ ...out, wish });
       if (out.status === "ok") {
         const result = { at: Date.now(), runes: out.units.map((u) => u.runes.map((r) => r.id)), arts: acct.arts ? out.units.map((u) => u.arts.map((a) => a?.id ?? null)) : null, units: out.units.map((u, i) => ({ sets: u.sets, main: mainsOf(u.runes), stats: u.stats, combat: u.combat, art: u.arts ? { ...artOf(u.arts), want: mainAuto(autoFx(team.units[i], i, profiles)) } : null })) };
@@ -155,7 +165,7 @@ export default function TeamEditor({ initial, user, idx }) {
   const missing = owned ? team.units.filter((u, i) => u.name && !owned[i]).map((u) => u.name) : [];
   // JSON caricato prima che il sito leggesse gli artefatti, o mostro uscito dopo l'ultima sincronizzazione.
   const noArts = !!acct && !acct.arts, noStyle = acct?.arts && owned ? team.units.filter((u, i) => owned[i] && !profiles[i]?.style).map((u) => u.name) : [];
-  const ready = full && acct && owned && !missing.length;
+  const ready = full && acct && owned && !missing.length && !askIds;
   const actions = (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       <button className="btn btn-gold" onClick={optimize} disabled={!ready || !!busy} style={{ flex: "1 1 170px", fontSize: 14, padding: phone ? "11px 8px" : "12px 14px" }}>{busy ? `Cerco… ${busy.pct}%` : view ? "⚡ Ricalcola" : phone ? "⚡ Ottimizza" : "⚡ Ottimizza con le mie rune"}</button>
@@ -187,10 +197,10 @@ export default function TeamEditor({ initial, user, idx }) {
         <>
           {phone && <UnitStrip units={team.units} sel={sel} onSel={setSel} idx={idx} turns={team.turns} onTurn={onTurn} />}
           <div style={{ fontSize: phone ? 11.5 : 12.5, color: "var(--text-muted)", lineHeight: 1.4 }}>
-            Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo: la porta più in alto che può. <b>Vuota</b> = ignorata. <b style={{ color: C.gold }}>CAP</b> = oltre non serve. <b style={{ color: "var(--violet)" }}>↑</b> = dopo quelle col numero, alza anche questa. <b style={{ color: "var(--violet)" }}>1 2 3</b> = turni, ritocca per spegnerli.
+            Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo: la porta più in alto che può. <b>Vuota</b> = ignorata{team.turns ? " (SPD vuota = gioca attaccato a quello prima)" : ""}. <b style={{ color: C.gold }}>CAP</b> = oltre non serve. <b style={{ color: "var(--violet)" }}>↑</b> = dopo quelle col numero, alza anche questa. <b style={{ color: "var(--violet)" }}>1 2 3</b> = turni, ritocca per spegnerli.
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
-            {team.units.map((u, i) => (phone && i !== sel ? null : <UnitWish key={i} u={u} i={i} team={team} idx={idx} phone={phone} profiles={profiles} onChange={(x) => pickUnit(i, x)} onLead={() => setLead(i)} onTurn={onTurn} />))}
+            {team.units.map((u, i) => (phone && i !== sel ? null : <UnitWish key={i} u={u} i={i} team={team} idx={idx} phone={phone} profiles={profiles} order={order} onChange={(x) => pickUnit(i, x)} onLead={() => setLead(i)} onTurn={onTurn} />))}
           </div>
           <Panel style={{ padding: 10 }}>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}><b style={{ color: C.gold }}>Set su chiunque</b> (basta che uno ce l'abbia)</div>
@@ -244,7 +254,7 @@ export default function TeamEditor({ initial, user, idx }) {
             <Panel><b style={{ color: C.red }}>{found.tooMany ? `I set di ${found.name} chiedono più di 6 rune.` : found.name ? `Non hai abbastanza rune${found.sets.length ? ` ${found.sets.join(" + ")}` : ""} libere per ${found.name}.` : "Con le rune libere non esce un team completo."}</b>
               <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4 }}>Cambia set o main stat, o sblocca qualche runa da "Rune da non toccare".</div></Panel>
           )}
-          {!busy && view && <TeamResultView team={team} units={view} profiles={profiles} idx={idx} orderOk={orderOk(order, view)} phone={phone} sel={sel} onSel={setSel} />}
+          {!busy && view && <TeamResultView team={team} units={view} profiles={profiles} idx={idx} turns={turnsOf({ units: team.units, owned, view, order, shapes, profiles })} order={order} phone={phone} sel={sel} onSel={setSel} />}
           {!busy && !view && !["norunes", "nospace"].includes(found?.status) && (
             loaded && !acct ? <NoAccount onSaved={(c, m) => { setAcct(c); setMeta(m); }} />
               : <Panel><div style={{ fontSize: 13, color: "var(--text-muted)" }}>{team.result ? "Le rune o i requisiti sono cambiati dall'ultima volta: ricalcola." : !full ? "Scegli prima i 3 mostri in \"Cosa voglio\"." : missing.length ? `${missing.join(", ")} non è nel JSON che hai caricato il ${acctDate}: aggiornalo qui sotto.` : "Premi Ottimizza: sceglie rune e artefatti migliori per ogni mostro fra tutti i tuoi."}</div></Panel>
