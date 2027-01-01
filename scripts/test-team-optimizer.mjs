@@ -179,5 +179,19 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   ok("farming: account salvato prima = da aggiornare", farmGear({ units: [], runes: {} }) === null);
 }
 
+// grind: solo sulle stats che servono, mai sotto quello che c'è, e il calcolo non peggiora
+{
+  const { ground, grindCodes, toGrind } = await L("grinds"), { readSaved } = await L("teamOptimizer");
+  const r = { cls: 6, sec: [[8, 20, 0, 3], [2, 12, 0, 0], [4, 10, 0, 10], [9, 6, 0, 0]] };
+  const g = ground(r, grindCodes(wish({ mins: { spd: 200, atk: 1500 } }), false));
+  ok("grind: SPD sì, HP e CRI no, chi è già al massimo resta", JSON.stringify(g.sec) === JSON.stringify([[8, 20, 0, 5, 3], [2, 12, 0, 0], [4, 10, 0, 10], [9, 6, 0, 0]]) && toGrind(g) === 1, JSON.stringify(g.sec));
+  ok("grind: rune antiche più alte", ground({ ...r, cls: 16 }, new Set([8])).sec[0][3] === 6);
+  ok("grind: SPD vuota ma attaccato nei turni = conta", grindCodes(wish({ mins: { atk: 1500 } }), true).has(8) && !grindCodes(wish({ mins: { atk: 1500 } }), false).has(8));
+  const U = [wish({ mins: { spd: 120 } })], base = await optimizeTeam({ units: U, owned: [own[0]], acct }), more = await optimizeTeam({ units: U, owned: [own[0]], acct, grind: true });
+  ok("grind: SPD più alta che senza", more.units[0].stats.spd > base.units[0].stats.spd, `${more.units[0].stats.spd} / ${base.units[0].stats.spd}`);
+  const back = readSaved({ units: U, owned: [own[0]], acct, runeIds: more.units.map((u) => u.runes.map((x) => x.id)), grind: true });
+  ok("grind: riaperto, stesse stats", back[0].stats.spd === more.units[0].stats.spd);
+}
+
 console.log(`ottimizzatore team: ${n - bad} ok, ${bad} errori (massimo esatto ${exact}/${cases})`);
 if (bad) process.exit(1);

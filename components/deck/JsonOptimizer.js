@@ -5,37 +5,18 @@
 // aggiorna. Con il plugin personale di SWEX si aggiorna da solo a ogni login
 // (Flora, 29/12/2026).
 import { useEffect, useRef, useState } from "react";
-import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, SetIcon, comIdsOf, C, deckSpeedContext } from "./GameBits";
+import { GameMonster, GamePanel, SetChip, StatPanel, comIdsOf, C, deckSpeedContext } from "./GameBits";
+import GearView from "./GearView";
 import { getTwinPairs } from "../MonsterCrest";
 import { TeamResult, STATUS_COLOR } from "./BuildChecker";
-import { compactAccount, optimizeDeck, statLine } from "../../lib/runeOptimizer";
-import { evaluateTeam, STAT_CODE_LABEL, STATUS_LABEL } from "../../lib/presetReq";
+import { compactAccount, optimizeDeck } from "../../lib/runeOptimizer";
+import { evaluateTeam, STATUS_LABEL } from "../../lib/presetReq";
 import { normalizeMonsterName } from "../../lib/textUtils";
 
 const KEY = "hwh_account_v1";
 
 function loadAccount() {
   try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
-}
-
-export function RuneCard({ r, idx }) {
-  const main = statLine(r.pri), pre = statLine(r.pre);
-  const owner = r.onMid != null ? idx?.byComId?.get(r.onMid)?.name : null;
-  const f = (s) => `${s.label} +${s.value}${s.pct ? "%" : ""}`;
-  return (
-    <div style={{ background: "rgba(0,0,0,.25)", border: "1px solid rgba(211,169,79,.35)", borderRadius: 8, padding: "6px 8px", fontSize: 11.5, minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 3 }}>
-        <SetIcon name={r.set} size={16} />
-        <b style={{ fontSize: 12 }}>{r.set} ({r.slot})</b>
-        <span style={{ color: "var(--text-faint)" }}>+{r.up}</span>
-        {r.usedElsewhere && <span title="Questa runa è usata anche in altri team salvati o in difesa: se la potenzi o la cambi, cambia anche lì." style={{ marginLeft: "auto", fontSize: 10, color: C.yellow, border: `1px solid ${C.yellow}`, borderRadius: 4, padding: "0 4px" }}>usata altrove</span>}
-      </div>
-      {main && <div style={{ fontWeight: 800, color: C.gold }}>{f(main)}</div>}
-      {pre && <div style={{ color: "#cdb6ff" }}>{f(pre)}</div>}
-      {(r.sec || []).map((e, i) => { const s = statLine(e); return s && <div key={i} style={{ color: "var(--text-muted)" }}>{f(s)}{s.grind ? <span style={{ color: C.yellow }}> (macina {s.grind})</span> : null}{s.gem ? <span style={{ color: "#cdb6ff" }}> (gemma)</span> : null}</div>; })}
-      <div style={{ color: "var(--text-faint)", marginTop: 3, fontSize: 10.5 }}>{r.already ? "Già su questo mostro" : owner ? `Ora su: ${owner}` : "Nell'inventario"}</div>
-    </div>
-  );
 }
 
 // Caricamento dell'account (file o plugin SWEX). Usato sia nella pagina ATK
@@ -119,7 +100,6 @@ export default function JsonOptimizer({ deck, idx }) {
   // Le rune delle difese non contano: i team d'attacco salvati usano qualsiasi
   // runa, basta che non stia su due mostri dello stesso team (Flora, 29/12/2026).
   const [res, setRes] = useState(null);
-  const [open, setOpen] = useState({});
   const [showPanel, setShowPanel] = useState(false);
   // si calcola da solo appena c'è l'account (niente tasto da premere)
   useEffect(() => { if (acct && deck.req && idx) run(); }, [acct, idx, deck.id]);
@@ -210,17 +190,7 @@ export default function JsonOptimizer({ deck, idx }) {
                   </div>
                   <SetChip sets={u.sets} size={18} />
                 </div>
-                <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
-                  <StatPanel reqUnit={ru} base={u.base} values={u.stats} />
-                  <RuneHex size={160} runes={u.runes.map((r) => ({ slot: r.slot, set: r.set, main: [2, 4, 6].includes(r.slot) ? STAT_CODE_LABEL[r.pri?.[0]] : null }))} />
-
-                </div>
-                <button onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 12, padding: "8px 0 0", cursor: "pointer" }}>{open[i] ? "▾ Nascondi le rune" : "▸ Vedi le 6 rune (stat, macine, dove sono ora)"}</button>
-                {open[i] && (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 6, marginTop: 6 }}>
-                    {u.runes.map((r) => <RuneCard key={r.id} r={r} idx={idx} />)}
-                  </div>
-                )}
+                <GearView key={u.runes.map((r) => r.id).join()} u={u} idx={idx} size={160} gap={12} stats={<StatPanel reqUnit={ru} base={u.base} values={u.stats} totals={["spd"]} />} />
               </GamePanel>
             );
           })}

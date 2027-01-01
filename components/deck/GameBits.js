@@ -108,12 +108,13 @@ export function RuneHex({ runes = [], size = 150, onSlot, selected }) {
         const main = r.main ? MAIN_SHORT[r.main] || r.main : null;
         const isSel = selected === slot;
         return (
-          <div key={slot} onClick={onSlot ? () => onSlot(slot) : undefined} style={{ position: "absolute", left: x, top: y, width: w, height: h, cursor: onSlot ? "pointer" : "default" }} title={`Slot ${slot}${r.set ? ` · ${r.set}` : ""}${r.main ? ` · ${r.main}` : ""}`}>
+          <div key={slot} {...(onSlot ? { role: "button", tabIndex: 0, "aria-pressed": isSel, "aria-label": `Runa ${slot}`, onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSlot(slot); } } } : {})} onClick={onSlot ? () => onSlot(slot) : undefined} style={{ position: "absolute", left: x, top: y, width: w, height: h, cursor: onSlot ? "pointer" : "default" }} title={`Slot ${slot}${r.set ? ` · ${r.set}` : ""}${r.main ? ` · ${r.main}` : ""}`}>
             <img src={`/runes/rune${slot}.png`} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", filter: isSel ? "drop-shadow(0 0 4px #ffd24a) brightness(1.3)" : r.set ? "brightness(1.05)" : "brightness(.6) grayscale(.6)" }} />
             <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 0 }}>
               {r.set ? <SetIcon name={r.set} size={Math.round(cell * (main ? 0.42 : 0.5))} /> : <span style={{ fontSize: cell * 0.26, color: "rgba(255,255,255,.55)", fontWeight: 800 }}>{slot}</span>}
               {main && <span style={{ fontSize: Math.max(8, cell * 0.2), fontWeight: 900, color: r.color || "#fff", textShadow: "0 1px 2px #000, 0 0 3px #000", lineHeight: 1, marginTop: 1, whiteSpace: "nowrap" }}>{main}</span>}
             </div>
+            {r.done && <span aria-label="già addosso" style={{ position: "absolute", right: -1, top: -2, fontSize: Math.max(9, cell * 0.28), fontWeight: 900, color: C.green, textShadow: "0 0 3px #000, 0 0 3px #000", lineHeight: 1 }}>✓</span>}
           </div>
         );
       })}
@@ -152,7 +153,8 @@ function fmtVal(key, v) {
 // Pannello statistiche: nome e base in bianco, bonus colorato solo se richiesto.
 // mode "req": mostra i requisiti di `version`; mode "value": mostra `values`
 // (es. il runaggio trovato dal JSON) colorando come il requisito che rispetta.
-export function StatPanel({ reqUnit, version = "opt", base, values, renderInput, compact = false, extra, plainColor }) {
+// totals: statistiche di cui scrivere anche la somma ("101 +222 = 323").
+export function StatPanel({ reqUnit, version = "opt", base, values, renderInput, compact = false, extra, plainColor, totals = [] }) {
   const row = (key) => {
     const b = base?.[key] ?? DEFAULT_BASE[key] ?? null;
     const rq = reqFor(reqUnit, key, version);
@@ -177,7 +179,7 @@ export function StatPanel({ reqUnit, version = "opt", base, values, renderInput,
           <span style={{ color: C.white, minWidth: compact ? 34 : 46, textAlign: "right" }}>{b != null ? fmtVal(key, b) : ""}</span>
           {renderInput ? renderInput(key, rq) : showBonus && bonus != null && (<>
             <span style={{ color, fontWeight: 800 }}>{b != null ? (bonus >= 0 ? "+" : "−") : ""}{fmtVal(key, Math.abs(bonus))}{!values && reqUnit?.stats?.[key]?.locked ? <span title="Soglia decisa a mano dalla gilda" style={{ fontSize: "0.75em", marginLeft: 3 }}>🔒</span> : null}</span>
-
+            {totals.includes(key) && values?.[key] != null && b != null && <b style={{ color: C.white }}>= {fmtVal(key, values[key])}</b>}
           </>)}
         </span>
       </div>

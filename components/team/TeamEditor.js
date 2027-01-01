@@ -24,7 +24,7 @@ const tabStyle = (on) => ({ flex: 1, padding: "10px 8px", fontSize: 13.5, fontWe
 const artOf = (arts) => Object.fromEntries(arts.map((a, k) => [k ? "right" : "left", a && { main: ART_MAIN_NAME[a.m], fx: a.s.map((e) => e[0]) }]));
 const mainsOf = (runes) => Object.fromEntries(runes.filter((r) => r.slot % 2 === 0).map((r) => [r.slot, STAT_CODE_LABEL[r.pri?.[0]] || null]));
 // Cambiare cosa si vuole rende vecchio il risultato; le note no.
-const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.flex, u.main, u.mins, u.stop, u.then, u.buffs, u.art]), t.turns, t.teamSets]);
+const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.flex, u.main, u.mins, u.stop, u.then, u.buffs, u.art]), t.turns, t.teamSets, t.grind]);
 
 export default function TeamEditor({ initial, user, idx }) {
   const router = useRouter();
@@ -105,7 +105,7 @@ export default function TeamEditor({ initial, user, idx }) {
   const view = useMemo(() => {
     if (fresh) return fresh.units;
     if (!team.result || !acct || !owned) return null;
-    return readSaved({ units: team.units, owned, acct, runeIds: team.result.runes, artIds: team.result.arts, leadSpd: speed });
+    return readSaved({ units: team.units, owned, acct, runeIds: team.result.runes, artIds: team.result.arts, leadSpd: speed, grind: team.grind, turns: !!team.turns });
   }, [fresh, team, acct, owned, speed]);
   const order = orderOf(team);
 
@@ -128,10 +128,10 @@ export default function TeamEditor({ initial, user, idx }) {
     await new Promise((r) => setTimeout(r, 40));
     try {
       const off = sources.filter((s) => s.on), banned = new Set(off.flatMap((s) => s.ids)), bannedArts = new Set(off.flatMap((s) => s.arts));
-      const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, profiles, shapes, bannedArts, teamSets: team.teamSets, pause });
+      const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, profiles, shapes, grind: team.grind, bannedArts, teamSets: team.teamSets, pause });
       setFound({ ...out, wish });
       if (out.status === "ok") {
-        const result = { at: Date.now(), runes: out.units.map((u) => u.runes.map((r) => r.id)), arts: acct.arts ? out.units.map((u) => u.arts.map((a) => a?.id ?? null)) : null, units: out.units.map((u, i) => ({ sets: u.sets, main: mainsOf(u.runes), stats: u.stats, combat: u.combat, art: u.arts ? { ...artOf(u.arts), want: mainAuto(autoFx(team.units[i], i, profiles)) } : null })) };
+        const result = { at: Date.now(), grind: team.grind, runes: out.units.map((u) => u.runes.map((r) => r.id)), arts: acct.arts ? out.units.map((u) => u.arts.map((a) => a?.id ?? null)) : null, units: out.units.map((u, i) => ({ sets: u.sets, main: mainsOf(u.runes), stats: u.stats, combat: u.combat, art: u.arts ? { ...artOf(u.arts), want: mainAuto(autoFx(team.units[i], i, profiles)) } : null })) };
         await save({ ...team, result });
       }
     } catch (e) { setMsg({ ok: false, text: `Errore nel calcolo: ${e?.message || e}` }); }
@@ -209,6 +209,15 @@ export default function TeamEditor({ initial, user, idx }) {
           <Panel style={{ padding: 10 }}>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}><b style={{ color: C.gold }}>Set su chiunque</b> (basta che uno ce l'abbia)</div>
             <TeamSets value={team.teamSets} onChange={(v) => patch({ teamSets: v })} />
+          </Panel>
+          <Panel style={{ padding: 10 }}>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 7 }}><b style={{ color: C.gold }}>Rune</b> ({team.grind ? "calcolo coi grind al massimo, sulle stats che servono" : "calcolo con le rune come sono"})</div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {[[false, "No grind"], [true, "Grind"]].map(([k, l]) => {
+                const on = !!team.grind === k;
+                return <button key={l} onClick={() => patch({ grind: k })} aria-pressed={on} title={k ? "Calcola come se ogni runa avesse i grind al massimo" : "Calcola con le rune come sono adesso"} style={{ borderRadius: 999, padding: "7px 12px", fontSize: 12.5, fontWeight: 700, border: `1px solid ${on ? C.gold : "var(--border)"}`, background: on ? "rgba(211,169,79,.16)" : "transparent", color: on ? C.gold : "var(--text-muted)" }}>{l}</button>;
+              })}
+            </div>
           </Panel>
           {sources.length > 0 && (
             <Panel style={{ padding: 10 }}>

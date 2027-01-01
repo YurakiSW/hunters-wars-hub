@@ -70,6 +70,7 @@ export function UnitStrip({ units, sel, onSel, idx, turns, onTurn, notes = [] })
             {u.name ? <GameMonster name={u.name} lead={u.lead} idx={idx} size={40} /> : <EmptySlot size={46} />}
             <span style={{ fontSize: 11, fontWeight: 700, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name || "Scegli"}</span>
             {notes[i] && <span className="f-mono" style={{ fontSize: 10.5, color: notes[i].color, fontWeight: 700 }}>{notes[i].text}</span>}
+            {notes[i]?.sub && <span style={{ fontSize: 10, color: "var(--text-faint)", whiteSpace: "nowrap" }}>{notes[i].sub}</span>}
           </button>
           {onTurn && <TurnPicks turns={turns} i={i} name={u.name || `Mostro ${i + 1}`} onTurn={onTurn} />}
         </div>
