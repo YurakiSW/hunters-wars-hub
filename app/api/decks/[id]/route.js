@@ -24,8 +24,8 @@ export async function PATCH(request, { params }) {
   }
 
   if (payload.units) {
-    // Deck nati da una chat: rune e artefatti possono mancare, si salva lo stesso.
-    const errors = validateCounterPayload(payload, { partial: !!deck.fromDraft });
+    // Deck nati da una chat o da "I miei team": rune e artefatti possono mancare, si salva lo stesso.
+    const errors = validateCounterPayload(payload, { partial: !!(deck.fromDraft || deck.fromTeam) });
     if (errors.length) {
       return NextResponse.json({ error: "Campi mancanti o non validi: " + errors.join("; ") }, { status: 400 });
     }

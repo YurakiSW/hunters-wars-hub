@@ -1,0 +1,89 @@
+// Prova dell'ottimizzatore di "I miei team" (1/1/2027): su rune inventate confronta il
+// risultato col massimo assoluto (tutte le combinazioni) e controlla le regole: minimi,
+// statistiche ignorate, CAP, rune escluse, turni, nessuna runa su due mostri.
+import { readFileSync, writeFileSync, mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const lib = join(dirname(fileURLToPath(import.meta.url)), "../lib");
+const tmp = mkdtempSync(join(tmpdir(), "to-"));
+for (const f of readdirSync(lib).filter((x) => x.endsWith(".js"))) {
+  writeFileSync(join(tmp, f.replace(/\.js$/, ".mjs")), readFileSync(join(lib, f), "utf8").replace(/from\s+"\.\/([\w-]+)"/g, 'from "./$1.mjs"'));
+}
+const L = (n) => import(pathToFileURL(join(tmp, n + ".mjs")).href);
+const { optimizeTeam } = await L("teamOptimizer");
+const { runeVec, sheetFast, unitBase } = await L("runeOptimizer");
+const { SET_ID, setPieces } = await L("presetReq");
+
+let seed = 42;
+const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+const int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = (a) => a[int(0, a.length - 1)];
+const MAIN = { 1: [3], 2: [8, 2, 4, 6], 3: [5], 4: [9, 10, 2, 4, 6], 5: [1], 6: [2, 4, 6, 11, 12] };
+const TOP = { 1: 2448, 2: 63, 3: 160, 4: 63, 5: 160, 6: 63, 8: 42, 9: 58, 10: 80, 11: 64, 12: 64 }, SUB = { 1: 600, 2: 20, 3: 40, 4: 20, 5: 40, 6: 20, 8: 24, 9: 18, 10: 20, 11: 20, 12: 20 };
+let id = 1;
+const rune = (slot, set) => {
+  const m = pick(MAIN[slot]), sec = [2, 4, 6, 8, 9, 10, 11, 12, 1].filter((x) => x !== m).sort(() => rnd() - 0.5).slice(0, 4);
+  return { id: id++, slot, set, cls: 6, up: 15, pri: [m, TOP[m]], pre: [0, 0], sec: sec.map((c) => [c, int(Math.ceil(SUB[c] / 4), SUB[c]), 0, 0]), on: null };
+};
+const unit = (i) => ({ id: 900 + i, mid: i, lvl: 40, cls: 6, con: 700, atk: 750, def: 650, spd: 100 + i, res: 15, acc: 0, cr: 15, cd: 50, runes: [], artifacts: [], relics: [] });
+const acctOf = (list, units) => ({ units, runes: Object.fromEntries(list.map((r) => [r.id, r])), siegeDef: {}, used: {} });
+const wish = (o) => ({ name: "m", setsOpt: [], main: {}, mins: {}, stop: {}, ...o });
+let bad = 0, n = 0, exact = 0, cases = 0;
+const ok = (t, c, x = "") => { n++; if (!c) { bad++; console.log("ERRORE", t, x); } };
+
+// 1) confronto col massimo assoluto
+const value = (u, w, s, combat) => {
+  const on = (k) => w.mins[k] && !w.stop[k];
+  let v = 1;
+  if (on("hp")) v *= s.hp; if (on("atk")) v *= s.atk; if (on("def")) v *= s.def; if (on("spd")) v *= combat;
+  if (on("critRate") && on("critDmg")) v *= 1 + (Math.min(100, s.critRate) * s.critDmg) / 1e4; else if (on("critDmg")) v *= 1 + s.critDmg / 100;
+  return v;
+};
+for (let k = 0; k < 14; k++) {
+  const sets = pick([["Violent"], ["Swift"], ["Will"], [], ["Fatal", "Blade"]]), ids = sets.map((x) => SET_ID[x]), list = [];
+  for (let s = 1; s <= 6; s++) for (let j = 0; j < 7; j++) list.push(rune(s, ids.length && j < 5 ? ids[j % ids.length] : pick([13, 3, 15, 8, 4, 1])));
+  const u = unit(1), w = wish({ setsOpt: sets, mins: pick([{ spd: 130 }, { atk: 900, critRate: 30, critDmg: 60 }, { hp: 12000, def: 700, spd: 110 }, { atk: 900, critDmg: 60, spd: 115 }]) });
+  const r = await optimizeTeam({ units: [w], owned: [u], acct: acctOf(list, [u]) });
+  const b = unitBase(u), by = [1, 2, 3, 4, 5, 6].map((s) => list.filter((x) => x.slot === s).map((x) => [x, runeVec(x)]));
+  let best = 0;
+  const rec = (i, cur) => {
+    if (i < 6) { for (const x of by[i]) { cur.push(x); rec(i + 1, cur); cur.pop(); } return; }
+    const c = {}; for (const [x] of cur) c[x.set] = (c[x.set] || 0) + 1;
+    if (sets.some((x) => (c[SET_ID[x]] || 0) < setPieces(x))) return;
+    const s = sheetFast(b, cur.map((x) => x[1]), c);
+    for (const m in w.mins) if (s[m] < w.mins[m]) return;
+    const combat = b.spd + Math.ceil((b.spd * (25 * Math.floor((c[3] || 0) / 4) + 15)) / 100) + cur.reduce((a, x) => a + x[1].fspd, 0);
+    best = Math.max(best, value(u, w, s, combat));
+  };
+  rec(0, []);
+  if (!best) continue;
+  cases++;
+  const got = r.status === "ok" && !r.units[0].short.length ? value(u, w, r.units[0].stats, r.units[0].combat) : 0;
+  if (got >= best * 0.9995) exact++;
+  ok(`caso ${k}: entro il 3% dal massimo`, got >= best * 0.97, `${got} / ${best}`);
+}
+ok("quasi sempre il massimo esatto", exact >= cases * 0.8, `${exact}/${cases}`);
+
+// 2) un team intero: regole
+const big = [];
+for (let s = 1; s <= 6; s++) for (let j = 0; j < 70; j++) big.push(rune(s, pick([13, 13, 3, 15, 8, 4, 1, 2, 16])));
+const own = [unit(1), unit(2), unit(3)], acct = acctOf(big, own), ids = (r) => r.units.flatMap((u) => u.runes.map((x) => x.id));
+const team = [wish({ setsOpt: ["Violent"], mins: { spd: 180 } }), wish({ mins: { hp: 15000, spd: 150 } }), wish({ mins: { atk: 1200, critRate: 40, critDmg: 80 } })];
+const a = await optimizeTeam({ units: team, owned: own, acct, order: [0, 1, 2] });
+ok("18 rune diverse", new Set(ids(a)).size === 18);
+ok("minimi raggiunti", a.units.every((u) => !u.short.length));
+ok("turni in ordine", a.orderOk && a.units[0].combat > a.units[1].combat && a.units[1].combat > a.units[2].combat);
+ok("set richiesto", a.units[0].sets.includes("Violent"));
+const b = await optimizeTeam({ units: team, owned: own, acct, order: [0, 1, 2], banned: new Set(ids(a)) });
+ok("rune escluse mai usate", b.status === "ok" && !ids(b).some((x) => ids(a).includes(x)));
+const one = async (w) => (await optimizeTeam({ units: [wish(w)], owned: [own[0]], acct })).units[0].stats;
+const dmg = { atk: 1200, critRate: 40, critDmg: 80 }, hit = (s) => s.atk * (1 + (Math.min(100, s.critRate) * s.critDmg) / 1e4);
+const s0 = await one({ mins: dmg }), s1 = await one({ mins: { ...dmg, spd: 140 } }), s2 = await one({ mins: { ...dmg, spd: 140 }, stop: { spd: true } });
+ok("CAP sulla SPD: rispettato il minimo, più danno", s2.spd >= 140 && hit(s2) >= hit(s1) && s1.spd >= s2.spd, JSON.stringify([s1, s2]));
+ok("SPD vuota = ignorata", hit(s0) >= hit(s2) * 0.985, JSON.stringify([hit(s0), hit(s2), s0, s2]));
+const miss = await optimizeTeam({ units: team, owned: [own[0], null, own[2]], acct });
+ok("mostro che non hai", miss.status === "missing" && miss.missing.length === 1);
+ok("set che non stanno in 6 rune", (await optimizeTeam({ units: [wish({ setsOpt: ["Violent", "Swift"] })], owned: [own[0]], acct })).tooMany === true);
+console.log(`ottimizzatore team: ${n - bad} ok, ${bad} errori (massimo esatto ${exact}/${cases})`);
+if (bad) process.exit(1);

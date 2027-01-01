@@ -5,7 +5,7 @@
 // aggiorna. Con il plugin personale di SWEX si aggiorna da solo a ogni login
 // (Flora, 29/12/2026).
 import { useEffect, useRef, useState } from "react";
-import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, SetIcon, monsterOf, C, deckSpeedContext } from "./GameBits";
+import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, SetIcon, comIdsOf, C, deckSpeedContext } from "./GameBits";
 import { getTwinPairs } from "../MonsterCrest";
 import { TeamResult, STATUS_COLOR } from "./BuildChecker";
 import { compactAccount, optimizeDeck, statLine } from "../../lib/runeOptimizer";
@@ -18,7 +18,7 @@ function loadAccount() {
   try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
 }
 
-function RuneCard({ r, idx }) {
+export function RuneCard({ r, idx }) {
   const main = statLine(r.pri), pre = statLine(r.pre);
   const owner = r.onMid != null ? idx?.byComId?.get(r.onMid)?.name : null;
   const f = (s) => `${s.label} +${s.value}${s.pct ? "%" : ""}`;
@@ -133,13 +133,7 @@ export default function JsonOptimizer({ deck, idx }) {
     try {
       const idsByName = new Map();
       for (const u of deck.units.slice(0, 3)) {
-        const n = normalizeMonsterName(u.name);
-        const ids = new Set();
-        const m = monsterOf(idx, u.name);
-        if (m?.com2usId != null) ids.add(m.com2usId);
-        const pair = pairs.find((p) => normalizeMonsterName(p.canonical) === n || p.alts.some((a) => normalizeMonsterName(a) === n));
-        if (pair) for (const nm of [pair.canonical, ...pair.alts]) { const mm = monsterOf(idx, nm); if (mm?.com2usId != null) ids.add(mm.com2usId); }
-        idsByName.set(n, [...ids]);
+        idsByName.set(normalizeMonsterName(u.name), comIdsOf(idx, pairs, u.name));
       }
       const three = deck.units.slice(0, 3);
       const { order, leadSpd } = deckSpeedContext(deck, idx, normalizeMonsterName);

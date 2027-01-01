@@ -39,7 +39,8 @@ export default function LoginPage() {
       if (rememberEmail) localStorage.setItem(REMEMBER_KEY, email);
       else localStorage.removeItem(REMEMBER_KEY);
     } catch {}
-    router.push("/defs");
+    const next = new URLSearchParams(window.location.search).get("next") || "";
+    router.push(/^\/miei-team\/[\w-]+$/.test(next) ? next : "/defs");
     router.refresh();
   }
 

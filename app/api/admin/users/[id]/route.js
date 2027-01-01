@@ -3,6 +3,7 @@ import { getCurrentUser, isAdmin } from "../../../../../lib/auth";
 import { redis } from "../../../../../lib/redis";
 import { sendWelcomeEmail, sendRejectionEmail } from "../../../../../lib/email";
 import { safeJson } from "../../../../../lib/apiUtils";
+import { deleteTeamsOf } from "../../../../../lib/teams";
 
 export async function PATCH(request, { params }) {
   const admin = await getCurrentUser();
@@ -84,6 +85,7 @@ export async function DELETE(request, { params }) {
   }
 
   await redis.del(key);
+  await deleteTeamsOf(params.id); // i suoi team privati; quelli già pubblici restano
   if (target.email) await redis.del(`user:byEmail:${target.email.toLowerCase()}`);
 
   return NextResponse.json({ ok: true, emailResult });

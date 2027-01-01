@@ -36,6 +36,7 @@ export async function middleware(request) {
   if (!userId) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.search = /^\/miei-team\/[\w-]+$/.test(pathname) ? `?next=${pathname}` : url.search; // team condiviso: dopo il login si torna lì
     return NextResponse.redirect(url);
   }
 

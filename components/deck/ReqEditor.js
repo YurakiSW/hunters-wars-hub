@@ -10,7 +10,7 @@ function emptyUnit(u) {
   return { setsOpt: parseSets(u?.runes), setsAcc: null, main: parseMains(u?.stats) || { 2: null, 4: null, 6: null }, stats: {} };
 }
 
-function SetsPicker({ value, onChange, label }) {
+export function SetsPicker({ value, onChange, label }) {
   const list = value || [];
   const set = (i, v) => {
     const next = [...list];

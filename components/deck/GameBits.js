@@ -48,6 +48,15 @@ export function monsterOf(idx, name) {
   return idx.byName.get(n) || idx.byName.get(normalizeMonsterName(String(name).replace(/ \(ID \d+\)$/, ""))) || null;
 }
 
+// Tutti gli id di gioco di un mostro: quello del nome e la sua versione collab/normale.
+export function comIdsOf(idx, pairs, name) {
+  const n = normalizeMonsterName(name), ids = new Set();
+  const m = monsterOf(idx, name);
+  if (m?.com2usId != null) ids.add(m.com2usId);
+  const pair = pairs.find((p) => normalizeMonsterName(p.canonical) === n || p.alts.some((a) => normalizeMonsterName(a) === n));
+  if (pair) for (const nm of [pair.canonical, ...pair.alts]) { const mm = monsterOf(idx, nm); if (mm?.com2usId != null) ids.add(mm.com2usId); }
+  return [...ids];
+}
 
 // Icona del mostro come nella schermata di gioco: cornice dorata, 6 stelle,
 // attributo in alto a sinistra, LEAD sul leader.

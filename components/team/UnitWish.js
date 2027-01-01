@@ -1,0 +1,96 @@
+"use client";
+// Cosa si vuole da un mostro: set, main stat e statistiche minime. Si scrive il
+// numero verde come in gioco; casella vuota = statistica ignorata. Quelle scritte
+// si alzano sempre finché si può; CAP = oltre quel valore non serve (Flora, 1/1/2027).
+import { useState } from "react";
+import MonsterPicker from "../MonsterPicker";
+import { GameMonster, monsterOf, C } from "../deck/GameBits";
+import { SetsPicker } from "../deck/ReqEditor";
+import { STAT_KEYS, STAT_LABEL, STAT_PCT, MAIN_OPTIONS, DEFAULT_BASE } from "../../lib/presetReq";
+import { newUnit, CAPPED } from "../../lib/teamModel";
+import { normalizeMonsterName } from "../../lib/textUtils";
+import { fmt, Panel } from "./TeamBits";
+
+const small = { background: "none", border: "1px solid var(--border)", color: "var(--text-muted)", borderRadius: 8, minWidth: 34, height: 32, fontSize: 14, padding: "0 8px" };
+
+export default function UnitWish({ u, i, n, team, idx, onChange, onLead, onMove }) {
+  const [typing, setTyping] = useState("");
+  const base = monsterOf(idx, u.name)?.maxStats || {};
+  const baseOf = (k) => base[k] ?? DEFAULT_BASE[k] ?? null;
+
+  function pick(name) {
+    setTyping(name);
+    const m = monsterOf(idx, name);
+    if (!m || normalizeMonsterName(m.name) !== normalizeMonsterName(name) || / \(ID \d+\)$/.test(name)) return;
+    if (team.units.some((x, j) => j !== i && normalizeMonsterName(x.name) === normalizeMonsterName(name))) return;
+    setTyping("");
+    onChange({ ...newUnit(m.name), lead: u.lead });
+  }
+  if (!u.name) {
+    const dup = typing && team.units.some((x, j) => j !== i && x.name && normalizeMonsterName(x.name) === normalizeMonsterName(typing));
+    return (
+      <Panel title={`Mostro ${i + 1}`}>
+        <MonsterPicker value={typing} onChange={pick} placeholder="Nome in inglese, scegli dalla lista" />
+        {dup && <p style={{ color: C.red, fontSize: 12, margin: "6px 0 0" }}>Questo mostro è già nel team.</p>}
+      </Panel>
+    );
+  }
+
+  const setMin = (k, raw) => {
+    const mins = { ...u.mins }, stop = { ...u.stop }, b = baseOf(k);
+    if (raw === "" || !Number.isFinite(Number(raw))) { delete mins[k]; delete stop[k]; }
+    else { const v = (b ?? 0) + Number(raw); mins[k] = CAPPED.has(k) ? Math.min(100, v) : v; }
+    onChange({ ...u, mins, stop });
+  };
+  const toggle = (k) => { const stop = { ...u.stop }; if (stop[k]) delete stop[k]; else stop[k] = true; onChange({ ...u, stop }); };
+
+  return (
+    <Panel>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+        <GameMonster name={u.name} lead={u.lead} idx={idx} size={44} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="f-display" style={{ fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name}</div>
+          {team.ordered && <div className="f-mono" style={{ fontSize: 11, color: "var(--violet)", fontWeight: 700 }}>Turno {i + 1}</div>}
+        </div>
+        <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+          {!u.lead && <button style={{ ...small, color: C.gold, fontSize: 11, fontWeight: 800 }} onClick={onLead} title="Fallo leader">LEAD</button>}
+          {team.ordered && i > 0 && <button style={small} onClick={() => onMove(-1)} aria-label="Prima nei turni" title="Prima nei turni">↑</button>}
+          {team.ordered && i < n - 1 && <button style={small} onClick={() => onMove(1)} aria-label="Dopo nei turni" title="Dopo nei turni">↓</button>}
+          <button style={{ ...small, color: "var(--red)" }} onClick={() => onChange({ ...newUnit(), lead: u.lead })} aria-label="Cambia mostro" title="Cambia mostro">✕</button>
+        </div>
+      </div>
+
+      <SetsPicker label="Set" value={u.setsOpt} onChange={(v) => onChange({ ...u, setsOpt: v })} />
+      <div style={{ fontSize: 11, color: "var(--text-faint)", margin: "8px 0 3px" }}>Main stat slot 2 / 4 / 6</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 5 }}>
+        {[2, 4, 6].map((slot) => (
+          <select key={slot} value={u.main?.[slot] || ""} onChange={(e) => onChange({ ...u, main: { ...u.main, [slot]: e.target.value || null } })} style={{ fontSize: 12, padding: "4px 4px" }} aria-label={`Main stat slot ${slot}`}>
+            <option value="">{slot}: libera</option>
+            {MAIN_OPTIONS[slot].map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        ))}
+      </div>
+
+      <div style={{ fontSize: 11, color: "var(--text-faint)", margin: "12px 0 2px" }}>Statistiche minime</div>
+      {STAT_KEYS.map((k) => {
+        const b = baseOf(k), min = u.mins?.[k], off = min == null, stop = !!u.stop?.[k], pct = STAT_PCT[k] ? "%" : "";
+        return (
+          <div key={k} style={{ display: "grid", gridTemplateColumns: "72px 42px minmax(0, 1fr) 42px", alignItems: "center", gap: 6, padding: "3px 0", borderTop: "1px solid rgba(255,255,255,.05)" }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: off ? "var(--text-faint)" : "var(--text)" }}>{STAT_LABEL[k]}</span>
+            <span style={{ fontSize: 11.5, color: "var(--text-faint)", textAlign: "right" }}>{b != null ? `${b}${pct}` : ""}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
+              <b style={{ color: off ? "var(--text-faint)" : C.green }}>+</b>
+              <input type="number" inputMode="numeric" value={min != null ? min - (b ?? 0) : ""} placeholder="—" onChange={(e) => setMin(k, e.target.value)} aria-label={`${STAT_LABEL[k]} minimo di ${u.name}`}
+                style={{ width: 60, flex: "0 0 60px", padding: "3px 4px", height: 30, fontSize: 16, color: C.green }} />
+              {min != null && <span style={{ fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap" }}>= {fmt(k, min)}</span>}
+            </span>
+            {off ? <span /> : (
+              <button onClick={() => toggle(k)} aria-pressed={stop} title={stop ? "Cappata a questo valore: le rune vanno sulle altre" : "Premi se oltre questo valore non serve"}
+                style={{ height: 28, borderRadius: 7, fontSize: 11, fontWeight: 800, border: `1px solid ${stop ? C.gold : "var(--border)"}`, background: stop ? C.gold : "transparent", color: stop ? "#1a1408" : "var(--text-faint)", padding: 0 }}>CAP</button>
+            )}
+          </div>
+        );
+      })}
+    </Panel>
+  );
+}

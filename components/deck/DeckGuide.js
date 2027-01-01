@@ -39,6 +39,7 @@ function sheetOf(cs) {
 
 // Su cosa si basa l'accettabile, detto in chiaro sotto il titolo.
 function accNote(deck, reqUnit) {
+  if (deck.fromTeam) return "i minimi scelti da chi ha fatto il team";
   if (deck.req?.source === "manual") return "deciso dalla gilda";
   if (reqUnit?.accBasis === "estimate") return "stima: 10% sotto l'ottimale (in Siege c'è una sola build vinta)";
   if (reqUnit?.wins > 1) return `la build più bassa che ha vinto in Siege (${reqUnit.wins} build vinte)`;
@@ -73,7 +74,7 @@ export function MonsterGuide({ deck, i, idx }) {
   const u = deck.units[i];
   const reqUnit = unitReq(deck, i);
   const base = monsterOf(idx, u.name)?.maxStats || null;
-  const own = deck.fromDraft && deck.req ? null : sheetOf(u.combatStats); // deck dalla chat: i valori sono già nei requisiti
+  const own = (deck.fromDraft || deck.fromTeam) && deck.req ? null : sheetOf(u.combatStats); // dalla chat o da "I miei team": i valori sono già nei requisiti
   const best = reqUnit?.best?.stats && Object.keys(reqUnit.best.stats).length ? reqUnit.best : null;
   const siege = own || best?.stats || null;
   const [showAcc, setShowAcc] = useState(false);
@@ -88,7 +89,7 @@ export function MonsterGuide({ deck, i, idx }) {
         </div>
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        {reqUnit && <VersionPanel title="Runaggio ottimale" color={C.green} reqUnit={reqUnit} version="opt" base={base} u={u} note={deck.req?.source === "manual" ? "deciso dalla gilda" : "la build migliore che ha vinto in Siege"} />}
+        {reqUnit && <VersionPanel title="Runaggio ottimale" color={C.green} reqUnit={reqUnit} version="opt" base={base} u={u} note={deck.fromTeam ? "quello di chi ha fatto il team" : deck.req?.source === "manual" ? "deciso dalla gilda" : "la build migliore che ha vinto in Siege"} />}
         {reqUnit && showAcc && <VersionPanel title="Runaggio accettabile" color={C.yellow} reqUnit={reqUnit} version="acc" base={base} u={u} note={accNote(deck, reqUnit)} />}
         {siege && (showSiege || !reqUnit) && <SiegeBuildPanel u={own ? u : { ...u, runes: (best.sets || []).join(" / "), stats: best.main ? [2, 4, 6].map((sl) => best.main[sl] || "").join(" / ") : u.stats }} reqUnit={reqUnit} base={base} stats={siege} owner={own ? deck.logOwnerNickname : null} />}
         {!reqUnit && !siege && <VersionPanel title="Runaggio" color={C.gold} reqUnit={null} version="opt" base={base} u={u} />}

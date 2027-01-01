@@ -9,6 +9,10 @@ import UnitBuildView from "../../components/UnitBuildView";
 import LoadingScreen from "../../components/LoadingScreen";
 import Sticker from "../../components/Sticker";
 import { due } from "../../lib/format";
+import DeckSheet from "../../components/deck/DeckSheet";
+import { useMonsterIndex } from "../../components/deck/GameBits";
+import { TeamTile, copyText } from "../../components/team/TeamBits";
+import { formatNickname, formatTeamForChat } from "../../lib/textUtils";
 
 // DEF BUILDS (13/12/2026, Flora): una scheda per ogni squadra di difesa siege,
 // con la copia che va meglio e come è runata. Visibile a tutti i membri
@@ -31,10 +35,14 @@ export default function DefBuildsPage() {
   const [openGroup, setOpenGroup] = useState(null); // tutte le build dello stesso team
   const [editing, setEditing] = useState(null); // scheda in modifica
   const [deleting, setDeleting] = useState(null);
-  const [view, setView] = useState("live");   // "live" = difese attive, "archive" = eliminate in gioco
+  const [view, setView] = useState("live");   // "live" = difese attive, "archive" = eliminate in gioco, "teams" = consigliate
+  const [teams, setTeams] = useState([]);      // difese di "I miei team" approvate da un Admin
+  const [openTeam, setOpenTeam] = useState(null);
+  const idx = useMonsterIndex();
   const [arch, setArch] = useState([]);
 
   function reload() {
+    fetch("/api/def-teams").then((r) => r.json()).then((d) => setTeams(d.teams || [])).catch(() => {});
     fetch("/api/def-builds/archive").then((r) => r.json()).then((d) => setArch(d.cards || [])).catch(() => {});
     fetch("/api/def-builds").then((r) => r.json()).then((d) => {
       if (d.error) return setData({ cards: [], proposals: 0, missing: { open: [], touch: [] }, siegeCount: 0 });
@@ -95,13 +103,24 @@ export default function DefBuildsPage() {
       <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px 20px 60px" }}>
         <div style={{ display: "flex", gap: 12, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
           <input placeholder="Cerca per mostro o giocatore..." value={query} onChange={(e) => setQuery(e.target.value)} style={{ maxWidth: 320 }} />
-          <button className={`btn ${archive ? "btn-ghost" : "btn-gold"}`} onClick={() => setView("live")}>Attive</button>
+          <button className={`btn ${view === "live" ? "btn-gold" : "btn-ghost"}`} onClick={() => setView("live")}>Attive</button>
           <button className={`btn ${archive ? "btn-gold" : "btn-ghost"}`} onClick={() => setView("archive")}>Archivio ({arch.length})</button>
+          {teams.length > 0 && <button className={`btn ${view === "teams" ? "btn-gold" : "btn-ghost"}`} onClick={() => setView("teams")}>Consigliate ({teams.length})</button>}
+          <a className="btn btn-primary" href="/miei-team" title="Costruisci le tue difese e trova le rune migliori fra le tue">🛡 I miei team</a>
           <div style={{ flex: 1 }} />
           <span className="f-mono" style={{ fontSize: 11.5, color: "var(--text-faint)" }}>
-            {archive ? `${arch.length} difese eliminate in gioco` : `${data.cards.filter((c) => !c.proposalFor).length} difese · ricontrollo a ogni siege e a ogni invio di dati`}
+            {view === "teams" ? "proposte dai membri, approvate da un Admin" : archive ? `${arch.length} difese eliminate in gioco` : `${data.cards.filter((c) => !c.proposalFor).length} difese · ricontrollo a ogni siege e a ogni invio di dati`}
           </span>
         </div>
+        {view === "teams" ? (
+          <div className="deck-gallery">
+            {teams.filter((t) => tokens.every((k) => t.units.some((u) => u.name.toLowerCase().includes(k)))).map((t) => (
+              <TeamTile key={t.id} title={t.buildName} units={t.units.map((u, i) => ({ ...u, setsOpt: t.req.units[i].setsOpt }))} idx={idx} onOpen={() => setOpenTeam(t)}>
+                <span className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>di {formatNickname(t.authorNickname)}</span>
+              </TeamTile>
+            ))}
+          </div>
+        ) : <>
         {archive && (
           <p style={{ color: "var(--text-muted)", fontSize: 12.5, margin: "0 0 18px", maxWidth: 720 }}>
             Difese che i giocatori hanno eliminato in gioco, con le rune e il win rate che avevano. Restano qui per sempre (non dipendono dalla stagione): possono tornare utili.
@@ -213,6 +232,7 @@ export default function DefBuildsPage() {
             )}
           </div>
         )}
+        </>}
       </div>
 
       {open && (
@@ -287,6 +307,18 @@ export default function DefBuildsPage() {
         </Modal>
       )}
 
+      {openTeam && (
+        <DeckSheet
+          def deck={{ ...openTeam, buildLabel: openTeam.buildName || "Difesa consigliata" }} idx={idx} canManage={canManage}
+          onClose={() => setOpenTeam(null)} author={formatNickname(openTeam.authorNickname)}
+          onCopy={() => copyText(formatTeamForChat(openTeam))}
+          onDelete={async () => {
+            if (!confirm(`Eliminare ${openTeam.units.map((u) => u.name).join(" / ")} dalle difese consigliate?`)) return;
+            await fetch(`/api/def-teams/${openTeam.id}`, { method: "DELETE" });
+            setOpenTeam(null); setView("live"); reload();
+          }}
+        />
+      )}
       {editing && <EditModal card={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       {deleting && (
         <ConfirmModal

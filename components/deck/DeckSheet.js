@@ -22,7 +22,7 @@ const TABS = [
 
 export default function DeckSheet({
   deck, idx, canManage, onClose, onEdit, onDuplicate, onDelete, onAddAgainst, onRemoveAgainst, onRefreshAgainst, refreshing,
-  onDeckUpdated, isFavorite, onToggleFavorite, onCopy, author,
+  onDeckUpdated, isFavorite, onToggleFavorite, onCopy, author, def = false,
 }) {
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState("guide");
@@ -60,10 +60,12 @@ export default function DeckSheet({
               <span className="badge" style={{ background: "var(--violet-soft)", color: "var(--violet)" }}>{deck.buildLabel}</span>
               {author && <span className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>Deck by <span style={{ color: "var(--gold)" }}>{author}</span></span>}
               {deck.req?.source === "auto" && <span className="badge" style={{ background: "rgba(79,220,143,.12)", color: C.green }} title="Requisiti calcolati dalle build che hanno vinto in Siege">da Siege · {deck.req.builds || 1} build</span>}
-              {deck.req?.source === "manual" && <span className="badge" style={{ background: "rgba(211,169,79,.14)", color: C.gold }}>requisiti della gilda</span>}
-              <button className="btn btn-ghost" style={{ padding: "3px 9px", color: isFavorite ? "var(--gold)" : undefined }} onClick={onToggleFavorite} title={isFavorite ? "Togli dai preferiti" : "Aggiungi ai preferiti"}>{isFavorite ? "★" : "☆"}</button>
+              {deck.req?.source === "manual" && !deck.fromTeam && <span className="badge" style={{ background: "rgba(211,169,79,.14)", color: C.gold }}>requisiti della gilda</span>}
+              <a className="btn btn-ghost" style={{ padding: "3px 10px", fontSize: 12 }} href={`/miei-team/nuovo?${def ? "dif" : "da"}=${deck.id}`} title="Ne fai una copia tua, da cambiare e ottimizzare con le tue rune">Copia nei miei team</a>
+              {!def && <button className="btn btn-ghost" style={{ padding: "3px 9px", color: isFavorite ? "var(--gold)" : undefined }} onClick={onToggleFavorite} title={isFavorite ? "Togli dai preferiti" : "Aggiungi ai preferiti"}>{isFavorite ? "★" : "☆"}</button>}
               <button className="btn btn-ghost" style={{ padding: "3px 9px" }} onClick={onCopy} title="Copia su chat esterna"><WhatsAppIcon /></button>
-              {canManage && (
+              {canManage && def && <button className="btn btn-danger" style={{ padding: "3px 9px" }} onClick={onDelete} title="Elimina">🗑</button>}
+              {canManage && !def && (
                 <>
                   <button className="btn btn-gold" style={{ padding: "3px 10px", fontSize: 12 }} onClick={() => setEditingReq(true)}>Requisiti</button>
                   <button className="btn btn-ghost" style={{ padding: "3px 9px" }} onClick={onEdit} title="Modifica deck">✎</button>
@@ -93,7 +95,7 @@ export default function DeckSheet({
               <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
                 <TurnOrder deck={deck} />
                 <Legend />
-                {!deck.req && canManage && (
+                {!deck.req && canManage && !def && (
                   <div style={{ fontSize: 12.5, color: C.yellow }}>Questo deck non ha requisiti: premi <b>Requisiti</b> per inserirli o ricalcolarli dalla Siege.</div>
                 )}
                 {units.map((_, i) => <MonsterGuide key={i} deck={deck} i={i} idx={idx} />)}
@@ -107,7 +109,7 @@ export default function DeckSheet({
                     <div style={{ maxWidth: 520 }}><UnitBuildDetails u={deck.units[3]} /></div>
                   </div>
                 )}
-                <DeckInfo deck={deck} canManage={canManage} onAddAgainst={onAddAgainst} onRemoveAgainst={onRemoveAgainst} onRefreshAgainst={onRefreshAgainst} refreshing={refreshing} />
+                <DeckInfo deck={deck} def={def} canManage={canManage} onAddAgainst={onAddAgainst} onRemoveAgainst={onRemoveAgainst} onRefreshAgainst={onRefreshAgainst} refreshing={refreshing} />
               </div>
             ) : tab === "check" ? (
               <BuildChecker deck={deck} idx={idx} />
@@ -145,7 +147,7 @@ function TurnOrder({ deck }) {
 }
 
 // Strategia, avvertenze, video e le difese contro cui usarlo: in fondo.
-function DeckInfo({ deck, canManage, onAddAgainst, onRemoveAgainst, onRefreshAgainst, refreshing }) {
+function DeckInfo({ deck, def, canManage, onAddAgainst, onRemoveAgainst, onRefreshAgainst, refreshing }) {
   return (
     <div>
       {deck.strategy && (
@@ -159,7 +161,7 @@ function DeckInfo({ deck, canManage, onAddAgainst, onRemoveAgainst, onRefreshAga
       )}
       {deck.video && <div style={{ marginBottom: 12 }}><div className="section-label">Video</div><VideoPreview url={deck.video} /></div>}
 
-      <div className="section-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+      {!def && <><div className="section-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         Da usare contro
         {canManage && (
           <div style={{ display: "flex", gap: 6 }}>
@@ -177,7 +179,7 @@ function DeckInfo({ deck, canManage, onAddAgainst, onRemoveAgainst, onRefreshAga
           </div>
         ))}
         {!(deck.against || []).length && <p style={{ color: "var(--text-faint)", fontSize: 12.5 }}>Nessuna difesa collegata.</p>}
-      </div>
+      </div></>}
     </div>
   );
 }

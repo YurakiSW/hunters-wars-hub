@@ -366,6 +366,7 @@ export default function DeckBuildPage() {
               title="Carica il tuo account una volta: ogni deck ti mostra il runaggio fatto con le tue rune">
               🧾 Le mie rune{account.meta || account.acct ? ` · ${new Date(account.meta?.at || account.acct?.at).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}` : ": da caricare"}
             </button>
+            <a className="btn btn-gold" href="/miei-team" style={{ padding: "4px 10px", fontSize: 12.5 }} title="Costruisci i tuoi team e trova le rune migliori fra le tue">⚔ I miei team</a>
           </div>
           {canManage && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

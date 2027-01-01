@@ -1,0 +1,250 @@
+"use client";
+// Il costruttore: cosa vuoi da ogni mostro, quali rune non toccare, ottimizza con le
+// tue rune, salva, condividi, proponi (Flora, 1/1/2027).
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import ConfirmModal from "../ConfirmModal";
+import { getTwinPairs } from "../MonsterCrest";
+import { AccountPanel, useAccount } from "../deck/JsonOptimizer";
+import { deckSpeedContext, comIdsOf, C } from "../deck/GameBits";
+import { normalizeMonsterName } from "../../lib/textUtils";
+import { optimizeTeam, readSaved, ownedUnit, orderOk } from "../../lib/teamOptimizer";
+import { STAT_CODE_LABEL } from "../../lib/presetReq";
+import { callApi } from "../admin/shared";
+import UnitWish from "./UnitWish";
+import TeamResultView from "./TeamResultView";
+import { Panel, StatusBadge, teamTitle, chatText, copyText, teamLink } from "./TeamBits";
+
+const tabStyle = (on) => ({ flex: 1, padding: "10px 8px", fontSize: 13.5, fontWeight: 800, borderRadius: 9, border: `1px solid ${on ? C.gold : "var(--border)"}`, background: on ? "rgba(211,169,79,.14)" : "transparent", color: on ? C.gold : "var(--text-muted)" });
+const mainsOf = (runes) => Object.fromEntries(runes.filter((r) => r.slot % 2 === 0).map((r) => [r.slot, STAT_CODE_LABEL[r.pri?.[0]] || null]));
+// Cambiare cosa si vuole rende vecchio il risultato; nome e note no.
+const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.main, u.mins, u.stop]), t.ordered]);
+
+export default function TeamEditor({ initial, user, idx }) {
+  const router = useRouter();
+  const [team, setTeam] = useState(initial);
+  const [saved, setSaved] = useState(JSON.stringify(initial));
+  const [others, setOthers] = useState([]);
+  const [pairs, setPairs] = useState(null);
+  const [tab, setTab] = useState(initial.result ? "runes" : "wish");
+  const [busy, setBusy] = useState(null);   // { pct } mentre cerca
+  const [found, setFound] = useState(null); // ultimo calcolo: { status, units, key }
+  const [msg, setMsg] = useState(null);     // { ok, text }
+  const [share, setShare] = useState(false);
+  const [ask, setAsk] = useState(null);     // conferma: { text, label, go }
+  const { acct, setAcct, meta, setMeta, loaded } = useAccount();
+  const top = useRef(null);
+  const dirty = JSON.stringify(team) !== saved;
+  const isNew = !team.id;
+
+  useEffect(() => { callApi("/api/my-teams").then((r) => setOthers((r.data?.teams || []))); getTwinPairs().then(setPairs); }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const patch = (p) => setTeam((t) => ({ ...t, ...p }));
+  // cambiato il mostro, le rune trovate prima non valgono più
+  const setUnit = (i, u) => setTeam((t) => ({ ...t, units: t.units.map((x, j) => (j === i ? u : x)), result: u.name === t.units[i].name ? t.result : null }));
+  const setLead = (i) => setTeam((t) => ({ ...t, units: t.units.map((x, j) => ({ ...x, lead: j === i })) }));
+  const move = (i, d) => setTeam((t) => { const units = [...t.units]; [units[i], units[i + d]] = [units[i + d], units[i]]; return { ...t, units, result: null }; });
+
+  const full = team.units.every((u) => u.name);
+  const speed = useMemo(() => (idx && full ? deckSpeedContext({ units: team.units, turnOrder: [] }, idx, normalizeMonsterName).leadSpd : [0, 0, 0]), [team.units, idx, full]);
+  const owned = useMemo(() => (acct && idx && pairs ? team.units.map((u) => (u.name ? ownedUnit(acct, comIdsOf(idx, pairs, u.name)) : null)) : null), [acct, idx, pairs, team.units]);
+
+  // Rune da non toccare: le difese che ho in gioco e gli altri miei team già runati.
+  // In difesa si parte con le altre difese escluse, in attacco con niente (le rune dei
+  // team d'attacco salvati in gioco si possono ripetere).
+  const sources = useMemo(() => {
+    const list = [];
+    if (acct) {
+      const mine = new Set((owned || []).filter(Boolean).map((u) => u.id));
+      const ids = Object.entries(acct.siegeDef || {}).filter(([, uid]) => !mine.has(uid)).map(([id]) => Number(id));
+      if (ids.length) list.push({ k: "game", label: "Difese che ho in gioco", ids, on: team.kind === "def" });
+    }
+    for (const t of others) if (t.id !== team.id && t.result) list.push({ k: `t_${t.id}`, label: teamTitle(t), def: t.kind === "def", ids: t.result.runes.flat(), on: team.kind === "def" && t.kind === "def" });
+    return list.map((s) => ({ ...s, on: team.ex?.[s.k] ?? s.on }));
+  }, [acct, others, owned, team.kind, team.ex, team.id]);
+
+  // Risultato da mostrare: quello appena calcolato, o quello salvato riletto sull'account.
+  const wish = wishKey(team);
+  const fresh = found?.status === "ok" && found.wish === wish ? found : null;
+  const view = useMemo(() => {
+    if (fresh) return fresh.units;
+    if (!team.result || !acct || !owned) return null;
+    return readSaved({ units: team.units, owned, acct, runeIds: team.result.runes, leadSpd: speed });
+  }, [fresh, team, acct, owned, speed]);
+  const order = team.ordered ? [0, 1, 2] : null;
+
+  async function save(t = team) {
+    const r = await callApi(t.id ? `/api/my-teams/${t.id}` : "/api/my-teams", t.id ? "PUT" : "POST", { team: t });
+    if (!r.ok) { setMsg({ ok: false, text: r.error || r.data?.error || "Non salvato, riprova." }); return null; }
+    const next = r.data.team;
+    setTeam(next); setSaved(JSON.stringify(next));
+    if (!t.id) window.history.replaceState(null, "", `/miei-team/${next.id}`);
+    return next;
+  }
+  async function onSave() { setMsg(null); if (await save()) setMsg({ ok: true, text: "Salvato ✓" }); }
+
+  async function optimize() {
+    setMsg(null); setFound(null); setBusy({ pct: 0 });
+    top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTab("runes");
+    let step = 0;
+    const pause = async () => { step++; setBusy({ pct: Math.min(97, Math.round((step / 54) * 100)) }); await new Promise((r) => setTimeout(r)); };
+    await new Promise((r) => setTimeout(r, 40));
+    try {
+      const banned = new Set(sources.filter((s) => s.on).flatMap((s) => s.ids));
+      const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, pause });
+      setFound({ ...out, wish });
+      if (out.status === "ok") {
+        const result = { at: Date.now(), runes: out.units.map((u) => u.runes.map((r) => r.id)), units: out.units.map((u) => ({ sets: u.sets, main: mainsOf(u.runes), stats: u.stats, combat: u.combat })) };
+        await save({ ...team, result });
+      }
+    } catch (e) { setMsg({ ok: false, text: `Errore nel calcolo: ${e?.message || e}` }); }
+    setBusy(null);
+  }
+
+  async function act(action, okText) {
+    setMsg(null);
+    const t = dirty || isNew ? await save() : team;
+    if (!t) return null;
+    const r = await callApi(`/api/my-teams/${t.id}/action`, "POST", { action });
+    if (!r.ok) { setMsg({ ok: false, text: r.error || r.data?.error || "Non riuscito, riprova." }); return null; }
+    setTeam(r.data.team); setSaved(JSON.stringify(r.data.team));
+    if (okText) setMsg({ ok: true, text: okText });
+    return r.data.team;
+  }
+  async function onShare() { const t = team.shared && !dirty ? team : await act("share"); if (t) setShare(true); }
+  const direct = user.role === "admin" || (team.kind === "atk" && user.isDeckBuilder);
+  const where = team.kind === "def" ? "le difese consigliate" : "i deck pubblici";
+  const st = team.proposal?.status;
+  const onPropose = () => setAsk({
+    label: direct ? "Pubblica" : "Proponi",
+    text: direct ? `Finisce subito tra ${where}, col tuo nome. Si vedono mostri, set e statistiche, non le singole rune.` : `Lo mandi in revisione: se un Admin lo approva finisce tra ${where}, col tuo nome. Si vedono mostri, set e statistiche, non le singole rune.`,
+    go: () => act("propose", direct ? `Pubblicato tra ${where} ✓` : "Mandato in revisione ✓"),
+  });
+  async function onDelete() {
+    if (team.id) { const r = await callApi(`/api/my-teams/${team.id}`, "DELETE"); if (!r.ok) return setMsg({ ok: false, text: r.error || "Non eliminato." }); }
+    setSaved(JSON.stringify(team));
+    router.push("/miei-team");
+  }
+
+  const missing = owned ? team.units.filter((u, i) => u.name && !owned[i]).map((u) => u.name) : [];
+  const ready = full && acct && owned && !missing.length;
+  const actions = (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <button className="btn btn-gold" onClick={optimize} disabled={!ready || !!busy} style={{ flex: "1 1 190px", fontSize: 14, padding: "12px 14px" }}>{busy ? `Cerco… ${busy.pct}%` : view ? "⚡ Ricalcola" : "⚡ Ottimizza con le mie rune"}</button>
+      <button className="btn btn-primary" onClick={onSave} disabled={!!busy || (!dirty && !isNew) || !team.units.some((u) => u.name)} style={{ flex: "1 1 110px" }}>{dirty || isNew ? "Salva" : "Salvato ✓"}</button>
+    </div>
+  );
+
+  return (
+    <div ref={top} style={{ display: "flex", flexDirection: "column", gap: 12, scrollMarginTop: 10 }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <input value={team.name} onChange={(e) => patch({ name: e.target.value })} placeholder={full ? teamTitle(team) : "Nome del team (facoltativo)"} maxLength={60} style={{ flex: "1 1 200px", fontSize: 16 }} aria-label="Nome del team" />
+        <div style={{ display: "flex", gap: 6, flex: "1 1 200px" }}>
+          {[["atk", "⚔ Attacco"], ["def", "🛡 Difesa"]].map(([k, l]) => <button key={k} style={{ ...tabStyle(team.kind === k), padding: "8px" }} onClick={() => patch({ kind: k })} aria-pressed={team.kind === k}>{l}</button>)}
+        </div>
+      </div>
+      {st && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, color: "var(--text-muted)" }}>
+          <StatusBadge team={team} />
+          {st === "pending" && <>Aspetta l'ok di un Admin. <button onClick={() => act("withdraw")} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 12.5, padding: 0 }}>Ritira</button></>}
+          {st === "approved" && <>È tra {where}. Se lo cambi, riproponilo per aggiornarlo.</>}
+          {st === "rejected" && <span>{team.proposal.reason ? <>Motivo: <b style={{ color: "var(--text)" }}>{team.proposal.reason}</b></> : "Resta privato, puoi cambiarlo e riproporlo."}</span>}
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 6 }}>
+        <button style={tabStyle(tab === "wish")} onClick={() => setTab("wish")}>1 · Cosa voglio</button>
+        <button style={tabStyle(tab === "runes")} onClick={() => setTab("runes")}>2 · Le mie rune</button>
+      </div>
+      {msg && <div style={{ fontSize: 13, color: msg.ok ? C.green : C.red }}>{msg.text}</div>}
+
+      {tab === "wish" ? (
+        <>
+          <div style={{ fontSize: 12.5, color: "var(--text-muted)", lineHeight: 1.5 }}>
+            Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo, come in gioco: poi la porta più in alto che può. <b>Vuota</b> = ignorata. <b style={{ color: C.gold }}>CAP</b> = fermati lì, oltre non serve.
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
+            {team.units.map((u, i) => <UnitWish key={i} u={u} i={i} n={3} team={team} idx={idx} onChange={(x) => setUnit(i, x)} onLead={() => setLead(i)} onMove={(d) => move(i, d)} />)}
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <input type="checkbox" checked={team.ordered} onChange={(e) => patch({ ordered: e.target.checked })} style={{ accentColor: C.gold, width: 18, height: 18 }} />
+            Rispetta l'ordine dei turni (dal primo all'ultimo)
+          </label>
+          {sources.length > 0 && (
+            <Panel title="Rune da non toccare">
+              <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 8 }}>Quelle accese restano dove sono: l'ottimizzatore usa solo le altre.</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {sources.map((s) => (
+                  <button key={s.k} onClick={() => patch({ ex: { ...team.ex, [s.k]: !s.on } })} aria-pressed={s.on}
+                    style={{ borderRadius: 999, padding: "7px 12px", fontSize: 12.5, fontWeight: 700, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", border: `1px solid ${s.on ? C.gold : "var(--border)"}`, background: s.on ? "rgba(211,169,79,.16)" : "transparent", color: s.on ? C.gold : "var(--text-muted)" }}>
+                    {s.on ? "🔒 " : ""}{s.k !== "game" && (s.def ? "🛡 " : "⚔ ")}{s.label} · {s.ids.length}
+                  </button>
+                ))}
+              </div>
+            </Panel>
+          )}
+          <textarea value={team.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="Note: strategia, artefatti… (facoltative)" rows={3} maxLength={800} style={{ fontSize: 14 }} />
+          {loaded && !acct && <NoAccount onSaved={(c, m) => { setAcct(c); setMeta(m); }} />}
+          {full && missing.length > 0 && <div style={{ color: C.red, fontSize: 13 }}>Nel tuo account non c'è: {missing.join(", ")}. Puoi salvare e condividere il team, ma non ottimizzarlo.</div>}
+          {!full && <div style={{ fontSize: 12.5, color: "var(--text-faint)" }}>Scegli tutti e 3 i mostri per ottimizzare.</div>}
+          {actions}
+        </>
+      ) : (
+        <>
+          {busy && (
+            <Panel>
+              <div style={{ fontSize: 13.5, marginBottom: 8 }}>Cerco le rune migliori fra le tue {acct ? Object.keys(acct.runes).length.toLocaleString("it-IT") : ""}…</div>
+              <div style={{ height: 8, borderRadius: 4, background: "rgba(255,255,255,.08)", overflow: "hidden" }}><div style={{ width: `${busy.pct}%`, height: "100%", background: C.gold, transition: "width .2s" }} /></div>
+            </Panel>
+          )}
+          {!busy && found?.status === "norunes" && (
+            <Panel><b style={{ color: C.red }}>{found.tooMany ? `I set di ${found.name} chiedono più di 6 rune.` : found.name ? `Non hai abbastanza rune${found.sets.length ? ` ${found.sets.join(" + ")}` : ""} libere per ${found.name}.` : "Con le rune libere non esce un team completo."}</b>
+              <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4 }}>Cambia set o main stat, o sblocca qualche runa da "Rune da non toccare".</div></Panel>
+          )}
+          {!busy && view && <TeamResultView team={team} units={view} idx={idx} orderOk={orderOk(order, view)} />}
+          {!busy && !view && found?.status !== "norunes" && (
+            loaded && !acct ? <NoAccount onSaved={(c, m) => { setAcct(c); setMeta(m); }} />
+              : <Panel><div style={{ fontSize: 13, color: "var(--text-muted)" }}>{team.result ? "Le rune o i requisiti sono cambiati dall'ultima volta: ricalcola." : !full ? "Scegli prima i 3 mostri in \"Cosa voglio\"." : missing.length ? `Nel tuo account non c'è: ${missing.join(", ")}.` : "Premi Ottimizza: sceglie le 6 rune migliori per ogni mostro fra tutte le tue."}</div></Panel>
+          )}
+          {!busy && actions}
+          {acct && <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Le tue rune{acct.wizard ? ` (${acct.wizard})` : ""} sono del {new Date(meta?.at || acct.at).toLocaleDateString("it-IT", { day: "numeric", month: "long" })}. Si aggiornano da ATK Deck → Le mie rune. Gli artefatti sono quelli che il mostro ha addosso.</div>}
+        </>
+      )}
+
+      {full && !busy && (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--border-soft)", paddingTop: 12 }}>
+          <button className="btn btn-ghost" onClick={onShare}>🔗 Condividi</button>
+          {st !== "pending" && <button className="btn btn-ghost" onClick={onPropose}>{direct ? (st === "approved" ? "Aggiorna il pubblico" : "📣 Pubblica") : st === "approved" ? "Proponi l'aggiornamento" : "📣 Proponi come pubblico"}</button>}
+          {!isNew && <button className="btn btn-danger" onClick={() => setAsk({ danger: true, label: "Elimina", text: `Eliminare ${teamTitle(team)}?${st === "approved" ? " La versione pubblica resta." : ""}`, go: onDelete })}>🗑 Elimina</button>}
+        </div>
+      )}
+      {share && team.shared && (
+        <Panel title="Link del team">
+          <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 8 }}>Lo apre solo chi ha l'account sul sito. Vede mostri, set e statistiche, non le tue rune, e può copiarselo.</div>
+          <input readOnly value={teamLink(team.id)} onFocus={(e) => e.target.select()} style={{ fontSize: 13, marginBottom: 8 }} aria-label="Link del team" />
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn btn-primary" onClick={async () => { if (await copyText(teamLink(team.id))) setMsg({ ok: true, text: "Link copiato ✓" }); }}>Copia link</button>
+            <button className="btn btn-green" onClick={async () => { if (await copyText(chatText(team))) setMsg({ ok: true, text: "Copiato per WhatsApp ✓" }); }}>Copia per WhatsApp</button>
+            <button className="btn btn-ghost" onClick={async () => { await act("unshare", "Link spento: non lo apre più nessuno."); setShare(false); }}>Spegni il link</button>
+          </div>
+          {msg?.ok && <div style={{ fontSize: 12.5, color: C.green, marginTop: 8 }}>{msg.text}</div>}
+        </Panel>
+      )}
+      {ask && <ConfirmModal message={ask.text} confirmLabel={ask.label} safe={!ask.danger} onCancel={() => setAsk(null)} onConfirm={() => { const { go } = ask; setAsk(null); go(); }} />}
+    </div>
+  );
+}
+
+function NoAccount({ onSaved }) {
+  return (
+    <Panel title="Mi servono le tue rune">
+      <AccountPanel acct={null} meta={null} onSaved={onSaved} />
+    </Panel>
+  );
+}
