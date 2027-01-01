@@ -17,7 +17,7 @@ function RuneInfo({ r, idx }) {
   return (
     <div style={box}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-        <SetIcon name={r.set} size={18} /><b style={{ fontSize: 14 }}>{r.set}, slot {r.slot}</b><span style={{ color: "var(--text-faint)" }}>+{r.up}</span>
+        <SetIcon name={r.set} size={18} /><b style={{ fontSize: 14 }}>{r.set}, slot {r.slot}</b>{r.as && <span style={{ color: C.gold, fontSize: 12 }}>fa da {r.as}</span>}<span style={{ color: "var(--text-faint)" }}>+{r.up}</span>
         {r.usedElsewhere && <span title="È anche in altri team salvati o in difesa: se la cambi, cambia anche lì." style={{ marginLeft: "auto", fontSize: 10.5, color: C.yellow, border: `1px solid ${C.yellow}`, borderRadius: 4, padding: "0 5px" }}>usata altrove</span>}
       </div>
       {main && <div style={{ fontWeight: 800, color: C.gold }}>{line(main)}{pre && <span style={{ color: "#cdb6ff", fontWeight: 600 }}> · {line(pre)}</span>}</div>}

@@ -330,7 +330,7 @@ function TeamSets({ value = [], onChange }) {
           <select value={value[i] || ""} onChange={(e) => set(i, e.target.value)} style={{ fontSize: 12.5, width: 118, padding: "4px 5px" }} aria-label={`Set su chiunque ${i + 1}`}>
             <option value="">{i ? "+ altro" : "Nessuno"}</option>
             <optgroup label="Per tutta la squadra">{FOR_ALL.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>
-            <optgroup label="Altri">{SET_NAMES.filter((x) => !FOR_ALL.includes(x)).map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>
+            <optgroup label="Altri">{SET_NAMES.filter((x) => !FOR_ALL.includes(x) && x !== "Intangible").map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>
           </select>
         </span>
       ))}

@@ -27,7 +27,7 @@ export function SetsPicker({ value, onChange, label, width = 112 }) {
             {list[i] && <SetIcon name={list[i]} size={18} />}
             <select value={list[i] || ""} onChange={(e) => set(i, e.target.value)} style={{ fontSize: 12, width, padding: "2px 4px" }}>
               <option value="">{i === 0 ? "Set libero" : "—"}</option>
-              {SET_NAMES.map((s) => <option key={s} value={s}>{s}</option>)}
+              {SET_NAMES.filter((s) => s !== "Intangible").map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </span>
         ))}

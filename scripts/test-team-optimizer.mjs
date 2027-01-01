@@ -16,7 +16,7 @@ const L = (n) => import(pathToFileURL(join(tmp, n + ".mjs")).href);
 const { optimizeTeam, whoHas, hasSets } = await L("teamOptimizer");
 const { setTurn, orderOf, cleanTeam } = await L("teamModel");
 const { runeVec, sheetFast, unitBase } = await L("runeOptimizer");
-const { SET_ID, setPieces } = await L("presetReq");
+const { SET_ID, setPieces, setsFromRunes, fullCounts } = await L("presetReq");
 
 let seed = 42;
 const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
@@ -42,30 +42,47 @@ const value = (u, w, s, combat) => {
   if (on("critRate") && on("critDmg")) v *= 1 + (Math.min(100, s.critRate) * s.critDmg) / 1e4; else if (on("critDmg")) v *= 1 + s.critDmg / 100;
   return v;
 };
-for (let k = 0; k < 14; k++) {
-  const sets = pick([["Violent"], ["Swift"], ["Will"], [], ["Fatal", "Blade"]]), ids = sets.map((x) => SET_ID[x]), list = [];
+// dal 14 in poi: anche una runa Intangible per slot (una sola per mostro)
+let withWild = 0, wilds = 0;
+for (let k = 0; k < 34; k++) {
+  const wild = k >= 14;
+  const sets = pick(wild ? [["Violent", "Will"], ["Swift"], ["Fight", "Will"], ["Violent"], ["Fatal", "Blade"], ["Will"]] : [["Violent"], ["Swift"], ["Will"], [], ["Fatal", "Blade"]]), ids = sets.map((x) => SET_ID[x]), list = [];
   for (let s = 1; s <= 6; s++) for (let j = 0; j < 7; j++) list.push(rune(s, ids.length && j < 5 ? ids[j % ids.length] : pick([13, 3, 15, 8, 4, 1])));
+  if (wild) for (let s = 1; s <= 6; s++) { list.splice(list.findIndex((x) => x.slot === s), 2); list.push(rune(s, 25)); }
   const u = unit(1), w = wish({ setsOpt: sets, mins: pick([{ spd: 130 }, { atk: 900, critRate: 30, critDmg: 60 }, { hp: 12000, def: 700, spd: 110 }, { atk: 900, critDmg: 60, spd: 115 }]) });
   const r = await optimizeTeam({ units: [w], owned: [u], acct: acctOf(list, [u]) });
   const b = unitBase(u), by = [1, 2, 3, 4, 5, 6].map((s) => list.filter((x) => x.slot === s).map((x) => [x, runeVec(x)]));
-  let best = 0;
+  let best = 0, top = false;
   const rec = (i, cur) => {
     if (i < 6) { for (const x of by[i]) { cur.push(x); rec(i + 1, cur); cur.pop(); } return; }
-    const c = {}; for (const [x] of cur) c[x.set] = (c[x.set] || 0) + 1;
+    let c = {}; for (const [x] of cur) c[x.set] = (c[x.set] || 0) + 1;
+    if (c[25] > 1) return;
+    c = fullCounts(c);
     if (sets.some((x) => (c[SET_ID[x]] || 0) < setPieces(x))) return;
     const s = sheetFast(b, cur.map((x) => x[1]), c);
     for (const m in w.mins) if (s[m] < w.mins[m]) return;
     const combat = b.spd + Math.ceil((b.spd * (25 * Math.floor((c[3] || 0) / 4) + 15)) / 100) + cur.reduce((a, x) => a + x[1].fspd, 0);
-    best = Math.max(best, value(u, w, s, combat));
+    const v = value(u, w, s, combat);
+    if (v > best) { best = v; top = !!c[25]; }
   };
   rec(0, []);
   if (!best) continue;
   cases++;
+  if (top) wilds++;
+  if (r.units?.[0]?.runes.some((x) => x.set === "Intangible")) withWild++;
   const got = r.status === "ok" && !r.units[0].short.length ? value(u, w, r.units[0].stats, r.units[0].combat) : 0;
   if (got >= best * 0.9995) exact++;
   ok(`caso ${k}: entro il 3% dal massimo`, got >= best * 0.97, `${got} / ${best}`);
 }
 ok("quasi sempre il massimo esatto", exact >= cases * 0.8, `${exact}/${cases}`);
+ok("Intangible: usata quando conviene", wilds > 3 && withWild >= wilds - 1, `${withWild}/${wilds}`);
+{ // la regola del gioco: completa il set solo se è l'unico a cui manca un pezzo
+  const sets = (...l) => setsFromRunes(l.map((n) => ({ set_id: SET_ID[n] }))).join("+"), V = "Violent", I = "Intangible", F = "Fight", W = "Will";
+  ok("Intangible: 5 Fight = tre Fight", sets(F, F, F, F, F, I) === "Fight+Fight+Fight", sets(F, F, F, F, F, I));
+  ok("Intangible: 3 Violent e 2 Will", sets(V, V, I, V, W, W) === "Violent+Will");
+  ok("Intangible: 4 Violent e 1 Will", sets(V, V, I, V, V, W) === "Violent+Will");
+  ok("Intangible: 3 Violent e 1 Will = niente", sets(V, V, I, V, W, "Rage") === "");
+}
 
 // 2) un team intero: regole
 const big = [];
