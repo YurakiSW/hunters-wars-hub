@@ -113,7 +113,7 @@ export default function UnitWish({ u, i, team, idx, phone, profiles, order, onCh
           );
         })}
       </div>
-      {crit.pct > 0 && (wantsCrit || (crit.buff && crit.from !== i)) && <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>CRI Rate: con {critWho} ha <b style={{ color: C.green }}>+{crit.pct}%</b>, sulla scheda basta <b style={{ color: "var(--text)" }}>{100 - crit.pct}%</b> (+{Math.max(0, 100 - crit.pct - (baseOf("critRate") || 15))}).</div>}
+      {crit.pct > 0 && (wantsCrit || (crit.buff && crit.from !== i)) && <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>CRI Rate: con {critWho} ha <b style={{ color: C.green }}>+{crit.pct}%</b>, {(u.mins?.critRate || 0) > 100 - crit.pct ? "quindi punto a" : "sulla scheda basta"} <b style={{ color: "var(--text)" }}>{100 - crit.pct}%</b> (+{Math.max(0, 100 - crit.pct - (baseOf("critRate") || 15))}){(u.mins?.critRate || 0) > 100 - crit.pct ? " e il resto va sulle altre stats" : ""}.</div>}
       {critSkills.length > 0 && <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>Solo con la {critSkills.map(([n, c]) => `S${n} altri +${c}% CRI Rate`).join(", con la ")}.</div>}
       {profiles[i]?.critMaybe && <div style={{ fontSize: 11.5, color: "var(--text-faint)", marginTop: 4 }}>Ha una skill che alza il CRI Rate solo in certi casi: non la conto.</div>}
       <ArtWish u={u} i={i} profiles={profiles} onChange={onChange} />

@@ -80,7 +80,7 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
         if (phone && i !== sel) return null;
         const w = team.units[i];
         // verde = minimo raggiunto, rosso = sotto; le statistiche senza minimo restano neutre
-        const reqUnit = { stats: Object.fromEntries(STAT_KEYS.filter((k) => w.mins[k]).map((k) => [k, { lvl: "range", opt: w.mins[k], acc: w.mins[k] }])) };
+        const reqUnit = { stats: Object.fromEntries(STAT_KEYS.filter((k) => u.mins[k]).map((k) => [k, { lvl: "range", opt: u.mins[k], acc: u.mins[k] }])) };
         const mine = w.art?.fx || [], fx = [...new Set([...mine, ...mainAuto(autoFx(w, i, profiles))])];
         return (
           <GamePanel key={i}>

@@ -107,8 +107,8 @@ export default function TeamEditor({ initial, user, idx }) {
   const view = useMemo(() => {
     if (fresh) return fresh.units;
     if (!team.result || !acct || !owned) return null;
-    return readSaved({ units: team.units, owned, acct, runeIds: team.result.runes, artIds: team.result.arts, leadSpd: speed, grind: team.grind, turns: !!team.turns });
-  }, [fresh, team, acct, owned, speed]);
+    return readSaved({ units: team.units, owned, acct, runeIds: team.result.runes, artIds: team.result.arts, leadSpd: speed, grind: team.grind, order: orderOf(team), profiles });
+  }, [fresh, team, acct, owned, speed, profiles]);
   const order = orderOf(team);
 
   async function save(t = team) {
@@ -130,7 +130,7 @@ export default function TeamEditor({ initial, user, idx }) {
     await new Promise((r) => setTimeout(r, 40));
     try {
       const off = sources.filter((s) => s.on), banned = new Set(off.flatMap((s) => s.ids)), bannedArts = new Set(off.flatMap((s) => s.arts));
-      const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, profiles, shapes, grind: team.grind, bannedArts, teamSets: team.teamSets, pause });
+      const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, profiles, shapes, grind: team.grind, prev: team.result?.runes || null, bannedArts, teamSets: team.teamSets, pause });
       setFound({ ...out, wish });
       if (out.status === "ok") {
         const result = { at: Date.now(), grind: team.grind, runes: out.units.map((u) => u.runes.map((r) => r.id)), arts: acct.arts ? out.units.map((u) => u.arts.map((a) => a?.id ?? null)) : null, units: out.units.map((u, i) => ({ sets: u.sets, main: mainsOf(u.runes), stats: u.stats, combat: u.combat, art: u.arts ? { ...artOf(u.arts), want: mainAuto(autoFx(team.units[i], i, profiles)) } : null })) };

@@ -139,6 +139,12 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   const far = await optimizeTeam({ units: [wish({ name: "A", mins: { spd: 190 } }), wish({ name: "B", mins: { atk: 1200, spd: 1 }, stop: { spd: true } }), wish({ name: "C", mins: { hp: 15000 } })], owned: own, acct, shapes: [boost], order: [0, 1, 2] });
   ok("SPD vuota: più vicino che con la SPD lasciata stare", t.turns.ok && t.units[1].combat > far.units[1].combat, `${t.units.map((u) => Math.round(u.combat))} / ${far.units.map((u) => Math.round(u.combat))}`);
   const P = [readProfile("1;SC;;52AS|xg1|"), readProfile("1;;;37A|64Ax|84A"), readProfile("1;;;40A|60A|90Ax;30")];
+  const { trueMins } = await L("teamTurns");
+  ok("CRI Rate scritto oltre il necessario: coi buff si ferma a 70", trueMins({ mins: { critRate: 85, atk: 1 } }, { pct: 30 }).critRate === 70 && trueMins({ mins: { critRate: 60 } }, { pct: 30 }).critRate === 60 && trueMins({ mins: { critRate: 85 } }, { pct: 0 }).critRate === 85);
+  const cu = (cr) => [wish({ name: "A", mins: { spd: 150 } }), wish({ name: "B", mins: { atk: 1100, critRate: cr, critDmg: 90 } }), wish({ name: "C", mins: { hp: 15000 } })], go = (cr, o = {}) => optimizeTeam({ units: cu(cr), owned: own, acct, profiles: P, order: [0, 1, 2], ...o });
+  const hi = await go(90), fair = await go(70), again = await go(70, { prev: fair.units.map((u) => u.runes.map((x) => x.id)) });
+  ok("CRI Rate 90 col buff = come chiedere 70", hi.units[1].mins.critRate === 70 && hi.units[1].stats.critDmg === fair.units[1].stats.critDmg && hi.units[1].stats.atk === fair.units[1].stats.atk);
+  ok("ricalcolo senza cambiare niente: stesse rune", ids(again).join() === ids(fair).join());
   ok("CRI Rate: +30 dal buff di chi gioca prima", critBonus(1, { profiles: P, ord: [0, 1, 2] }).pct === 30 && critBonus(1, { profiles: P, ord: [1, 0, 2] }).pct === 0);
   ok("CRI Rate: buff più bonus della sua skill, e CRIT Rate UP", critBonus(2, { profiles: P, ord: [0, 1, 2] }).pct === 60 && critBonus(1, { profiles: P, ord: [0, 1, 2], eff: 20 }).pct === 36);
 }
@@ -163,6 +169,9 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   const r3 = pickArtifacts({ units: W.map((w, i) => (i ? w : { ...w, art: { left: "ATK", right: null, fx: [218] } })), owned: own, profiles: P, acct: ac, gain: () => 0 });
   const top = Math.max(...Object.values(arts).filter((a) => a.t === 1 && a.m === 101 && (a.k === 1 || a.k === 98)).map((a) => a.s.find((e) => e[0] === 218)?.[1] || 0));
   ok("effetto e main scritti comandano", r3[0][0].m === 101 && (r3[0][0].s.find((e) => e[0] === 218)?.[1] || 0) >= top * 0.8, JSON.stringify(r3[0][0]));
+  const { mainsWanted } = await L("artifacts"), mainOf = (r, i) => r[i].map((x) => x.m);
+  ok("main: ATK su chi chiede ATK, HP su chi chiede HP, anche con effetti peggiori", mainOf(r1, 1).every((m) => m === 101) && mainOf(r1, 2).every((m) => m === 100), JSON.stringify(r1.map((l) => l.map((x) => x.m))));
+  ok("main: solo crit = la stat su cui picchia", mainsWanted(wish({ mins: { critDmg: 150 } }), P[1]).join() === "ATK" && mainsWanted(wish({ mins: { critDmg: 150 } }), readProfile("2;;;30D|")).join() === "DEF");
   const c = cleanTeam({ units: [{ name: "A", art: { left: "HP", right: "boh", fx: [206, 206, 999, "226"] } }, {}, {}] }).units[0].art;
   ok("artefatti puliti al salvataggio", c.left === "HP" && c.right === null && c.fx.join() === "206,226" && MAX_FX === 6);
   ok("carta del mostro dalle skill", artProfile("Attack", [{ slot: 2, description: "Increases the Attack Speed of all allies.", effects: [{ effect: { name: "Increase ATK SPD", type: "Buff" }, aoe: true }], aoe: true }, { slot: 1, description: "Attacks.", multiplier_formula: "{ATK}*(8 - 2*{Target Current HP %})", hits: 1, effects: [] }]) === "1;S;;66A|x", artProfile("Attack", []));
