@@ -10,8 +10,7 @@ import { fxText, ART_MAIN_NAME, SIDES } from "../../lib/artifacts";
 
 const box = { background: "rgba(0,0,0,.25)", border: "1px solid rgba(211,169,79,.45)", borderRadius: 9, padding: "9px 11px", fontSize: 13, lineHeight: 1.45, marginTop: 8 };
 const where = (x, idx) => { const o = x.onMid != null ? idx?.byComId?.get(x.onMid)?.name : null; return x.already ? "Ce l'ha già addosso ✓" : o ? <>Ora su: <b style={{ color: "var(--text)" }}>{o}</b></> : "Nell'inventario"; };
-// HP, ATK e DEF senza % sono fissi: scritto chiaro (Flora, 1/1/2027).
-const line = (s) => `${s.label} +${s.value}${s.pct ? "%" : ["HP", "ATK", "DEF"].includes(s.label) ? " fisso" : ""}`;
+const line = (s) => `${s.label} +${s.value}${s.pct ? "%" : ""}`;
 
 function RuneInfo({ r, idx }) {
   const main = statLine(r.pri), pre = statLine(r.pre);
@@ -27,7 +26,7 @@ function RuneInfo({ r, idx }) {
           const s = statLine(e);
           if (!s) return null;
           const now = e.length > 4 ? statLine([e[0], e[1], e[2], e[4]]) : null; // prima del grind
-          return <div key={i} style={{ color: now ? C.green : "var(--text-muted)" }}>{now ? <>{line(now).replace(" fisso", "")} → <b>{line(s).split("+")[1]}</b></> : line(s)}{s.gem ? <span style={{ color: "#cdb6ff", fontSize: 11, whiteSpace: "nowrap" }}> gemma</span> : null}{!now && s.grind ? <span style={{ color: C.yellow, fontSize: 11, whiteSpace: "nowrap" }}> grind {s.grind}</span> : null}</div>;
+          return <div key={i} style={{ color: now ? C.green : "var(--text-muted)" }}>{now ? <>{line(now)} → <b>{s.value}{s.pct ? "%" : ""}</b></> : line(s)}{s.gem ? <span style={{ color: "#cdb6ff", fontSize: 11, whiteSpace: "nowrap" }}> gemma</span> : null}{!now && s.grind ? <span style={{ color: C.yellow, fontSize: 11, whiteSpace: "nowrap" }}> grind {s.grind}</span> : null}</div>;
         })}
       </div>
       {(r.sec || []).some((e) => e.length > 4) && <div style={{ color: C.green, fontSize: 11.5 }}>In verde: da grindare.</div>}
