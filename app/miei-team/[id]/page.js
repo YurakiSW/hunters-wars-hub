@@ -42,8 +42,8 @@ export default function TeamPage() {
   return (
     <div>
       <Header user={user} />
-      <div style={{ maxWidth: 1040, margin: "0 auto", padding: "18px 16px 60px" }}>
-        <a href="/miei-team" style={{ display: "inline-block", fontSize: 13, color: "var(--violet)", textDecoration: "none", marginBottom: 12 }}>← I miei team</a>
+      <div style={{ maxWidth: 1040, margin: "0 auto", padding: "12px 16px 50px" }}>
+        {!mine && <a href="/miei-team" style={{ display: "inline-block", fontSize: 13, color: "var(--violet)", textDecoration: "none", marginBottom: 8 }}>← I miei team</a>}
         {error ? <p style={{ color: "var(--text-muted)" }}>{error}</p>
           : mine ? <TeamEditor initial={team} user={user} idx={idx} />
             : (

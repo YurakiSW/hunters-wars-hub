@@ -48,7 +48,7 @@ export default function MyTeamsPage() {
         {err && <p style={{ color: "var(--red)", fontSize: 13 }}>{err}</p>}
         <div className="deck-gallery">
           {list.map((t) => (
-            <TeamTile key={t.id} units={t.units} title={t.name} idx={idx} onOpen={() => router.push(`/miei-team/${t.id}`)}>
+            <TeamTile key={t.id} units={t.units} idx={idx} onOpen={() => router.push(`/miei-team/${t.id}`)}>
               <KindBadge kind={t.kind} /><StatusBadge team={t} />
               <div style={{ flex: 1 }} />
               <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{t.result ? `SPD ${t.result.units.map((u) => u.combat).join(" · ")}` : "rune da calcolare"}</span>

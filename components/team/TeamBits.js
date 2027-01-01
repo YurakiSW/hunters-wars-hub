@@ -13,8 +13,7 @@ export const teamLink = (id) => `${window.location.origin}/miei-team/${id}`;
 export function chatText(team) {
   const deck = toDeck(team);
   deck.units.forEach((u, i) => { const m = minsText(team.units[i]); if (m) u.notes = [`Minimi: ${m}`]; });
-  const head = team.name?.trim() ? `*${team.name.trim()}*${team.kind === "def" ? " (difesa)" : ""}\n` : "";
-  return `${head}${formatTeamForChat(deck)}${team.notes?.trim() ? `\n\n${team.notes.trim()}` : ""}\n\n${teamLink(team.id)}`;
+  return `${team.kind === "def" ? "🛡 *Difesa*\n" : ""}${formatTeamForChat(deck)}${team.notes?.trim() ? `\n\n${team.notes.trim()}` : ""}\n\n${teamLink(team.id)}`;
 }
 export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { window.prompt("Copia da qui:", text); return false; }
@@ -31,10 +30,9 @@ export function StatusBadge({ team }) {
 }
 
 // Stesso riquadro della galleria di ATK Deck.
-export function TeamTile({ units, title, idx, onOpen, children }) {
+export function TeamTile({ units, idx, onOpen, children }) {
   return (
     <div onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }} className="deck-tile" style={{ cursor: "pointer" }}>
-      {title && <div className="f-display" style={{ fontSize: 14, textAlign: "center", padding: "10px 10px 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>}
       <div style={{ display: "flex", justifyContent: "center", gap: 10, padding: "12px 6px 6px" }}>
         {units.map((u, i) => (
           <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, width: 78 }}>
@@ -44,6 +42,21 @@ export function TeamTile({ units, title, idx, onOpen, children }) {
         ))}
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px 9px", flexWrap: "wrap", borderTop: "1px solid rgba(211,169,79,.18)", marginTop: 4 }}>{children}</div>
+    </div>
+  );
+}
+// Telefono: i 3 mostri in fila, si tocca quello da vedere (Flora, 1/1/2027).
+export function UnitStrip({ units, sel, onSel, idx, ordered, notes = [] }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
+      {units.map((u, i) => (
+        <button key={i} onClick={() => onSel(i)} aria-pressed={sel === i} aria-label={u.name || `Mostro ${i + 1}`}
+          style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 0, padding: "9px 4px 6px", borderRadius: 11, border: `1.5px solid ${sel === i ? C.gold : "var(--border)"}`, background: sel === i ? "rgba(211,169,79,.13)" : "var(--surface)", color: "var(--text)" }}>
+          {u.name ? <GameMonster name={u.name} lead={u.lead} idx={idx} size={40} /> : <EmptySlot size={46} />}
+          <span style={{ fontSize: 11, fontWeight: 700, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name || "Scegli"}</span>
+          {(notes[i] || ordered) && <span className="f-mono" style={{ fontSize: 10.5, color: notes[i]?.color || "var(--violet)", fontWeight: 700 }}>{notes[i]?.text || `Turno ${i + 1}`}</span>}
+        </button>
+      ))}
     </div>
   );
 }

@@ -5,14 +5,14 @@ import { useState } from "react";
 import { GameMonster, GamePanel, RuneHex, SetChip, StatPanel, C } from "../deck/GameBits";
 import { RuneCard } from "../deck/JsonOptimizer";
 import { STAT_CODE_LABEL, STAT_KEYS, STAT_LABEL } from "../../lib/presetReq";
-import { fmt } from "./TeamBits";
+import { fmt, UnitStrip } from "./TeamBits";
 
-export default function TeamResultView({ team, units, idx, orderOk }) {
+export default function TeamResultView({ team, units, idx, orderOk, phone, sel, onSel }) {
   const [open, setOpen] = useState({});
   const move = units.reduce((a, u) => a + u.runes.filter((r) => !r.already).length, 0);
   const short = units.some((u) => u.short.length);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: phone ? 8 : 12 }}>
       <GamePanel>
         <div style={{ fontWeight: 800, fontSize: 14, color: short || !orderOk ? C.yellow : C.green }}>
           {short ? "Con queste rune non arrivi a tutti i minimi" : !orderOk ? "Minimi raggiunti, ma l'ordine dei turni non torna" : "Tutti i minimi raggiunti ✓"}
@@ -23,7 +23,7 @@ export default function TeamResultView({ team, units, idx, orderOk }) {
           </div>
         ))}
         <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6 }}>{move ? `${move} rune da spostare in gioco${move < 18 ? `, ${18 - move} già al loro posto` : ""}.` : "Hai già addosso tutte le rune giuste."}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+        {!phone && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
           {units.map((u, i) => (
             <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               {i > 0 && <span style={{ color: "var(--text-faint)" }}>{team.ordered ? "›" : "·"}</span>}
@@ -32,10 +32,13 @@ export default function TeamResultView({ team, units, idx, orderOk }) {
             </span>
           ))}
           <span style={{ fontSize: 11, color: "var(--text-faint)" }}>SPD in battaglia, con torre 15% e leader</span>
-        </div>
+        </div>}
+        {phone && <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>Sotto ogni mostro: SPD in battaglia, con torre 15% e leader.</div>}
       </GamePanel>
+      {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} notes={units.map((u) => ({ text: `SPD ${u.combat}`, color: u.short.length ? C.red : C.green }))} />}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
       {units.map((u, i) => {
+        if (phone && i !== sel) return null;
         const w = team.units[i];
         // verde = minimo raggiunto, rosso = sotto; le statistiche senza minimo restano neutre
         const reqUnit = { stats: Object.fromEntries(STAT_KEYS.filter((k) => w.mins[k]).map((k) => [k, { lvl: "range", opt: w.mins[k], acc: w.mins[k] }])) };

@@ -20,7 +20,7 @@ export function SetsPicker({ value, onChange, label }) {
   const pieces = setsPieces(list);
   return (
     <div>
-      <div style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 3 }}>{label} {pieces > 6 && <span style={{ color: C.red }}>(più di 6 rune!)</span>}</div>
+      {(label || pieces > 6) && <div style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 3 }}>{label} {pieces > 6 && <span style={{ color: C.red }}>(più di 6 rune!)</span>}</div>}
       <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
         {[0, 1, 2].map((i) => (i <= list.length) && (
           <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>

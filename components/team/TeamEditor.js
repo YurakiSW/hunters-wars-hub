@@ -11,13 +11,14 @@ import { normalizeMonsterName } from "../../lib/textUtils";
 import { optimizeTeam, readSaved, ownedUnit, orderOk } from "../../lib/teamOptimizer";
 import { STAT_CODE_LABEL } from "../../lib/presetReq";
 import { callApi } from "../admin/shared";
+import { useNarrow } from "../NumStep";
 import UnitWish from "./UnitWish";
 import TeamResultView from "./TeamResultView";
-import { Panel, StatusBadge, teamTitle, chatText, copyText, teamLink } from "./TeamBits";
+import { Panel, StatusBadge, UnitStrip, teamTitle, chatText, copyText, teamLink } from "./TeamBits";
 
 const tabStyle = (on) => ({ flex: 1, padding: "10px 8px", fontSize: 13.5, fontWeight: 800, borderRadius: 9, border: `1px solid ${on ? C.gold : "var(--border)"}`, background: on ? "rgba(211,169,79,.14)" : "transparent", color: on ? C.gold : "var(--text-muted)" });
 const mainsOf = (runes) => Object.fromEntries(runes.filter((r) => r.slot % 2 === 0).map((r) => [r.slot, STAT_CODE_LABEL[r.pri?.[0]] || null]));
-// Cambiare cosa si vuole rende vecchio il risultato; nome e note no.
+// Cambiare cosa si vuole rende vecchio il risultato; le note no.
 const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.main, u.mins, u.stop]), t.ordered]);
 
 export default function TeamEditor({ initial, user, idx }) {
@@ -34,6 +35,8 @@ export default function TeamEditor({ initial, user, idx }) {
   const [ask, setAsk] = useState(null);     // conferma: { text, label, go }
   const { acct, setAcct, meta, setMeta, loaded } = useAccount();
   const top = useRef(null);
+  const phone = useNarrow(940);             // telefono (anche in orizzontale) e tablet: un mostro per volta, si sceglie dalla striscia
+  const [sel, setSel] = useState(0);
   const dirty = JSON.stringify(team) !== saved;
   const isNew = !team.id;
 
@@ -48,8 +51,14 @@ export default function TeamEditor({ initial, user, idx }) {
   const patch = (p) => setTeam((t) => ({ ...t, ...p }));
   // cambiato il mostro, le rune trovate prima non valgono più
   const setUnit = (i, u) => setTeam((t) => ({ ...t, units: t.units.map((x, j) => (j === i ? u : x)), result: u.name === t.units[i].name ? t.result : null }));
+  // Scelto un mostro, sul telefono si passa da solo al prossimo posto vuoto.
+  const pickUnit = (i, u) => {
+    setUnit(i, u);
+    if (!team.units[i].name && u.name) { const next = team.units.findIndex((x, j) => j !== i && !x.name); setSel(next < 0 ? 0 : next); }
+  };
   const setLead = (i) => setTeam((t) => ({ ...t, units: t.units.map((x, j) => ({ ...x, lead: j === i })) }));
   const move = (i, d) => setTeam((t) => { const units = [...t.units]; [units[i], units[i + d]] = [units[i + d], units[i]]; return { ...t, units, result: null }; });
+  const moveSel = (i, d) => { move(i, d); setSel(i + d); };
 
   const full = team.units.every((u) => u.name);
   const speed = useMemo(() => (idx && full ? deckSpeedContext({ units: team.units, turnOrder: [] }, idx, normalizeMonsterName).leadSpd : [0, 0, 0]), [team.units, idx, full]);
@@ -133,22 +142,21 @@ export default function TeamEditor({ initial, user, idx }) {
     router.push("/miei-team");
   }
 
+  const foot = phone ? { padding: "8px 11px", fontSize: 12.5 } : undefined;
   const missing = owned ? team.units.filter((u, i) => u.name && !owned[i]).map((u) => u.name) : [];
   const ready = full && acct && owned && !missing.length;
   const actions = (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <button className="btn btn-gold" onClick={optimize} disabled={!ready || !!busy} style={{ flex: "1 1 190px", fontSize: 14, padding: "12px 14px" }}>{busy ? `Cerco… ${busy.pct}%` : view ? "⚡ Ricalcola" : "⚡ Ottimizza con le mie rune"}</button>
+      <button className="btn btn-gold" onClick={optimize} disabled={!ready || !!busy} style={{ flex: "1 1 170px", fontSize: 14, padding: phone ? "11px 8px" : "12px 14px" }}>{busy ? `Cerco… ${busy.pct}%` : view ? "⚡ Ricalcola" : phone ? "⚡ Ottimizza" : "⚡ Ottimizza con le mie rune"}</button>
       <button className="btn btn-primary" onClick={onSave} disabled={!!busy || (!dirty && !isNew) || !team.units.some((u) => u.name)} style={{ flex: "1 1 110px" }}>{dirty || isNew ? "Salva" : "Salvato ✓"}</button>
     </div>
   );
 
   return (
-    <div ref={top} style={{ display: "flex", flexDirection: "column", gap: 12, scrollMarginTop: 10 }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <input value={team.name} onChange={(e) => patch({ name: e.target.value })} placeholder={full ? teamTitle(team) : "Nome del team (facoltativo)"} maxLength={60} style={{ flex: "1 1 200px", fontSize: 16 }} aria-label="Nome del team" />
-        <div style={{ display: "flex", gap: 6, flex: "1 1 200px" }}>
-          {[["atk", "⚔ Attacco"], ["def", "🛡 Difesa"]].map(([k, l]) => <button key={k} style={{ ...tabStyle(team.kind === k), padding: "8px" }} onClick={() => patch({ kind: k })} aria-pressed={team.kind === k}>{l}</button>)}
-        </div>
+    <div ref={top} style={{ display: "flex", flexDirection: "column", gap: phone ? 8 : 12, scrollMarginTop: 10 }}>
+      <div style={{ display: "flex", gap: 6 }}>
+        <a href="/miei-team" aria-label="Torna a I miei team" title="I miei team" style={{ display: "flex", alignItems: "center", padding: "0 12px", borderRadius: 9, border: "1px solid var(--border)", color: "var(--violet)", textDecoration: "none", fontWeight: 800, fontSize: 13, whiteSpace: "nowrap" }}>{phone ? "←" : "← I miei team"}</a>
+        {[["atk", "⚔ Attacco"], ["def", "🛡 Difesa"]].map(([k, l]) => <button key={k} style={{ ...tabStyle(team.kind === k), padding: phone ? "6px" : "8px", fontSize: phone ? 12.5 : 13.5 }} onClick={() => patch({ kind: k })} aria-pressed={team.kind === k}>{l}</button>)}
       </div>
       {st && (
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, color: "var(--text-muted)" }}>
@@ -166,19 +174,20 @@ export default function TeamEditor({ initial, user, idx }) {
 
       {tab === "wish" ? (
         <>
-          <div style={{ fontSize: 12.5, color: "var(--text-muted)", lineHeight: 1.5 }}>
-            Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo, come in gioco: poi la porta più in alto che può. <b>Vuota</b> = ignorata. <b style={{ color: C.gold }}>CAP</b> = fermati lì, oltre non serve.
+          {phone && <UnitStrip units={team.units} sel={sel} onSel={setSel} idx={idx} ordered={team.ordered} />}
+          <div style={{ fontSize: phone ? 11.5 : 12.5, color: "var(--text-muted)", lineHeight: 1.4 }}>
+            Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo: poi la porta più in alto che può. <b>Vuota</b> = ignorata. <b style={{ color: C.gold }}>CAP</b> = fermati lì, oltre non serve.
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
-            {team.units.map((u, i) => <UnitWish key={i} u={u} i={i} n={3} team={team} idx={idx} onChange={(x) => setUnit(i, x)} onLead={() => setLead(i)} onMove={(d) => move(i, d)} />)}
+            {team.units.map((u, i) => (phone && i !== sel ? null : <UnitWish key={i} u={u} i={i} n={3} team={team} idx={idx} phone={phone} onChange={(x) => pickUnit(i, x)} onLead={() => setLead(i)} onMove={(d) => moveSel(i, d)} />))}
           </div>
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
             <input type="checkbox" checked={team.ordered} onChange={(e) => patch({ ordered: e.target.checked })} style={{ accentColor: C.gold, width: 18, height: 18 }} />
             Rispetta l'ordine dei turni (dal primo all'ultimo)
           </label>
           {sources.length > 0 && (
-            <Panel title="Rune da non toccare">
-              <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 8 }}>Quelle accese restano dove sono: l'ottimizzatore usa solo le altre.</div>
+            <Panel style={{ padding: 10 }}>
+              <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 7 }}><b style={{ color: C.gold }}>Rune da non toccare</b> (accese = bloccate)</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {sources.map((s) => (
                   <button key={s.k} onClick={() => patch({ ex: { ...team.ex, [s.k]: !s.on } })} aria-pressed={s.on}
@@ -189,7 +198,7 @@ export default function TeamEditor({ initial, user, idx }) {
               </div>
             </Panel>
           )}
-          <textarea value={team.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="Note: strategia, artefatti… (facoltative)" rows={3} maxLength={800} style={{ fontSize: 14 }} />
+          <textarea value={team.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="Note: strategia, artefatti… (facoltative)" rows={phone && !team.notes ? 1 : 3} maxLength={800} style={{ fontSize: 14 }} />
           {loaded && !acct && <NoAccount onSaved={(c, m) => { setAcct(c); setMeta(m); }} />}
           {full && missing.length > 0 && <div style={{ color: C.red, fontSize: 13 }}>Nel tuo account non c'è: {missing.join(", ")}. Puoi salvare e condividere il team, ma non ottimizzarlo.</div>}
           {!full && <div style={{ fontSize: 12.5, color: "var(--text-faint)" }}>Scegli tutti e 3 i mostri per ottimizzare.</div>}
@@ -207,7 +216,7 @@ export default function TeamEditor({ initial, user, idx }) {
             <Panel><b style={{ color: C.red }}>{found.tooMany ? `I set di ${found.name} chiedono più di 6 rune.` : found.name ? `Non hai abbastanza rune${found.sets.length ? ` ${found.sets.join(" + ")}` : ""} libere per ${found.name}.` : "Con le rune libere non esce un team completo."}</b>
               <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4 }}>Cambia set o main stat, o sblocca qualche runa da "Rune da non toccare".</div></Panel>
           )}
-          {!busy && view && <TeamResultView team={team} units={view} idx={idx} orderOk={orderOk(order, view)} />}
+          {!busy && view && <TeamResultView team={team} units={view} idx={idx} orderOk={orderOk(order, view)} phone={phone} sel={sel} onSel={setSel} />}
           {!busy && !view && found?.status !== "norunes" && (
             loaded && !acct ? <NoAccount onSaved={(c, m) => { setAcct(c); setMeta(m); }} />
               : <Panel><div style={{ fontSize: 13, color: "var(--text-muted)" }}>{team.result ? "Le rune o i requisiti sono cambiati dall'ultima volta: ricalcola." : !full ? "Scegli prima i 3 mostri in \"Cosa voglio\"." : missing.length ? `Nel tuo account non c'è: ${missing.join(", ")}.` : "Premi Ottimizza: sceglie le 6 rune migliori per ogni mostro fra tutte le tue."}</div></Panel>
@@ -218,10 +227,10 @@ export default function TeamEditor({ initial, user, idx }) {
       )}
 
       {full && !busy && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--border-soft)", paddingTop: 12 }}>
-          <button className="btn btn-ghost" onClick={onShare}>🔗 Condividi</button>
-          {st !== "pending" && <button className="btn btn-ghost" onClick={onPropose}>{direct ? (st === "approved" ? "Aggiorna il pubblico" : "📣 Pubblica") : st === "approved" ? "Proponi l'aggiornamento" : "📣 Proponi come pubblico"}</button>}
-          {!isNew && <button className="btn btn-danger" onClick={() => setAsk({ danger: true, label: "Elimina", text: `Eliminare ${teamTitle(team)}?${st === "approved" ? " La versione pubblica resta." : ""}`, go: onDelete })}>🗑 Elimina</button>}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", borderTop: "1px solid var(--border-soft)", paddingTop: phone ? 8 : 12 }}>
+          <button className="btn btn-ghost" style={foot} onClick={onShare}>🔗 Condividi</button>
+          {st !== "pending" && <button className="btn btn-ghost" style={foot} onClick={onPropose}>{direct ? (st === "approved" ? "📣 Aggiorna" : "📣 Pubblica") : st === "approved" ? "📣 Riproponi" : phone ? "📣 Proponi" : "📣 Proponi come pubblico"}</button>}
+          {!isNew && <button className="btn btn-danger" style={foot} onClick={() => setAsk({ danger: true, label: "Elimina", text: `Eliminare ${teamTitle(team)}?${st === "approved" ? " La versione pubblica resta." : ""}`, go: onDelete })}>🗑 Elimina</button>}
         </div>
       )}
       {share && team.shared && (

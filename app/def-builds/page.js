@@ -115,7 +115,7 @@ export default function DefBuildsPage() {
         {view === "teams" ? (
           <div className="deck-gallery">
             {teams.filter((t) => tokens.every((k) => t.units.some((u) => u.name.toLowerCase().includes(k)))).map((t) => (
-              <TeamTile key={t.id} title={t.buildName} units={t.units.map((u, i) => ({ ...u, setsOpt: t.req.units[i].setsOpt }))} idx={idx} onOpen={() => setOpenTeam(t)}>
+              <TeamTile key={t.id} units={t.units.map((u, i) => ({ ...u, setsOpt: t.req.units[i].setsOpt }))} idx={idx} onOpen={() => setOpenTeam(t)}>
                 <span className="f-mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>di {formatNickname(t.authorNickname)}</span>
               </TeamTile>
             ))}
@@ -309,7 +309,7 @@ export default function DefBuildsPage() {
 
       {openTeam && (
         <DeckSheet
-          def deck={{ ...openTeam, buildLabel: openTeam.buildName || "Difesa consigliata" }} idx={idx} canManage={canManage}
+          def deck={{ ...openTeam, buildLabel: "Difesa consigliata" }} idx={idx} canManage={canManage}
           onClose={() => setOpenTeam(null)} author={formatNickname(openTeam.authorNickname)}
           onCopy={() => copyText(formatTeamForChat(openTeam))}
           onDelete={async () => {
