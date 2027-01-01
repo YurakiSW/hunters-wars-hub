@@ -9,7 +9,6 @@ import { useMonsterIndex } from "../../components/deck/GameBits";
 import { callApi } from "../../components/admin/shared";
 import { TeamTile, StatusBadge, KindBadge } from "../../components/team/TeamBits";
 import { AccountPanel, useAccount } from "../../components/deck/JsonOptimizer";
-import { fromDeck } from "../../lib/teamModel";
 
 // I miei team (Flora, 1/1/2027): i team costruiti da ogni giocatore con le sue rune,
 // d'attacco e di difesa. Li vede solo lui finché non li condivide o li propone.
@@ -20,7 +19,6 @@ export default function MyTeamsPage() {
   const [teams, setTeams] = useState(null);
   const [err, setErr] = useState("");
   const [kind, setKind] = useState("all");
-  const [adding, setAdding] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
   const account = useAccount({ metaOnly: true });
 
@@ -44,7 +42,7 @@ export default function MyTeamsPage() {
           <button className="btn btn-ghost" onClick={() => setShowAccount(true)} title="Mostri, rune e artefatti del tuo account: servono a calcolare i team">
             🧾 Le mie rune{account.meta || account.acct ? ` · ${new Date(account.meta?.at || account.acct.at).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}` : ": da caricare"}
           </button>
-          <button className="btn btn-gold" onClick={() => setAdding(true)}>+ Nuovo team</button>
+          <button className="btn btn-gold" onClick={() => router.push(`/miei-team/nuovo?tipo=${kind === "def" ? "def" : "atk"}`)}>+ Nuovo team</button>
         </div>
         {teams?.length > 0 && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
@@ -73,35 +71,6 @@ export default function MyTeamsPage() {
           <AccountPanel acct={account.acct} meta={account.meta} onSaved={(c, m) => { account.setAcct(c); if (m) { account.setMeta(m); setShowAccount(false); } }} />
         </Modal>
       )}
-      {adding && <NewTeam idx={idx} onClose={() => setAdding(false)} go={(q) => router.push(`/miei-team/nuovo${q}`)} />}
     </div>
-  );
-}
-
-// Da zero, o partendo da un deck pubblico già pronto.
-function NewTeam({ idx, onClose, go }) {
-  const [decks, setDecks] = useState(null);
-  const [q, setQ] = useState("");
-  useEffect(() => { callApi("/api/decks").then((r) => setDecks(r.data.decks || [])); }, []);
-  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const list = (decks || []).filter((d) => words.every((w) => d.units.slice(0, 3).some((u) => u.name.toLowerCase().includes(w))));
-  return (
-    <Modal title="Nuovo team" onClose={onClose}>
-      <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
-        <button className="btn btn-gold" style={{ flex: 1, padding: "14px 8px" }} onClick={() => go("?tipo=atk")}>⚔ Attacco</button>
-        <button className="btn btn-primary" style={{ flex: 1, padding: "14px 8px" }} onClick={() => go("?tipo=def")}>🛡 Difesa</button>
-      </div>
-      <div className="section-label">Oppure parti da un deck pubblico</div>
-      <input placeholder="Cerca per mostro..." value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: "8px 0", fontSize: 16 }} />
-      <div style={{ maxHeight: "46vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
-        {!decks && <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Caricamento...</p>}
-        {list.map((d) => (
-          <TeamTile key={d.id} units={fromDeck(d).units} idx={idx} onOpen={() => go(`?da=${d.id}`)}>
-            <span className="badge" style={{ background: "var(--violet-soft)", color: "var(--violet)" }}>{d.buildLabel}</span>
-          </TeamTile>
-        ))}
-        {decks && !list.length && <p style={{ color: "var(--text-faint)", fontSize: 13 }}>Nessun deck trovato.</p>}
-      </div>
-    </Modal>
   );
 }

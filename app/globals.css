@@ -30,11 +30,17 @@
 
 * { box-sizing: border-box; }
 /* Barre di scorrimento scure e sottili ovunque: quelle bianche del browser stonano (Flora, 1/1/2027). */
-* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-/* Safari non legge le due righe sopra: qui vale la sua versione. */
-::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
-::-webkit-scrollbar-corner { background: transparent; }
+@supports (scrollbar-color: auto) {
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+}
+/* Safari non ha scrollbar-color, e se trova scrollbar-width ignora la versione sua qui sotto
+   e torna bianca: per questo le due strade stanno separate. */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+}
 /* File di schede o icone: se non ci stanno si scorrono col dito, senza barra. */
 .no-bar { scrollbar-width: none; }
 .no-bar::-webkit-scrollbar { display: none; }

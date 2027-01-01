@@ -18,6 +18,7 @@ import { callApi } from "../admin/shared";
 import { useNarrow } from "../NumStep";
 import UnitWish from "./UnitWish";
 import TeamResultView from "./TeamResultView";
+import StartFrom from "./StartFrom";
 import { Panel, StatusBadge, UnitStrip, teamTitle, chatText, copyText, teamLink } from "./TeamBits";
 
 const tabStyle = (on) => ({ flex: 1, padding: "10px 8px", fontSize: 13.5, fontWeight: 800, borderRadius: 9, border: `1px solid ${on ? C.gold : "var(--border)"}`, background: on ? "rgba(211,169,79,.14)" : "transparent", color: on ? C.gold : "var(--text-muted)" });
@@ -38,6 +39,7 @@ export default function TeamEditor({ initial, user, idx }) {
   const [msg, setMsg] = useState(null);     // { ok, text }
   const [share, setShare] = useState(false);
   const [update, setUpdate] = useState(false); // riquadro per ricaricare il JSON
+  const [from, setFrom] = useState(false);  // finestra "parti da uno già pronto"
   const [ask, setAsk] = useState(null);     // conferma: { text, label, go }
   const { acct, setAcct, meta, setMeta, loaded } = useAccount();
   const top = useRef(null);
@@ -199,6 +201,11 @@ export default function TeamEditor({ initial, user, idx }) {
 
       {tab === "wish" ? (
         <>
+          {isNew && !team.units.some((u) => u.name) && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, color: "var(--text-muted)" }}>
+              Scegli i 3 mostri, oppure <button className="btn btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={() => setFrom(true)}>parti da {team.kind === "def" ? "una difesa consigliata" : "un deck pubblico"}</button>
+            </div>
+          )}
           {phone && <UnitStrip units={team.units} sel={sel} onSel={setSel} idx={idx} turns={team.turns} onTurn={onTurn} />}
           <div style={{ fontSize: phone ? 11.5 : 12.5, color: "var(--text-muted)", lineHeight: 1.4 }}>
             Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo: la porta più in alto che può. <b>Vuota</b> = ignorata{team.turns ? " (SPD vuota = gioca attaccato a quello prima)" : ""}. <b style={{ color: C.gold }}>CAP</b> = oltre non serve. <b style={{ color: "var(--violet)" }}>↑</b> = dopo quelle col numero, alza anche questa. <b style={{ color: "var(--violet)" }}>1 2 3</b> = turni, ritocca per spegnerli.
@@ -297,6 +304,7 @@ export default function TeamEditor({ initial, user, idx }) {
           {msg?.ok && <div style={{ fontSize: 12.5, color: C.green, marginTop: 8 }}>{msg.text}</div>}
         </Panel>
       )}
+      {from && <StartFrom kind={team.kind} idx={idx} onClose={() => setFrom(false)} onPick={(t) => { setTeam(t); setSel(0); setFrom(false); }} />}
       {ask && <ConfirmModal message={ask.text} confirmLabel={ask.label} safe={!ask.danger} onCancel={() => setAsk(null)} onConfirm={() => { const { go } = ask; setAsk(null); go(); }} />}
     </div>
   );
