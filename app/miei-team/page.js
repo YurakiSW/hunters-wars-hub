@@ -8,6 +8,7 @@ import Sticker from "../../components/Sticker";
 import { useMonsterIndex } from "../../components/deck/GameBits";
 import { callApi } from "../../components/admin/shared";
 import { TeamTile, StatusBadge, KindBadge } from "../../components/team/TeamBits";
+import { AccountPanel, useAccount } from "../../components/deck/JsonOptimizer";
 import { fromDeck } from "../../lib/teamModel";
 
 // I miei team (Flora, 1/1/2027): i team costruiti da ogni giocatore con le sue rune,
@@ -20,6 +21,8 @@ export default function MyTeamsPage() {
   const [err, setErr] = useState("");
   const [kind, setKind] = useState("all");
   const [adding, setAdding] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
+  const account = useAccount({ metaOnly: true });
 
   useEffect(() => {
     fetch("/api/me").then((r) => r.json()).then((d) => {
@@ -38,6 +41,9 @@ export default function MyTeamsPage() {
       <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px 20px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
           <h1 className="f-display" style={{ fontSize: 22, margin: 0, flex: 1, minWidth: 130 }}>I miei team</h1>
+          <button className="btn btn-ghost" onClick={() => setShowAccount(true)} title="Mostri, rune e artefatti del tuo account: servono a calcolare i team">
+            🧾 Le mie rune{account.meta || account.acct ? ` · ${new Date(account.meta?.at || account.acct.at).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}` : ": da caricare"}
+          </button>
           <button className="btn btn-gold" onClick={() => setAdding(true)}>+ Nuovo team</button>
         </div>
         {teams?.length > 0 && (
@@ -51,7 +57,7 @@ export default function MyTeamsPage() {
             <TeamTile key={t.id} units={t.units} idx={idx} onOpen={() => router.push(`/miei-team/${t.id}`)}>
               <KindBadge kind={t.kind} /><StatusBadge team={t} />
               <div style={{ flex: 1 }} />
-              <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{t.result ? `SPD ${t.result.units.map((u) => Math.round(u.combat)).join(" · ")}` : "rune da calcolare"}</span>
+              <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{t.result ? `SPD ${t.result.units.map((u) => Math.round(u.stats?.spd ?? u.combat)).join(" · ")}` : "rune da calcolare"}</span>
             </TeamTile>
           ))}
         </div>
@@ -62,6 +68,11 @@ export default function MyTeamsPage() {
           </div>
         )}
       </div>
+      {showAccount && (
+        <Modal title="Le mie rune" onClose={() => setShowAccount(false)}>
+          <AccountPanel acct={account.acct} meta={account.meta} onSaved={(c, m) => { account.setAcct(c); if (m) { account.setMeta(m); setShowAccount(false); } }} />
+        </Modal>
+      )}
       {adding && <NewTeam idx={idx} onClose={() => setAdding(false)} go={(q) => router.push(`/miei-team/nuovo${q}`)} />}
     </div>
   );

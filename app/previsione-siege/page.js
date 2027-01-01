@@ -152,7 +152,7 @@ export default function PrevisioneSiegePage() {
                     <div className="f-mono" style={{ fontSize: 11, letterSpacing: ".12em", textTransform: "uppercase", color: "var(--text-faint)", marginBottom: 6 }}>
                       Se nelle {f.sieges.used === 1 ? "prossima siege" : `${f.sieges.used} siege rimanenti`} facciamo…
                     </div>
-                    <div style={{ overflowX: "auto" }}>
+                    <div style={{ overflowX: "auto", overflowY: "hidden" }}>
                       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                         <thead>
                           <tr style={{ color: "var(--text-faint)", textAlign: "left" }}>
@@ -203,7 +203,7 @@ export default function PrevisioneSiegePage() {
               <input placeholder="Cerca una gilda" value={query} onChange={(e) => setQuery(e.target.value)} style={{ maxWidth: 220, marginLeft: "auto" }} />
             </div>
             <div style={{ border: "1px solid var(--border)", borderRadius: 12, background: "var(--surface)", overflow: "hidden", marginBottom: 14 }}>
-              <div style={{ overflowX: "auto" }}>
+              <div style={{ overflowX: "auto", overflowY: "hidden" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 700 }}>
                   <thead>
                     <tr style={{ color: "var(--text-faint)", textAlign: "left", background: "var(--bg-soft)" }}>
@@ -402,7 +402,7 @@ function ArchiveSection() {
                   <Card label="Periodo" value={detail.begin ? `${fmtDay(detail.begin)} → ${fmtDay(detail.end)}` : "?"} sub={`${detail.snapshotCount} classifiche salvate`} />
                 </div>
                 {detail.final.stale && <div style={{ color: "var(--text-muted)", fontSize: 12, marginBottom: 8 }}>L'ultima classifica salvata poteva non includere l'ultima siege.</div>}
-                <div style={{ overflowX: "auto", border: "1px solid var(--border)", borderRadius: 10 }}>
+                <div style={{ overflowX: "auto", overflowY: "hidden", border: "1px solid var(--border)", borderRadius: 10 }}>
                   <table style={{ width: "100%", borderCollapse: "collapse" }}>
                     <thead>
                       <tr style={{ textAlign: "left", color: "var(--text-faint)" }}>

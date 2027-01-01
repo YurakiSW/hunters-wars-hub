@@ -31,6 +31,13 @@
 * { box-sizing: border-box; }
 /* Barre di scorrimento scure e sottili ovunque: quelle bianche del browser stonano (Flora, 1/1/2027). */
 * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+/* Safari non legge le due righe sopra: qui vale la sua versione. */
+::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+::-webkit-scrollbar-corner { background: transparent; }
+/* File di schede o icone: se non ci stanno si scorrono col dito, senza barra. */
+.no-bar { scrollbar-width: none; }
+.no-bar::-webkit-scrollbar { display: none; }
 
 body {
   margin: 0;
@@ -229,6 +236,7 @@ a.btn { text-decoration: none; }
   .hwh-nav { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; gap: 8px !important; }
   .hwh-nav > a, .hwh-nav > button { width: 100%; box-sizing: border-box; justify-content: flex-start; }
   .hwh-nav > .hwh-nav-me { justify-content: center; }
+  .hwh-nav > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-content: center; }
 }
 /* Natale: animazioni pixel art */
 .hwh-fa { animation: hwhFa .34s steps(1) infinite; }

@@ -106,7 +106,6 @@ export default function DefBuildsPage() {
           <button className={`btn ${view === "live" ? "btn-gold" : "btn-ghost"}`} onClick={() => setView("live")}>Attive</button>
           <button className={`btn ${archive ? "btn-gold" : "btn-ghost"}`} onClick={() => setView("archive")}>Archivio ({arch.length})</button>
           {teams.length > 0 && <button className={`btn ${view === "teams" ? "btn-gold" : "btn-ghost"}`} onClick={() => setView("teams")}>Consigliate ({teams.length})</button>}
-          <a className="btn btn-primary" href="/miei-team" title="Costruisci le tue difese e trova le rune migliori fra le tue">🛡 I miei team</a>
           <div style={{ flex: 1 }} />
           <span className="f-mono" style={{ fontSize: 11.5, color: "var(--text-faint)" }}>
             {view === "teams" ? "proposte dai membri, approvate da un Admin" : archive ? `${arch.length} difese eliminate in gioco` : `${data.cards.filter((c) => !c.proposalFor).length} difese · ricontrollo a ogni siege e a ogni invio di dati`}

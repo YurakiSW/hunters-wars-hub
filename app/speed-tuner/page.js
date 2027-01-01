@@ -1253,7 +1253,7 @@ function Timeline({ sim, ticks, onTicks }) {
 function TickTable({ seg }) {
   const n = seg.order.length ? seg.rows.get(seg.order[0].key).length : 0;
   return (
-    <div style={{ overflowX: "auto" }}>
+    <div style={{ overflowX: "auto", overflowY: "hidden" }}>
       <table style={{ borderCollapse: "separate", borderSpacing: 2, fontSize: 10.5 }}>
         <thead>
           <tr>

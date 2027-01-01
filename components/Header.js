@@ -173,6 +173,7 @@ export default function Header({ user }) {
           {!academy && <NavPill href="/difese-gilda" icon="🛡" accent="blue">Difese Gilda</NavPill>}
           {!academy && <NavPill href="/def-builds" icon="🧱" accent="ember">DEF BUILDS</NavPill>}
           {!academy && <NavPill href="/deck-build" icon="🗡" accent="violet">ATK Deck</NavPill>}
+          {!academy && <NavPill href="/miei-team" icon="🧩" accent="gold">I miei team</NavPill>}
           {!academy && <NavPill href="/previsione-siege" icon="📈" accent="red">Previsione</NavPill>}
           <NavPill href="/speed-tuner" icon="⏱" accent="blue">Speed Tuner</NavPill>
           {canManage && !academy && (

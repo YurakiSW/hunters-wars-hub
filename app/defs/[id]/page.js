@@ -373,7 +373,7 @@ function CounterCard({ counter: c, user, canManage, managerNicknames, onEdit, on
           </div>
 
           <div className="section-label">Speed Tuning</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 14, overflowX: "auto" }}>
+          <div className="no-bar" style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 14, overflowX: "auto", overflowY: "hidden" }}>
             {c.turnOrder.map((name, i) => (
               <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 52 }}>

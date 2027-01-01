@@ -77,7 +77,7 @@ export default function DeckSheet({
           </div>
 
           {/* Schede */}
-          <div style={{ display: "flex", gap: 4, padding: "8px 10px 0", borderBottom: "1px solid var(--border)", overflowX: "auto", background: "var(--bg-soft)" }}>
+          <div className="no-bar" style={{ display: "flex", gap: 4, padding: "8px 10px 0", borderBottom: "1px solid var(--border)", overflowX: "auto", overflowY: "hidden", background: "var(--bg-soft)" }}>
             {TABS.map((t) => (
               <button key={t.id} onClick={() => setTab(t.id)} style={{
                 padding: "8px 12px", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", cursor: "pointer",
@@ -130,7 +130,7 @@ function TurnOrder({ deck }) {
   return (
     <div>
       <div className="section-label">Ordine SPD</div>
-      <div style={{ display: "flex", alignItems: "center", gap: 4, overflowX: "auto", paddingTop: 8 }}>
+      <div className="no-bar" style={{ display: "flex", alignItems: "center", gap: 4, overflowX: "auto", overflowY: "hidden", paddingTop: 8 }}>
         {deck.turnOrder.map((name, i) => (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 56 }}>

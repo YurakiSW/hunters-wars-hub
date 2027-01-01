@@ -8,24 +8,19 @@ import { STAT_KEYS, STAT_LABEL } from "../../lib/presetReq";
 import { whoHas, hasSets } from "../../lib/teamOptimizer";
 import { orderOf } from "../../lib/teamModel";
 import { critBonus } from "../../lib/teamTurns";
-import { fxTotals, fxName, fxShort, fxText, autoFx, mainAuto } from "../../lib/artifacts";
+import { fxTotals, fxShort, autoFx, mainAuto } from "../../lib/artifacts";
 import { fmt, UnitStrip } from "./TeamBits";
 
-// Gli effetti utili, sommati sui due artefatti; rosso = scritto dal giocatore ma non trovato.
-function ArtTotals({ mine, fx, arts }) {
-  const list = fxTotals(fx, arts).filter(([c, v]) => v || mine.includes(c));
-  if (!list.length) return null;
-  return (
-    <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 7 }}>
-      {list.map(([c, v]) => <span key={c} style={{ fontSize: 11.5, fontWeight: 700, borderRadius: 6, padding: "2px 7px", background: "rgba(0,0,0,.25)", border: `1px solid ${v ? "rgba(211,169,79,.35)" : "rgba(255,120,120,.4)"}`, color: v ? C.green : "#ffb3b5" }}>{v ? fxShort(c) + fxText(c, Math.round(v * 10) / 10).slice(fxName(c).length) : `${fxShort(c)}: non trovato`}</span>)}
-    </div>
-  );
+// Effetti scritti dal giocatore che nessuno dei due artefatti ha. Gli altri si vedono
+// aprendo l'artefatto (Flora, 1/1/2027).
+function ArtMissing({ mine, arts }) {
+  const no = fxTotals(mine, arts).filter(([, v]) => !v).map(([c]) => fxShort(c));
+  return no.length ? <div style={{ fontSize: 12, color: "#ffb3b5", marginTop: 6 }}>Artefatti: non trovato {no.join(", ")}.</div> : null;
 }
 // CRI Rate vero quando attacca, coi buff e le sue passive.
 function CritLine({ u, bonus, units }) {
   if (!bonus.pct) return null;
-  const why = [bonus.buff && `buff di ${units[bonus.from].name} +${bonus.buff}%`, bonus.own && `sua skill +${bonus.own}%`].filter(Boolean).join(", ");
-  return <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>CRI Rate quando attacca: <b style={{ color: C.green }}>{Math.min(100, u.stats.critRate + bonus.pct)}%</b> ({why})</div>;
+  return <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }} title={[bonus.buff && `Buff di ${units[bonus.from].name} +${bonus.buff}%`, bonus.own && `sua skill +${bonus.own}%`].filter(Boolean).join(", ")}>CRI Rate coi buff: <b style={{ color: C.green }}>{Math.min(100, u.stats.critRate + bonus.pct)}%</b></div>;
 }
 // Chi può infilarsi fra i nostri turni: stessa simulazione dello Speed Tuner.
 function TurnLine({ turns, order, units }) {
@@ -96,7 +91,7 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
             </div>
             <GearView key={u.runes.map((r) => r.id).join()} u={u} idx={idx} fx={fx} stats={<StatPanel reqUnit={reqUnit} base={u.base} values={u.stats} plainColor="var(--text)" compact totals={["spd"]} />} between={<>
               {(w.mins.critRate || w.mins.critDmg || w.then?.critRate) && <CritLine u={u} bonus={critBonus(i, { profiles, ord: order, eff: u.arts ? fxTotals([207], u.arts)[0][1] : 0 })} units={units} />}
-              {u.arts && <ArtTotals mine={mine} fx={fx} arts={u.arts} />}
+              {u.arts && mine.length > 0 && <ArtMissing mine={mine} arts={u.arts} />}
             </>} />
           </GamePanel>
         );
