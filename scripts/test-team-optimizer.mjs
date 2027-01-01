@@ -141,7 +141,7 @@ const swift = await one({ setsOpt: ["Swift"], mins: { spd: 120 } });
 ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${plain.spd} / ${swift.spd}`);
 // turni e buff: chi non ha la SPD scritta gioca attaccato, con barra e speed buff ne serve meno; CRI Rate coi buff
 {
-  const { makeTurns, critBonus } = await L("teamTurns"), { tunerShape } = await L("speedTunerUnit"), { readProfile } = await L("artProfile");
+  const { makeTurns, critBonus, EVEN } = await L("teamTurns"), { tunerShape } = await L("speedTunerUnit"), { readProfile } = await L("artProfile");
   const U = [wish({ name: "A" }), wish({ name: "B" }), wish({ name: "C" })], bases = [100, 100, 100];
   const boost = tunerShape({ name: "A", com2usId: 1, baseSpeed: 100, spdBuff: true, spdBuffCd: 4, atbBoost: 30, atbBoostCd: 4, supSk: { buff: 3, all: 3 } });
   const plain = makeTurns({ units: U, ord: [0, 1, 2], bases }), help = makeTurns({ units: U, shapes: [boost], ord: [0, 1, 2], bases }), up = makeTurns({ units: U, shapes: [boost], ord: [0, 1, 2], bases, effs: [0, 40, 0] });
@@ -149,7 +149,12 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   ok("senza aiuti serve la SPD del primo", n(plain).near > 298 && n(plain).hi < 300.1, JSON.stringify(n(plain)));
   ok("con barra e speed buff ne serve molta meno", n(help).near < 240 && n(help).near > 150, n(help).near);
   ok("SPD UP Effect: ancora meno", n(up).near < n(help).near, `${n(up).near} ${n(help).near}`);
-  ok("attaccati: nessuno si infila", help.report([300, n(help).near + 1, n(help).near + 0.5]).cuts.length === 0 || help.report([300, n(help).near + 1, n(help).near + 0.5]).cuts[0].i === 2);
+  const cuts = (T, spd) => T.report(spd).cuts.filter((c) => c.from < spd[0] - EVEN), from = (T, spd, i) => cuts(T, spd).find((c) => c.i === i)?.from ?? Infinity;
+  ok("attaccati: nessuno si infila", !cuts(help, [300, n(help).near + 1, n(help).near + 0.5]).some((c) => c.i === 1));
+  // il secondo è lento: al terzo basta non farsi tagliare prima di quanto è già tagliato lui
+  const slow = help.window(2, [300, 190, null]).near, tight = help.window(2, [300, n(help).near + 1, null]).near;
+  ok("terzo: si ferma quando altra SPD non cambia i turni", slow < tight && Math.abs(from(help, [300, 190, slow], 2) - from(help, [300, 190, 190 - 0.6], 2)) <= 1, JSON.stringify([slow, tight, from(help, [300, 190, slow], 2), from(help, [300, 190, 189.4], 2)]));
+  ok("terzo: con meno SPD si farebbe tagliare prima", from(help, [300, 190, slow - 6], 2) < from(help, [300, 190, slow], 2), JSON.stringify([from(help, [300, 190, slow - 6], 2), from(help, [300, 190, slow], 2)]));
   ok("staccati: dice da che SPD lo tagliano", (() => { const r = help.report([300, 180, 170]); return r.ok && r.cuts.length === 2 && r.cuts[0].from < 300 && r.cuts[0].from > 200; })(), JSON.stringify(help.report([300, 180, 170])));
   ok("ordine sbagliato visto", !plain.report([200, 250, 150]).ok);
   const t = await optimizeTeam({ units: [wish({ name: "A", mins: { spd: 190 } }), wish({ name: "B", mins: { atk: 1200 } }), wish({ name: "C", mins: { hp: 15000 } })], owned: own, acct, shapes: [boost], order: [0, 1, 2] });

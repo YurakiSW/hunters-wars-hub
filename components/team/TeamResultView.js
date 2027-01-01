@@ -7,7 +7,7 @@ import { toGrind } from "../../lib/grinds";
 import { STAT_KEYS, STAT_LABEL } from "../../lib/presetReq";
 import { whoHas, hasSets } from "../../lib/teamOptimizer";
 import { orderOf, siegeSpd } from "../../lib/teamModel";
-import { buffsOn } from "../../lib/teamTurns";
+import { buffsOn, EVEN } from "../../lib/teamTurns";
 import { fxTotals, fxShort, autoFx, mainAuto } from "../../lib/artifacts";
 import { fmt, UnitStrip } from "./TeamBits";
 
@@ -26,7 +26,7 @@ function BuffLine({ u, on, units }) {
 }
 // Chi può infilarsi fra i nostri turni: stessa simulazione dello Speed Tuner.
 function TurnLine({ turns, order, units }) {
-  const top = units[order[0]], cut = turns.cuts.filter((c) => c.from < top.combat - 1.5);
+  const top = units[order[0]], cut = turns.cuts.filter((c) => c.from < top.combat - EVEN);
   if (!cut.length) return <div style={{ fontSize: 12.5, color: "var(--text)", marginTop: 4 }}>Turni attaccati ✓ Un nemico più lento di {top.name} ({spd(top.combat)} in battaglia) non si infila in mezzo.</div>;
   return cut.map((c) => <div key={c.i} style={{ fontSize: 12.5, color: C.yellow, marginTop: 4 }}>Prima di {units[c.i].name} può infilarsi un nemico con almeno {c.from} SPD in battaglia.</div>);
 }
