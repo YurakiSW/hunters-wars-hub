@@ -48,6 +48,7 @@ export default function UnitWish({ u, i, team, idx, phone, profiles, order, onCh
   };
   // CRI Rate che prende in battaglia da buff e passive: sulla scheda ne basta meno.
   const crit = critBonus(i, { profiles, ord: order }), critWho = [crit.buff && (crit.from === i ? "il suo buff" : `il buff di ${team.units[crit.from].name}`), crit.own && "la sua skill"].filter(Boolean).join(" e ");
+  const wantsCrit = ["critRate", "critDmg"].some((k) => u.mins?.[k] || u.then?.[k]);
   // Bonus di una skill che non è quella che picchia di più: si dice, non si conta.
   const skills = profiles[i]?.skills || [], hard = Math.max(0, ...skills.map((s) => s.pow)), critSkills = skills.map((s, n) => [n + 1, s.crit, s.pow]).filter(([, c, pow]) => c && pow < hard);
   const later = (k) => { const then = { ...u.then }; if (then[k]) delete then[k]; else then[k] = true; onChange({ ...u, then }); };
@@ -112,7 +113,7 @@ export default function UnitWish({ u, i, team, idx, phone, profiles, order, onCh
           );
         })}
       </div>
-      {crit.pct > 0 && <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>CRI Rate: con {critWho} ha <b style={{ color: C.green }}>+{crit.pct}%</b>, sulla scheda basta <b style={{ color: "var(--text)" }}>{100 - crit.pct}%</b> (+{Math.max(0, 100 - crit.pct - (baseOf("critRate") || 15))}).</div>}
+      {crit.pct > 0 && (wantsCrit || (crit.buff && crit.from !== i)) && <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>CRI Rate: con {critWho} ha <b style={{ color: C.green }}>+{crit.pct}%</b>, sulla scheda basta <b style={{ color: "var(--text)" }}>{100 - crit.pct}%</b> (+{Math.max(0, 100 - crit.pct - (baseOf("critRate") || 15))}).</div>}
       {critSkills.length > 0 && <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>Solo con la {critSkills.map(([n, c]) => `S${n} altri +${c}% CRI Rate`).join(", con la ")}.</div>}
       {profiles[i]?.critMaybe && <div style={{ fontSize: 11.5, color: "var(--text-faint)", marginTop: 4 }}>Ha una skill che alza il CRI Rate solo in certi casi: non la conto.</div>}
       <ArtWish u={u} i={i} profiles={profiles} onChange={onChange} />

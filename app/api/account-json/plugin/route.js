@@ -2,7 +2,7 @@ import { getCurrentUser } from "../../../../lib/auth";
 import { getOrCreateKey } from "../../../../lib/accountStore";
 
 // Plugin SWEX personale, già compilato con la chiave del giocatore: a ogni
-// login nel gioco manda al sito mostri, rune e artefatti (solo quelli) per ATK Deck.
+// login nel gioco manda al sito mostri, rune, artefatti e team salvati (solo quelli).
 export async function GET(request) {
   const user = await getCurrentUser();
   if (!user || user.status !== "approved") return new Response("Non autorizzato.", { status: 401 });
@@ -19,7 +19,7 @@ export async function GET(request) {
 }
 
 const PLUGIN = String.raw`// Plugin SWEX "HuntersWarsAccount" per __NICK__ (Hunters Wars Hub).
-// A ogni login nel gioco manda al sito SOLO i tuoi mostri, rune e artefatti
+// A ogni login nel gioco manda al sito SOLO i tuoi mostri, rune, artefatti e team salvati
 // (niente altro del profilo), così su ATK Deck "Dal mio account" è sempre
 // aggiornato.
 //
@@ -62,13 +62,14 @@ function compactAccount(d) {
     for (const rid of arr(eq.rune_id_list)) siegeDef[rid] = eq.unit_id;
     for (const rid of arr(eq.artifact_id_list)) siegeArt[rid] = eq.unit_id;
   }
+  const decks = arr(d.deck_list).map((k) => ({ t: k && k.deck_type, u: arr(k && k.unit_id_list).filter(Boolean), e: arr(k && k.equip).map((q) => [q.unit_id, arr(q.rune_id_list), arr(q.artifact_id_list)]) }));
   const used = {};
   const mark = (equip) => { for (const eq of arr(equip)) for (const rid of arr(eq && eq.rune_id_list)) used[rid] = (used[rid] || 0) + 1; };
   for (const dk of arr(d.deck_list)) mark(dk && dk.equip);
   for (const deck of arr(d.guildsiege_defense_deck_equip_list)) mark(deck && deck.equip);
   mark(d.defense_deck_info && d.defense_deck_info.equip);
   mark(d.server_arena_defense_deck_info && d.server_arena_defense_deck_info.equip);
-  return { v: 1, wizard: (d.wizard_info && d.wizard_info.wizard_name) || null, at: Date.now(), units, runes, siegeDef, used, arts, siegeArt };
+  return { v: 1, wizard: (d.wizard_info && d.wizard_info.wizard_name) || null, at: Date.now(), units, runes, siegeDef, used, arts, siegeArt, decks };
 }
 
 function post(body) {

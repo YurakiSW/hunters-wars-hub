@@ -168,5 +168,16 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   ok("carta del mostro dalle skill", artProfile("Attack", [{ slot: 2, description: "Increases the Attack Speed of all allies.", effects: [{ effect: { name: "Increase ATK SPD", type: "Buff" }, aoe: true }], aoe: true }, { slot: 1, description: "Attacks.", multiplier_formula: "{ATK}*(8 - 2*{Target Current HP %})", hits: 1, effects: [] }]) === "1;S;;66A|x", artProfile("Attack", []));
 }
 
+// squadre farming: preset o quello che hanno addosso, senza Arena, gilda e Siege
+{
+  const { compactAccount, farmGear } = await L("runeOptimizer");
+  const R = (id) => ({ rune_id: id, set_id: 3, slot_no: 1, class: 6, upgrade_curr: 15, pri_eff: [3, 160], prefix_eff: [0, 0], sec_eff: [], occupied_type: 1, occupied_id: 1 }), A = (rid) => ({ rid, type: 1, attribute: 1, pri_effect: [100, 1500], sec_effects: [] });
+  const raw = { unit_list: [{ unit_id: 1, unit_master_id: 5, runes: [R(11), R(12)], artifacts: [A(91)] }, { unit_id: 2, unit_master_id: 6, runes: [R(21)], artifacts: [] }], runes: [R(31), R(32), R(41)], artifacts: [A(92)],
+    deck_list: [{ deck_type: 22, unit_id_list: [1], equip: [{ unit_id: 1, rune_id_list: [41], artifact_id_list: [] }] }, { deck_type: 6, unit_id_list: [1, 2, 0], equip: [{ unit_id: 1, rune_id_list: [31, 32, 999], artifact_id_list: [92] }] }, { deck_type: 1, unit_id_list: [1], equip: [] }] };
+  const g = farmGear(compactAccount(raw));
+  ok("farming: preset più quello addosso a chi non ce l'ha", g.ids.sort().join() === "21,31,32" && g.arts.join() === "92", JSON.stringify(g));
+  ok("farming: account salvato prima = da aggiornare", farmGear({ units: [], runes: {} }) === null);
+}
+
 console.log(`ottimizzatore team: ${n - bad} ok, ${bad} errori (massimo esatto ${exact}/${cases})`);
 if (bad) process.exit(1);

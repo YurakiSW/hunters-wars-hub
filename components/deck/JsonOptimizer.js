@@ -104,7 +104,7 @@ export function AccountPanel({ acct, meta, onSaved }) {
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
               <a className="btn btn-gold" href="/api/account-json/plugin" download="HuntersWarsAccount.js" style={{ textDecoration: "none" }}>⬇ Scarica il mio plugin SWEX</a>
             </div>
-            <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>Il plugin manda solo mostri, rune e artefatti, nient'altro del profilo. Se l'hai scaricato prima dell'1/1/2027 riscaricalo: quello vecchio non manda gli artefatti. Il file è solo tuo: non passarlo ad altri.</div>
+            <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>Il plugin manda solo mostri, rune, artefatti e team salvati, nient'altro del profilo. Se l'hai scaricato prima del 2/1/2027 riscaricalo: quello vecchio non manda artefatti e squadre farming. Il file è solo tuo: non passarlo ad altri.</div>
           </div>
         )}
       </div>

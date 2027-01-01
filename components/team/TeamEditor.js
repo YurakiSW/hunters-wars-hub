@@ -10,6 +10,7 @@ import { deckSpeedContext, comIdsOf, monsterOf, C } from "../deck/GameBits";
 import { normalizeMonsterName } from "../../lib/textUtils";
 import { optimizeTeam, readSaved, ownedUnit, turnsOf } from "../../lib/teamOptimizer";
 import { profileOf, autoFx, mainAuto, ART_MAIN_NAME } from "../../lib/artifacts";
+import { farmGear } from "../../lib/runeOptimizer";
 import { orderOf, setTurn } from "../../lib/teamModel";
 import { SetIcon } from "../deck/GameBits";
 import { STAT_CODE_LABEL, SET_NAMES } from "../../lib/presetReq";
@@ -90,9 +91,12 @@ export default function TeamEditor({ initial, user, idx }) {
       const mine = new Set((owned || []).filter(Boolean).map((u) => u.id));
       const not = (o) => Object.entries(o || {}).filter(([, uid]) => !mine.has(uid)).map(([id]) => Number(id)), ids = not(acct.siegeDef);
       if (ids.length) list.push({ k: "game", label: "Difese che ho in gioco", ids, arts: not(acct.siegeArt), on: team.kind === "def" });
+      // Le squadre farming si bloccano tutte intere; senza i team nel JSON il tasto chiede di aggiornarlo.
+      const farm = farmGear(acct);
+      if (!farm || farm.ids.length) list.push({ k: "farm", label: "Squadre farming", ids: farm?.ids || [], arts: farm?.arts || [], on: false, old: !farm });
     }
     for (const t of others) if (t.id !== team.id && t.result) list.push({ k: `t_${t.id}`, label: teamTitle(t), def: t.kind === "def", ids: t.result.runes.flat(), arts: (t.result.arts || []).flat().filter(Boolean), on: team.kind === "def" && t.kind === "def" });
-    return list.map((s) => ({ ...s, on: team.ex?.[s.k] ?? s.on }));
+    return list.map((s) => ({ ...s, on: !s.old && (team.ex?.[s.k] ?? s.on) }));
   }, [acct, others, owned, team.kind, team.ex, team.id]);
 
   // Risultato da mostrare: quello appena calcolato, o quello salvato riletto sull'account.
@@ -211,9 +215,9 @@ export default function TeamEditor({ initial, user, idx }) {
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 7 }}><b style={{ color: C.gold }}>Rune e artefatti da non toccare</b> (accesi = bloccati)</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {sources.map((s) => (
-                  <button key={s.k} onClick={() => patch({ ex: { ...team.ex, [s.k]: !s.on } })} aria-pressed={s.on}
+                  <button key={s.k} onClick={() => (s.old ? setUpdate(true) : patch({ ex: { ...team.ex, [s.k]: !s.on } }))} aria-pressed={s.on}
                     style={{ borderRadius: 999, padding: "7px 12px", fontSize: 12.5, fontWeight: 700, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", border: `1px solid ${s.on ? C.gold : "var(--border)"}`, background: s.on ? "rgba(211,169,79,.16)" : "transparent", color: s.on ? C.gold : "var(--text-muted)" }}>
-                    {s.on ? "🔒 " : ""}{s.k !== "game" && (s.def ? "🛡 " : "⚔ ")}{s.label} · {s.ids.length}
+                    {s.on ? "🔒 " : ""}{s.k.startsWith("t_") && (s.def ? "🛡 " : "⚔ ")}{s.label} · {s.old ? "aggiorna il JSON" : s.ids.length}
                   </button>
                 ))}
               </div>
