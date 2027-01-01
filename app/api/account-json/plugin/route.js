@@ -69,7 +69,7 @@ function compactAccount(d) {
   for (const deck of arr(d.guildsiege_defense_deck_equip_list)) mark(deck && deck.equip);
   mark(d.defense_deck_info && d.defense_deck_info.equip);
   mark(d.server_arena_defense_deck_info && d.server_arena_defense_deck_info.equip);
-  return { v: 1, wizard: (d.wizard_info && d.wizard_info.wizard_name) || null, at: Date.now(), units, runes, siegeDef, used, arts, siegeArt, decks };
+  return { v: 1, wizard: (d.wizard_info && d.wizard_info.wizard_name) || null, at: Date.now(), units, runes, siegeDef, used, arts, siegeArt, decks, relics: arr(d.relics).map((r) => (r && r.pri_effect) || []) };
 }
 
 function post(body) {

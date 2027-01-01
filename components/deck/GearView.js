@@ -53,7 +53,7 @@ export default function GearView({ u, idx, size = 118, stats, between = null, fx
   const [sel, setSel] = useState(null); // 1-6 = runa, "left"/"right" = artefatto
   const pick = (k) => setSel((x) => (x === k ? null : k));
   const rune = u.runes.find((r) => r.slot === sel), side = SIDES.findIndex((s) => s.key === sel);
-  const move = [...u.runes, ...(u.arts || [])].filter((x) => x && !x.already).length;
+  const move = [...u.runes, ...(u.arts || []), u.relic].filter((x) => x && !x.already).length;
   return (
     <>
       <div style={{ display: "flex", gap, alignItems: "center", justifyContent: "space-between", flexWrap: size > 130 ? "wrap" : "nowrap" }}>
@@ -70,6 +70,7 @@ export default function GearView({ u, idx, size = 118, stats, between = null, fx
               ))}
             </div>
           )}
+          {u.relic && <div style={{ borderRadius: 7, padding: "4px 9px", fontSize: 10.5, fontWeight: 800, border: "1px solid rgba(211,169,79,.45)", background: "rgba(0,0,0,.25)" }}>Relic <span style={{ color: u.relic.already ? C.green : C.gold }}>{u.relic.main} +{u.relic.v}%{u.relic.already ? " ✓" : ""}</span></div>}
         </div>
       </div>
       {between}

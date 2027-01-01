@@ -7,20 +7,21 @@ import { toGrind } from "../../lib/grinds";
 import { STAT_KEYS, STAT_LABEL } from "../../lib/presetReq";
 import { whoHas, hasSets } from "../../lib/teamOptimizer";
 import { orderOf, siegeSpd } from "../../lib/teamModel";
-import { critBonus } from "../../lib/teamTurns";
+import { buffsOn } from "../../lib/teamTurns";
 import { fxTotals, fxShort, autoFx, mainAuto } from "../../lib/artifacts";
 import { fmt, UnitStrip } from "./TeamBits";
 
-// Effetti scritti dal giocatore che nessuno dei due artefatti ha. Gli altri si vedono
-// aprendo l'artefatto (Flora, 1/1/2027).
+// Effetti scritti dal giocatore che nessuno dei due artefatti ha.
 function ArtMissing({ mine, arts }) {
   const no = fxTotals(mine, arts).filter(([, v]) => !v).map(([c]) => fxShort(c));
   return no.length ? <div style={{ fontSize: 12, color: "#ffb3b5", marginTop: 6 }}>Artefatti: non trovato {no.join(", ")}.</div> : null;
 }
-// CRI Rate vero quando attacca, coi buff e le sue passive.
-function CritLine({ u, bonus, units }) {
-  if (!bonus.pct) return null;
-  return <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }} title={[bonus.buff && `Buff di ${units[bonus.from].name} +${bonus.buff}%`, bonus.own && `sua skill +${bonus.own}%`].filter(Boolean).join(", ")}>CRI Rate coi buff: <b style={{ color: C.green }}>{Math.min(100, u.stats.critRate + bonus.pct)}%</b></div>;
+// Statistiche coi buff del team e le sue passive, su ogni mostro che li riceve.
+function BuffLine({ u, on, units }) {
+  const late = <span style={{ color: "var(--text-faint)" }}> dal 2° turno</span>, who = (b) => `Da ${b.from.map((j) => units[j].name).join(", ")}`;
+  const parts = [(on.C || on.own > 0) && <span key="C" title={[on.C && who(on.C), on.own && `sua skill +${on.own}%`].filter(Boolean).join(", ")}>CRI Rate <b style={{ color: C.green }}>{Math.min(100, u.stats.critRate + (on.C?.pct || 0) + on.own)}%</b>{on.C?.late && late}</span>,
+    ...[["S", "SPD"], ["A", "ATK"], ["D", "DEF"]].map(([b, name]) => on[b] && <span key={b} title={who(on[b])}>{name} <b style={{ color: C.green }}>+{on[b].pct}%</b>{on[b].late && late}</span>)].filter(Boolean);
+  return parts.length ? <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>Coi buff: {parts.flatMap((x, k) => (k ? [" · ", x] : [x]))}</div> : null;
 }
 // Chi può infilarsi fra i nostri turni: stessa simulazione dello Speed Tuner.
 function TurnLine({ turns, order, units }) {
@@ -42,6 +43,7 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
   };
   const move = units.reduce((a, u) => a + u.runes.filter((r) => !r.already).length, 0);
   const moveArt = units.reduce((a, u) => a + (u.arts || []).filter((x) => x && !x.already).length, 0);
+  const moveRel = units.filter((u) => u.relic && !u.relic.already).length, todo = [move && `${move} rune`, moveArt && `${moveArt} artefatt${moveArt > 1 ? "i" : "o"}`, moveRel && `${moveRel} relic`].filter(Boolean);
   const grinds = units.reduce((a, u) => a + u.runes.reduce((x, r) => x + toGrind(r), 0), 0);
   const short = units.some((u) => u.short.length);
   const ord = orderOf(team) || units.map((_, i) => i);
@@ -63,7 +65,7 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
         {turns?.ok && <TurnLine turns={turns} order={order} units={units} />}
         {team3.map((x, i) => <div key={i} style={{ fontSize: 12.5, color: x.i < 0 ? "#ffb3b5" : "var(--text)", marginTop: 4 }}>{x.set} su chiunque: {x.i < 0 ? "manca, ricalcola" : <>ce l'ha <b>{units[x.i].name}</b>{gave.some((g) => g.set === x.set && g.i === x.i) ? `, il team rende di più che su ${units[gave.find((g) => g.set === x.set && g.i === x.i).from].name}` : ""}</>}</div>)}
         {other.map((u) => <div key={u.name} style={{ fontSize: 12.5, color: C.yellow, marginTop: 4 }}>{u.name}: {team.units[units.indexOf(u)].flex ? `con ${team.units[units.indexOf(u)].setsOpt.join(" + ")} non arrivavi alle stats, ho usato altri set.` : "hai cambiato i set, ricalcola."}</div>)}
-        <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6 }}>{move || moveArt ? `Da spostare in gioco: ${[move && `${move} rune`, moveArt && `${moveArt} artefatt${moveArt > 1 ? "i" : "o"}`].filter(Boolean).join(" e ")}${move && move < 18 ? `, ${18 - move} rune già al loro posto` : ""}.` : `Hai già addosso tutt${units[0].arts ? "o" : "e le rune giuste"}.`}</div>
+        <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6 }}>{todo.length ? `Da spostare in gioco: ${todo.join(", ").replace(/, ([^,]*)$/, " e $1")}${move && move < 18 ? `, ${18 - move} rune già al loro posto` : ""}.` : `Hai già addosso tutt${units[0].arts ? "o" : "e le rune giuste"}.`}</div>
         {grinds > 0 && <div style={{ fontSize: 12.5, color: C.green, marginTop: 4 }}>Stats coi grind al massimo: te ne mancano {grinds}, le vedi in verde sulle rune.</div>}
         {!phone && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
           {ord.map((j, i) => [units[j], j, i]).map(([u, j, i]) => (
@@ -93,7 +95,7 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
               <SetChip sets={u.sets} size={18} />
             </div>
             <GearView key={u.runes.map((r) => r.id).join()} u={u} idx={idx} fx={fx} stats={<StatPanel reqUnit={reqUnit} base={u.base} values={u.stats} plainColor="var(--text)" compact totals={["spd"]} />} between={<>
-              {(w.mins.critRate || w.mins.critDmg || w.then?.critRate) && <CritLine u={u} bonus={critBonus(i, { profiles, ord: order, eff: u.arts ? fxTotals([207], u.arts)[0][1] : 0 })} units={units} />}
+              <BuffLine u={u} units={units} on={buffsOn(i, { profiles, ord: order, fx: (codes) => (u.arts ? fxTotals(codes, u.arts).reduce((a, [, v]) => a + v, 0) : 0) })} />
               {u.arts && mine.length > 0 && <ArtMissing mine={mine} arts={u.arts} />}
             </>} />
           </GamePanel>

@@ -188,7 +188,7 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   ok("effetto e main scritti comandano", r3[0][0].m === 101 && (r3[0][0].s.find((e) => e[0] === 218)?.[1] || 0) >= top * 0.8, JSON.stringify(r3[0][0]));
   const { mainsWanted } = await L("artifacts"), mainOf = (r, i) => r[i].map((x) => x.m);
   ok("main: ATK su chi chiede ATK, HP su chi chiede HP, anche con effetti peggiori", mainOf(r1, 1).every((m) => m === 101) && mainOf(r1, 2).every((m) => m === 100), JSON.stringify(r1.map((l) => l.map((x) => x.m))));
-  ok("main: solo crit = la stat su cui picchia", mainsWanted(wish({ mins: { critDmg: 150 } }), P[1]).join() === "ATK" && mainsWanted(wish({ mins: { critDmg: 150 } }), readProfile("2;;;30D|")).join() === "DEF");
+  ok("main: ATK solo se chiedo ATK", mainsWanted(wish({ then: { hp: true, critRate: true, critDmg: true } })).join() === "HP" && mainsWanted(wish({ mins: { critDmg: 150 } })).join() === "HP" && mainsWanted(wish({ then: { atk: true, critDmg: true } })).join() === "ATK");
   const c = cleanTeam({ units: [{ name: "A", art: { left: "HP", right: "boh", fx: [206, 206, 999, "226"] } }, {}, {}] }).units[0].art;
   ok("artefatti puliti al salvataggio", c.left === "HP" && c.right === null && c.fx.join() === "206,226" && MAX_FX === 6);
   ok("carta del mostro dalle skill", artProfile("Attack", [{ slot: 2, description: "Increases the Attack Speed of all allies.", effects: [{ effect: { name: "Increase ATK SPD", type: "Buff" }, aoe: true }], aoe: true }, { slot: 1, description: "Attacks.", multiplier_formula: "{ATK}*(8 - 2*{Target Current HP %})", hits: 1, effects: [] }]) === "1;S;;66A|x", artProfile("Attack", []));
@@ -203,6 +203,35 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   const g = farmGear(compactAccount(raw));
   ok("farming: preset più quello addosso a chi non ce l'ha", g.ids.sort().join() === "21,31,32" && g.arts.join() === "92", JSON.stringify(g));
   ok("farming: account salvato prima = da aggiornare", farmGear({ units: [], runes: {} }) === null);
+}
+
+// relic: solo il main, la più alta per quello che chiedo, la stessa anche su più mostri
+{
+  const { readSaved } = await L("teamOptimizer"), R = (m, v) => [{ pri_effect: [m, v] }];
+  const mine = own.map((u, i) => ({ ...u, relics: i ? [] : R(101, 9) })), ac = { ...acct, units: [...mine, { ...unit(7), relics: R(100, 12) }, { ...unit(8), relics: R(100, 5) }], relics: [[102, 13], [100, 3]] };
+  const U = [wish({ then: { hp: true, critDmg: true }, mins: { spd: 150 }, stop: { spd: true } }), wish({ mins: { hp: 15000 } }), wish({ then: { atk: true } })], r = await optimizeTeam({ units: U, owned: mine, acct: ac });
+  const says = r.units.map((u) => `${u.relic.main}${u.relic.v}${u.relic.already ? "v" : ""}`).join();
+  ok("relic: HP a chi chiede HP, ATK a chi chiede ATK", says === "HP12,HP12,ATK9", says);
+  const again = readSaved({ units: U, owned: mine, acct: ac, runeIds: r.units.map((u) => u.runes.map((x) => x.id)), relics: cleanTeam({ units: U, result: { runes: r.units.map((u) => u.runes.map((x) => x.id)), units: r.units } }).result.units.map((u) => u.relic) });
+  ok("relic: riaperto, stesse stats", JSON.stringify(again.map((u) => u.stats)) === JSON.stringify(r.units.map((u) => u.stats)), JSON.stringify([again[0].stats, r.units[0].stats]));
+  const bare = readSaved({ units: U, owned: mine, acct: ac, runeIds: r.units.map((u) => u.runes.map((x) => x.id)) });
+  ok("relic: HP +12% nel conto", Math.abs(r.units[1].stats.hp - bare[1].stats.hp - mine[1].con * 15 * 0.12) <= 1, `${r.units[1].stats.hp} ${bare[1].stats.hp}`);
+  const own1 = await optimizeTeam({ units: [wish({ then: { atk: true } })], owned: [mine[0]], acct: ac });
+  ok("relic: già addosso = spunta", own1.units[0].relic.already === true && own1.units[0].relic.main === "ATK");
+  const twin = await optimizeTeam({ units: [wish({ then: { atk: true } })], owned: [mine[0]], acct: { ...ac, units: [...ac.units, { ...mine[0], id: 999, relics: R(100, 12) }] } });
+  ok("relic: due copie con relic diverse = niente spunta", twin.units[0].relic.main === "ATK" && twin.units[0].relic.already === false);
+  const top = (await optimizeTeam({ units: [wish({ mins: { atk: 900, def: 1 } })], owned: [mine[1]], acct: ac })).units[0], hard = (await optimizeTeam({ units: [wish({ mins: { atk: 900, def: 9000 } })], owned: [mine[1]], acct: ac })).units[0];
+  ok("relic: se manca un minimo, va lì", hard.relic.main === "DEF", JSON.stringify([top.relic, hard.relic]));
+  ok("relic: chi non ne ha, niente", (await optimizeTeam({ units: [wish({})], owned: [own[0]], acct })).units[0].relic === null);
+}
+
+// buff del team: su tutti e tre, anche su chi gioca prima di chi lo dà
+{
+  const { buffsOn } = await L("teamTurns"), { readProfile } = await L("artProfile"), P = ["2;;;30D|", "3;SC;;|", "1;;A;40A|;20"].map(readProfile), see = (i, ord) => buffsOn(i, { profiles: P, ord, fx: (c) => (c.includes(206) && i === 0 ? 22 : 0) });
+  const a = see(0, [0, 1, 2]), b = see(2, [1, 0, 2]);
+  ok("buff: CRI Rate e SPD su tutti", [0, 1, 2].every((i) => see(i, [1, 0, 2]).C.pct === 30 && see(i, [1, 0, 2]).S), JSON.stringify([a, b]));
+  ok("buff: SPD UP Effect suo, e chi gioca prima lo ha dal 2° turno", a.S.pct === 36 && a.C.late && !b.C.late && b.S.pct === 30);
+  ok("buff: il suo ATK resta a lui, e le sue passive", b.A.pct === 50 && !a.A && b.own === 20);
 }
 
 // grind: solo sulle stats che servono, mai sotto quello che c'è, e il calcolo non peggiora
