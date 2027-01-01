@@ -203,34 +203,38 @@ export default function SpeedTunerPage() {
     // hanno fatto 2 turni (primo giro + inizio del secondo), niente di più.
     const manual = num(state.ticks) ? Math.min(120, Math.max(5, num(state.ticks))) : null;
     function segment(units, init) {
-      const full = simulate(units, teams, manual ?? 120, init);
-      let cut = manual ?? 120;
-      if (!manual && units.length) {
-        const counts = new Map(units.map((u) => [u.key, 0]));
-        for (let t = 0; t < 120; t++) {
-          for (const u of units) if (full.get(u.key)[t].acted) counts.set(u.key, counts.get(u.key) + 1);
-          if ([...counts.values()].every((c) => c >= 2)) { cut = t + 1; break; }
-        }
+      // I tick scritti a mano decidono solo quante colonne si vedono. Speed nei riquadri,
+      // icone, scaletta e DEF ignorata si leggono dalla battaglia intera (`seen`): con
+      // "Tick 5" chi non faceva in tempo a muovere restava scritto senza speed buff
+      // (Roberto, 1/1/2027: Orochi 340 invece di 442, ma la barra saliva già giusta).
+      const whole = simulate(units, teams, 120, init);
+      const full = manual ? simulate(units, teams, manual, init) : whole;
+      let auto = 120;
+      const counts = new Map(units.map((u) => [u.key, 0]));
+      for (let t = 0; units.length && t < 120; t++) {
+        for (const u of units) if (whole.get(u.key)[t].acted) counts.set(u.key, counts.get(u.key) + 1);
+        if ([...counts.values()].every((c) => c >= 2)) { auto = t + 1; break; }
       }
+      const cut = manual ?? auto;
+      const seen = new Map([...whole].map(([k, r]) => [k, r.slice(0, Math.max(cut, auto))]));
       const rows = new Map([...full].map(([k, r]) => [k, r.slice(0, cut)]));
       // Scaletta (Roberto, 21/12/2026): ogni mostro con la speed con cui fa il
       // SUO PRIMO turno. Se a quel turno ha già lo speed buff -> speed buffata
       // (sale in scaletta); chi il buff lo mette (Adriana) al primo turno non
       // ce l'ha -> speed normale. Righe dalla più veloce alla più lenta.
-      const firstCell = (u) => rows.get(u.key).find((x) => x.acted);
+      const firstCell = (u) => whole.get(u.key).find((x) => x.acted);
       const firstTurn = (u) => firstCell(u)?.acted ?? Infinity;
       const firstBuffed = new Map(units.map((u) => [u.key, !!firstCell(u)?.buffed]));
       const boxSpeed = new Map(units.map((u) => [u.key, u.buffSpd ? liveSpeed(u, firstBuffed.get(u.key), 0, false, firstCell(u)?.othersBuffed || 0) : firstBuffed.get(u.key) ? liveSpeed(u, true) : u.start]));
       // Scaletta = ordine VERO del primo giro (Flora/Roberto, 23/12/2026):
       // in cima chi fa #1, poi #2, #3... calcolato con buff e barre attivi o
-      // spenti come sono impostati. Chi non muove nei tick mostrati va in
-      // fondo, per speed.
+      // spenti come sono impostati, uguale con qualsiasi numero di tick.
       const order = [...units].sort((a, b) => firstTurn(a) - firstTurn(b) || boxSpeed.get(b.key) - boxSpeed.get(a.key) || (a.team === b.team ? a.order - b.order : a.team === "green" ? -1 : 1));
       // Momenti in cui chi li dà usa speed buff e barra (anche più volte, con la ricarica).
       const events = full.uses
         .filter((x) => x.tick <= cut)
         .map((x) => ({ team: x.team, kind: x.kind, tick: x.tick, pct: x.pct, who: x.who, name: units.find((u) => u.key === x.key)?.name || "?", target: x.target ? units.find((u) => u.key === x.target)?.name : null }));
-      return { rows, order, events, cd: full.cd, targets: full.targets, firstBuffed, boxSpeed };
+      return { rows, seen, order, events, cd: full.cd, targets: full.targets, firstBuffed, boxSpeed };
     }
     // Dungeon: il piano si gioca ondata per ondata con LO STESSO team. A ogni
     // ondata barre da 0 e buff cancellati (Flora, 21/12/2026), ma le ricariche
@@ -260,7 +264,7 @@ export default function SpeedTunerPage() {
     const out = new Map();
     // Tutte le ondate (dungeon/piani): il bersaglio può stare in un'ondata dopo la prima.
     for (const seg of sim.segments || []) {
-      for (const [k, r] of seg.rows) {
+      for (const [k, r] of seg.seen) {
         const list = r.filter((c) => c.acted && c.defIgn).map((c) => ({ n: c.acted, ...c.defIgn }));
         if (list.length && !out.has(k)) out.set(k, list);
       }
@@ -1270,7 +1274,7 @@ function TickTable({ seg }) {
             const getsBuff = !!seg.firstBuffed?.get(u.key);
             // Riceve la barra da una skill di squadra, anche se nei tick mostrati non fa in
             // tempo a muovere (Roberto, 1/1/2027: con Bernard sembrava la desse a uno solo).
-            const getsBar = seg.rows.get(u.key).some((c) => c.barGot || c.boosted);
+            const getsBar = seg.seen.get(u.key).some((c) => c.barGot || c.boosted);
             const blue = getsBuff || headBuffs(u) > 0;
             const shown = seg.boxSpeed?.get(u.key) ?? u.start;
             return (
@@ -1281,7 +1285,7 @@ function TickTable({ seg }) {
                     {u.swift && <span title="Swift" style={{ fontSize: 9.5, fontWeight: 800, background: "var(--ember)", color: "#fff", borderRadius: 4, padding: "1px 4px" }}>S</span>}
                     <span title={getsBuff ? `Con speed buff (senza: ${fmt(u.start)})` : "Speed in battaglia"} style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 6px", borderRadius: 5, fontWeight: 700, background: blue ? BLUE : "var(--surface)", color: blue ? "#fff" : "var(--text-muted)", border: `1px solid ${color}` }}>
                       {fmt(shown)}
-                      {(getsBuff || seg.rows.get(u.key).some((c) => c.buffed)) && <FxIcon kind="speed" title={getsBuff ? "Speed buff (già al primo turno)" : "Speed buff (arriva durante la battaglia, es. se lo lancia lui)"} fallback={<span style={{ fontSize: 10 }}>⏩</span>} />}
+                      {(getsBuff || seg.seen.get(u.key).some((c) => c.buffed)) && <FxIcon kind="speed" title={getsBuff ? "Speed buff (già al primo turno)" : "Speed buff (arriva durante la battaglia, es. se lo lancia lui)"} fallback={<span style={{ fontSize: 10 }}>⏩</span>} />}
                       {getsBar && <span title="Riceve barra" style={{ fontSize: 9.5, fontWeight: 800, background: "#fff", color: "#1a1626", borderRadius: 3, padding: "0 3px" }}>⤴</span>}
                       {u.chilling && chillBuffsOf(u) >= 1 && <FxIcon kind="immunity" title="Immunità" fallback={<BuffDot l="W" title="Will (Immunità)" />} />}
                       {u.chilling && chillBuffsOf(u) >= 2 && <FxIcon kind="shield" title="Shield" fallback={<BuffDot l="S" title="Shield" />} />}
