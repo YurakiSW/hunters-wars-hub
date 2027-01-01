@@ -51,7 +51,7 @@ export default function MyTeamsPage() {
             <TeamTile key={t.id} units={t.units} idx={idx} onOpen={() => router.push(`/miei-team/${t.id}`)}>
               <KindBadge kind={t.kind} /><StatusBadge team={t} />
               <div style={{ flex: 1 }} />
-              <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{t.result ? `SPD ${t.result.units.map((u) => u.combat).join(" · ")}` : "rune da calcolare"}</span>
+              <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{t.result ? `SPD ${t.result.units.map((u) => Math.round(u.combat)).join(" · ")}` : "rune da calcolare"}</span>
             </TeamTile>
           ))}
         </div>

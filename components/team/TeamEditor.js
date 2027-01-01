@@ -21,7 +21,7 @@ import { Panel, StatusBadge, UnitStrip, teamTitle, chatText, copyText, teamLink 
 const tabStyle = (on) => ({ flex: 1, padding: "10px 8px", fontSize: 13.5, fontWeight: 800, borderRadius: 9, border: `1px solid ${on ? C.gold : "var(--border)"}`, background: on ? "rgba(211,169,79,.14)" : "transparent", color: on ? C.gold : "var(--text-muted)" });
 const mainsOf = (runes) => Object.fromEntries(runes.filter((r) => r.slot % 2 === 0).map((r) => [r.slot, STAT_CODE_LABEL[r.pri?.[0]] || null]));
 // Cambiare cosa si vuole rende vecchio il risultato; le note no.
-const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.flex, u.main, u.mins, u.stop]), t.turns, t.teamSets]);
+const wishKey = (t) => JSON.stringify([t.units.map((u) => [u.name, u.lead, u.setsOpt, u.flex, u.main, u.mins, u.stop, u.buffs]), t.turns, t.teamSets]);
 
 export default function TeamEditor({ initial, user, idx }) {
   const router = useRouter();
@@ -34,6 +34,7 @@ export default function TeamEditor({ initial, user, idx }) {
   const [found, setFound] = useState(null); // ultimo calcolo: { status, units, key }
   const [msg, setMsg] = useState(null);     // { ok, text }
   const [share, setShare] = useState(false);
+  const [update, setUpdate] = useState(false); // riquadro per ricaricare il JSON
   const [ask, setAsk] = useState(null);     // conferma: { text, label, go }
   const { acct, setAcct, meta, setMeta, loaded } = useAccount();
   const top = useRef(null);
@@ -143,6 +144,8 @@ export default function TeamEditor({ initial, user, idx }) {
     router.push("/miei-team");
   }
 
+  const acctDate = acct ? new Date(meta?.at || acct.at).toLocaleDateString("it-IT", { day: "numeric", month: "long" }) : "";
+  const updateBox = update && <Panel title="Aggiorna le tue rune"><AccountPanel acct={acct} meta={meta} onSaved={(c, m) => { setAcct(c); if (m) setMeta(m); setFound(null); setUpdate(false); setMsg({ ok: true, text: "Rune aggiornate ✓" }); }} /></Panel>;
   const foot = phone ? { padding: "8px 11px", fontSize: 12.5 } : undefined;
   const missing = owned ? team.units.filter((u, i) => u.name && !owned[i]).map((u) => u.name) : [];
   const ready = full && acct && owned && !missing.length;
@@ -201,7 +204,13 @@ export default function TeamEditor({ initial, user, idx }) {
           )}
           <textarea value={team.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="Note: strategia, artefatti… (facoltative)" rows={phone && !team.notes ? 1 : 3} maxLength={800} style={{ fontSize: 14 }} />
           {loaded && !acct && <NoAccount onSaved={(c, m) => { setAcct(c); setMeta(m); }} />}
-          {full && missing.length > 0 && <div style={{ color: C.red, fontSize: 13 }}>Nel tuo account non c'è: {missing.join(", ")}. Puoi salvare e condividere il team, ma non ottimizzarlo.</div>}
+          {full && missing.length > 0 && !update && (
+            <Panel style={{ padding: 10 }}>
+              <div style={{ fontSize: 13, color: C.red, marginBottom: 8 }}><b>{missing.join(", ")}</b> non {missing.length > 1 ? "sono" : "è"} nel JSON che hai caricato il {acctDate}. Se {missing.length > 1 ? "li hai presi" : "l'hai preso"} dopo, aggiornalo.</div>
+              <button className="btn btn-gold" style={{ padding: "8px 12px" }} onClick={() => setUpdate(true)}>Aggiorna il JSON</button>
+            </Panel>
+          )}
+          {updateBox}
           {!full && <div style={{ fontSize: 12.5, color: "var(--text-faint)" }}>Scegli tutti e 3 i mostri per ottimizzare.</div>}
           {actions}
         </>
@@ -224,10 +233,11 @@ export default function TeamEditor({ initial, user, idx }) {
           {!busy && view && <TeamResultView team={team} units={view} idx={idx} orderOk={orderOk(order, view)} phone={phone} sel={sel} onSel={setSel} />}
           {!busy && !view && !["norunes", "nospace"].includes(found?.status) && (
             loaded && !acct ? <NoAccount onSaved={(c, m) => { setAcct(c); setMeta(m); }} />
-              : <Panel><div style={{ fontSize: 13, color: "var(--text-muted)" }}>{team.result ? "Le rune o i requisiti sono cambiati dall'ultima volta: ricalcola." : !full ? "Scegli prima i 3 mostri in \"Cosa voglio\"." : missing.length ? `Nel tuo account non c'è: ${missing.join(", ")}.` : "Premi Ottimizza: sceglie le 6 rune migliori per ogni mostro fra tutte le tue."}</div></Panel>
+              : <Panel><div style={{ fontSize: 13, color: "var(--text-muted)" }}>{team.result ? "Le rune o i requisiti sono cambiati dall'ultima volta: ricalcola." : !full ? "Scegli prima i 3 mostri in \"Cosa voglio\"." : missing.length ? `${missing.join(", ")} non è nel JSON che hai caricato il ${acctDate}: aggiornalo qui sotto.` : "Premi Ottimizza: sceglie le 6 rune migliori per ogni mostro fra tutte le tue."}</div></Panel>
           )}
           {!busy && actions}
-          {acct && <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Le tue rune{acct.wizard ? ` (${acct.wizard})` : ""} sono del {new Date(meta?.at || acct.at).toLocaleDateString("it-IT", { day: "numeric", month: "long" })}. Si aggiornano da ATK Deck → Le mie rune. Gli artefatti sono quelli che il mostro ha addosso.</div>}
+          {acct && <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Le tue rune{acct.wizard ? ` (${acct.wizard})` : ""} sono del {acctDate}. <button onClick={() => setUpdate((v) => !v)} style={{ background: "none", border: "none", padding: 0, fontSize: 11.5, color: "var(--violet)" }}>Aggiorna</button>. Gli artefatti sono quelli che il mostro ha addosso.</div>}
+          {updateBox}
         </>
       )}
 

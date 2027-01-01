@@ -22,7 +22,7 @@ export function SetsPicker({ value, onChange, label, width = 112 }) {
     <div>
       {(label || pieces > 6) && <div style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 3 }}>{label} {pieces > 6 && <span style={{ color: C.red }}>(più di 6 rune!)</span>}</div>}
       <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
-        {[0, 1, 2].map((i) => (i <= list.length) && (
+        {[0, 1, 2].map((i) => (i < list.length || (i === list.length && pieces < 6)) && (
           <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
             {list[i] && <SetIcon name={list[i]} size={18} />}
             <select value={list[i] || ""} onChange={(e) => set(i, e.target.value)} style={{ fontSize: 12, width, padding: "2px 4px" }}>

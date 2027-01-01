@@ -9,12 +9,21 @@ import { whoHas, hasSets } from "../../lib/teamOptimizer";
 import { orderOf } from "../../lib/teamModel";
 import { fmt, UnitStrip } from "./TeamBits";
 
+const spd = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
 export default function TeamResultView({ team, units, idx, orderOk, phone, sel, onSel }) {
   const [open, setOpen] = useState({});
+  // Manca SPD perché chi gioca prima è al suo massimo e fa da tetto: detto chiaro.
+  const brake = (u) => {
+    const o = orderOf(team), p = o ? o.indexOf(units.indexOf(u)) : 0, prev = p > 0 ? units[o[p - 1]] : null;
+    return prev && u.short.some((s) => s.k === "spd") && prev.combat - u.combat < 3 ? `. Lo frena ${prev.name}, che gioca prima e arriva a ${spd(prev.combat)}.` : "";
+  };
   const move = units.reduce((a, u) => a + u.runes.filter((r) => !r.already).length, 0);
   const short = units.some((u) => u.short.length);
   const ord = orderOf(team) || units.map((_, i) => i);
-  const team3 = whoHas(team.teamSets, units), other = units.filter((u, i) => !hasSets(team.units[i].setsOpt, u.sets));
+  const team3 = whoHas(team.teamSets, units);
+  // set di squadra scritto su uno con "o altro" ma finito su un altro: lì rendeva di più
+  const gave = team3.flatMap((x) => { const from = team.units.findIndex((w, i) => i !== x.i && w.flex && w.setsOpt.includes(x.set) && !units[i].sets.includes(x.set)); return x.i >= 0 && from >= 0 ? [{ ...x, from }] : []; });
+  const other = units.filter((u, i) => !hasSets(team.units[i].setsOpt.filter((s) => !gave.some((g) => g.from === i && g.set === s)), u.sets));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: phone ? 8 : 12 }}>
       <GamePanel>
@@ -23,10 +32,10 @@ export default function TeamResultView({ team, units, idx, orderOk, phone, sel, 
         </div>
         {units.filter((u) => u.short.length).map((u) => (
           <div key={u.name} style={{ fontSize: 12.5, color: "#ffb3b5", marginTop: 4 }}>
-            {u.name}: {u.short.map((s) => `${STAT_LABEL[s.k]} ${fmt(s.k, s.v)}, mancano ${fmt(s.k, s.min - s.v)}`).join(" · ")}
+            {u.name}: {u.short.map((s) => `${STAT_LABEL[s.k]} ${fmt(s.k, s.v)}, mancano ${fmt(s.k, s.min - s.v)}`).join(" · ")}{brake(u)}
           </div>
         ))}
-        {team3.map((x, i) => <div key={i} style={{ fontSize: 12.5, color: x.i < 0 ? "#ffb3b5" : "var(--text)", marginTop: 4 }}>{x.set} su chiunque: {x.i < 0 ? "manca, ricalcola" : <>ce l'ha <b>{units[x.i].name}</b></>}</div>)}
+        {team3.map((x, i) => <div key={i} style={{ fontSize: 12.5, color: x.i < 0 ? "#ffb3b5" : "var(--text)", marginTop: 4 }}>{x.set} su chiunque: {x.i < 0 ? "manca, ricalcola" : <>ce l'ha <b>{units[x.i].name}</b>{gave.some((g) => g.set === x.set && g.i === x.i) ? `, il team rende di più che su ${units[gave.find((g) => g.set === x.set && g.i === x.i).from].name}` : ""}</>}</div>)}
         {other.map((u) => <div key={u.name} style={{ fontSize: 12.5, color: C.yellow, marginTop: 4 }}>{u.name}: {team.units[units.indexOf(u)].flex ? `con ${team.units[units.indexOf(u)].setsOpt.join(" + ")} non arrivavi alle stats, ho usato altri set.` : "hai cambiato i set, ricalcola."}</div>)}
         <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6 }}>{move ? `${move} rune da spostare in gioco${move < 18 ? `, ${18 - move} già al loro posto` : ""}.` : "Hai già addosso tutte le rune giuste."}</div>
         {!phone && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
@@ -34,14 +43,14 @@ export default function TeamResultView({ team, units, idx, orderOk, phone, sel, 
             <span key={j} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               {i > 0 && <span style={{ color: "var(--text-faint)" }}>{team.turns ? "›" : "·"}</span>}
               <GameMonster name={u.name} lead={team.units[j].lead} idx={idx} size={30} />
-              <b>{u.combat}</b>
+              <b>{spd(u.combat)}</b>
             </span>
           ))}
           <span style={{ fontSize: 11, color: "var(--text-faint)" }}>SPD in battaglia, con torre 15% e leader</span>
         </div>}
         {phone && <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>Sotto ogni mostro: SPD in battaglia, con torre 15% e leader.</div>}
       </GamePanel>
-      {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} notes={units.map((u) => ({ text: `SPD ${u.combat}`, color: u.short.length ? C.red : C.green }))} />}
+      {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} notes={units.map((u) => ({ text: `SPD ${spd(u.combat)}`, color: u.short.length ? C.red : C.green }))} />}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
       {units.map((u, i) => {
         if (phone && i !== sel) return null;

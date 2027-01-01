@@ -101,5 +101,16 @@ ok("o altro: se il mio set ci arriva, resta", hasSets(["Violent", "Will"], keep.
 ok("turni: un tocco scambia", setTurn([1, 2, 3], 2, 1).join() === "3,2,1" && setTurn([1, 2, 3], 0, 1) === null && setTurn(null, 1, 1).join() === "2,1,3");
 ok("turni: dal primo all'ultimo", orderOf({ turns: [2, 3, 1] }).join() === "2,0,1" && orderOf({ turns: null }) === null);
 ok("team salvati coi turni vecchi", cleanTeam({ ordered: true }).turns.join() === "1,2,3" && cleanTeam({ ordered: false }).turns === null && cleanTeam({ turns: [1, 1, 3] }).turns === null);
+// 4) Shield preferito su uno ma cedibile, e mai a chi ha i set obbligatori
+const place = async (us) => whoHas(["Shield"], (await optimizeTeam({ units: us.map(wish), owned: own, acct, teamSets: ["Shield"] })).units)[0].i;
+const V = { setsOpt: ["Violent"], mins: { spd: 130 } };
+ok("preferito su uno, gli altri obbligatori: resta lì", (await place([{ setsOpt: ["Violent", "Shield"], flex: true, mins: { spd: 130 } }, V, V])) === 0);
+ok("obbligatorio su uno: resta lì", (await place([{ setsOpt: ["Violent", "Shield"], mins: { spd: 130 } }, { ...V, flex: true }, {}])) === 0);
+ok("nessuno lo ha: va a chi ha o altro, non agli obbligatori", (await place([V, { ...V, flex: true }, V])) === 1);
+ok("tutti obbligatori ma con 2 rune libere: si usa quelle", (await place([V, V, V])) >= 0);
+// 5) Chilling: la SPD dei buff a inizio battaglia conta nei turni
+const chill = async (buffs) => (await optimizeTeam({ units: [{ ...wish({ mins: { spd: 120 } }), name: "Chilling", buffs }], owned: [own[0]], acct })).units[0];
+const c0 = await chill(0), c2 = await chill(2);
+ok("Chilling: +19,5 SPD in battaglia per buff, non sulla scheda", Math.abs(c2.combat - c0.combat - 39) < 1e-6 && c2.stats.spd === c0.stats.spd, `${c0.combat} ${c2.combat}`);
 console.log(`ottimizzatore team: ${n - bad} ok, ${bad} errori (massimo esatto ${exact}/${cases})`);
 if (bad) process.exit(1);

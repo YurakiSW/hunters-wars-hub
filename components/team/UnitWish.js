@@ -7,7 +7,7 @@ import MonsterPicker from "../MonsterPicker";
 import { GameMonster, monsterOf, C } from "../deck/GameBits";
 import { SetsPicker } from "../deck/ReqEditor";
 import { STAT_KEYS, STAT_LABEL, STAT_PCT, MAIN_OPTIONS, DEFAULT_BASE } from "../../lib/presetReq";
-import { newUnit, CAPPED } from "../../lib/teamModel";
+import { newUnit, CAPPED, countsBuffs, buffsOf, maxBuffs, headSpd } from "../../lib/teamModel";
 import { normalizeMonsterName } from "../../lib/textUtils";
 import { fmt, Panel, TurnPicks } from "./TeamBits";
 
@@ -101,6 +101,15 @@ export default function UnitWish({ u, i, team, idx, phone, onChange, onLead, onT
           );
         })}
       </div>
+      {countsBuffs(u.name) && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 12, color: "var(--text-muted)" }} title="La sua passiva: più SPD per ogni buff. Conta per l'ordine dei turni.">
+          Buff a inizio battaglia
+          <button style={{ ...small, minWidth: 28, height: 26 }} disabled={buffsOf(u) <= 0} onClick={() => onChange({ ...u, buffs: buffsOf(u) - 1 })} aria-label="meno buff">−</button>
+          <b style={{ minWidth: 14, textAlign: "center", color: "var(--text)" }}>{buffsOf(u)}</b>
+          <button style={{ ...small, minWidth: 28, height: 26 }} disabled={buffsOf(u) >= maxBuffs(u.name)} onClick={() => onChange({ ...u, buffs: buffsOf(u) + 1 })} aria-label="più buff">+</button>
+          <b style={{ color: C.green }}>+{String(headSpd(u, base.spd)).replace(".", ",")} SPD</b>
+        </div>
+      )}
     </Panel>
   );
 }
