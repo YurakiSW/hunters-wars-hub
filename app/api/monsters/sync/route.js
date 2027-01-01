@@ -6,6 +6,7 @@ import { setDungeonsForSpeedTuner, setEffectIcons, setSkillAudit } from "../../.
 import { auditSkillFinal, worst, advEventsFromSkill, mergeAdvEvents } from "../../../../lib/skillAudit";
 import { setSkillRaw } from "../../../../lib/speedTunerData";
 import { redis } from "../../../../lib/redis";
+import { artProfile } from "../../../../lib/artProfile";
 
 export const maxDuration = 300;
 
@@ -208,6 +209,7 @@ async function fetchBaseStatsAndLeaderSkills() {
         baseCritRate: typeof m.crit_rate === "number" ? m.crit_rate : null,
         baseCritDamage: typeof m.crit_damage === "number" ? m.crit_damage : null,
         element: m.element || null,
+        archetype: m.archetype || null, // tipo: decide gli artefatti che può portare (1/1/2027)
         // Speed tuner (21/12/2026): speed base e id delle skill.
         baseSpeed: typeof m.speed === "number" ? m.speed : null,
         // Ottenibile in gioco: serve a capire quale doppione deve avere il nome pulito.
@@ -243,9 +245,11 @@ async function fetchSkillFlags() {
   bySkillId.audit = new Map();
   bySkillId.desc = new Map();
   bySkillId.adv = new Map();
+  bySkillId.art = new Map(); // quello che serve agli artefatti automatici
   bySkillId.full = new Map(); // la skill intera (con gli effetti del bestiario), per il controllo
   for (const sk of results) if (sk?.id != null) {
     bySkillId.set(sk.id, flagsFromSkill(sk));
+    bySkillId.art.set(sk.id, { slot: sk.slot, description: sk.description, effects: sk.effects, multiplier_formula: sk.multiplier_formula, hits: sk.hits, aoe: !!sk.aoe, passive: !!sk.passive });
     bySkillId.desc.set(sk.id, `${sk.cooltime ?? ""} ${sk.passive ? "P" : ""} ${sk.description || ""}`);
     bySkillId.full.set(sk.id, {
       cooltime: sk.cooltime ?? null, passive: !!sk.passive, aoe: sk.aoe ?? null, hits: sk.hits ?? null, description: sk.description || "",
@@ -366,7 +370,7 @@ export async function syncMonstersFromSwarfarm() {
   const oldTuner = new Map(); // dati speed tuner della sync precedente (ripiego)
   for (const m of await getSyncedMonsters()) {
     oldIds.add(m.com2usId);
-    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, maxStats: m.maxStats ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdCap: m.spdCap ?? null, atbOneBuff: m.atbOneBuff ?? null, immGrant: m.immGrant ?? null, spdDmgMax: m.spdDmgMax ?? null, selfAtb: m.selfAtb ?? null, spdEvent: m.spdEvent ?? null, advEv: m.advEv ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null, family: m.family ?? null, awaken: m.awaken ?? null, hostile: m.hostile ?? null, barUps: m.barUps ?? null });
+    if (m.com2usId != null) oldTuner.set(m.com2usId, { baseSpeed: m.baseSpeed ?? null, maxStats: m.maxStats ?? null, spdBuff: m.spdBuff ?? null, atbBoost: m.atbBoost ?? null, defIgnoreSpd: m.defIgnoreSpd ?? null, spdCap: m.spdCap ?? null, atbOneBuff: m.atbOneBuff ?? null, immGrant: m.immGrant ?? null, spdDmgMax: m.spdDmgMax ?? null, selfAtb: m.selfAtb ?? null, spdEvent: m.spdEvent ?? null, advEv: m.advEv ?? null, spdBuffCd: m.spdBuffCd ?? null, atbBoostCd: m.atbBoostCd ?? null, selfSpd: m.selfSpd ?? null, atbOne: m.atbOne ?? null, atbOneCd: m.atbOneCd ?? null, supText: m.supText ?? null, selfBuff: m.selfBuff ?? null, spdStack: m.spdStack ?? null, atbBoostCond: m.atbBoostCond ?? null, atbOneCond: m.atbOneCond ?? null, spdBuffTurns: m.spdBuffTurns ?? null, atbOneRule: m.atbOneRule ?? null, arts: m.arts ?? null, family: m.family ?? null, awaken: m.awaken ?? null, hostile: m.hostile ?? null, barUps: m.barUps ?? null });
     if (m.com2usId != null && m.baseAccuracy != null) oldByComId.set(m.com2usId, m.baseAccuracy);
   }
 
@@ -400,6 +404,8 @@ export async function syncMonstersFromSwarfarm() {
       baseSpeed: e?.baseSpeed ?? old.baseSpeed ?? null,
       maxStats: e?.maxStats?.hp ? e.maxStats : old.maxStats ?? null,
       ...ff,
+      // Per gli artefatti automatici di "I miei team" (lib/artProfile.js).
+      arts: haveSkills && e.archetype && e.archetype !== "none" && e.skillIds.every((id) => skillFlags.art?.has(id)) ? artProfile(e.archetype, e.skillIds.map((id) => skillFlags.art.get(id))) : old.arts ?? null,
       family: e?.family ?? old.family ?? null,
       awaken: e?.awaken ?? old.awaken ?? null,
     };

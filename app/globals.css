@@ -77,6 +77,10 @@ input, select, textarea {
   width: 100%;
 }
 
+/* Niente barra bianca di scorrimento sotto le note (Flora, 1/1/2027). */
+textarea { overflow-x: hidden; resize: vertical; color-scheme: dark; white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea:focus { outline: 1.5px solid var(--violet); outline-offset: 0; }
+
 /* Niente freccette su/giù del browser nei campi numero (Roberto/Flora, 31/12/2026):
    ci sono i tasti − e +, oppure si scrive. */
 input[type="number"] { appearance: textfield; -moz-appearance: textfield; }

@@ -221,19 +221,20 @@ export function GamePanel({ title, titleColor, children, style }) {
 // Artefatti e relic del deck, sempre sotto al runaggio (Flora, 29/12/2026).
 export function ArtifactsStrip({ u }) {
   const left = u.artifactLeft || [], right = u.artifactRight || [];
-  if (!left.length && !right.length && !u.relicMainStat) return null;
+  const showL = left.length > 0 || u.artifactLeftMainStat, showR = right.length > 0 || u.artifactRightMainStat;
+  if (!showL && !showR && !u.relicMainStat) return null;
   const box = (title, main, list) => (
     <div style={{ flex: "1 1 200px", minWidth: 0, background: "rgba(0,0,0,.22)", border: "1px solid rgba(211,169,79,.35)", borderRadius: 10, padding: "6px 10px" }}>
       <div style={{ fontSize: 11.5, fontWeight: 800, color: C.gold, marginBottom: 2 }}>{title}{main ? <span style={{ color: "var(--text)", fontWeight: 700 }}> · {main}</span> : null}</div>
-      <ol style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: "var(--text-muted)" }}>
+      {list.length > 0 && <ol style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: "var(--text-muted)" }}>
         {list.map((a, i) => <li key={i}>{a}</li>)}
-      </ol>
+      </ol>}
     </div>
   );
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "stretch" }}>
-      {left.length > 0 && box("Artefatto Attributo", u.artifactLeftMainStat, left)}
-      {right.length > 0 && box("Artefatto Tipo", u.artifactRightMainStat, right)}
+      {showL && box("Artefatto Attributo", u.artifactLeftMainStat, left)}
+      {showR && box("Artefatto Tipo", u.artifactRightMainStat, right)}
       {u.relicMainStat && (
         <div style={{ flex: "0 1 auto", background: "rgba(0,0,0,.22)", border: "1px solid rgba(211,169,79,.35)", borderRadius: 10, padding: "6px 10px", fontSize: 11.5 }}>
           <span style={{ fontWeight: 800, color: C.gold }}>Relic</span> · {u.relicMainStat}

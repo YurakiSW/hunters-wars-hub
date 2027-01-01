@@ -2,7 +2,7 @@ import { getCurrentUser } from "../../../../lib/auth";
 import { getOrCreateKey } from "../../../../lib/accountStore";
 
 // Plugin SWEX personale, già compilato con la chiave del giocatore: a ogni
-// login nel gioco manda al sito mostri e rune (solo quelli) per ATK Deck.
+// login nel gioco manda al sito mostri, rune e artefatti (solo quelli) per ATK Deck.
 export async function GET(request) {
   const user = await getCurrentUser();
   if (!user || user.status !== "approved") return new Response("Non autorizzato.", { status: 401 });
@@ -19,7 +19,7 @@ export async function GET(request) {
 }
 
 const PLUGIN = String.raw`// Plugin SWEX "HuntersWarsAccount" per __NICK__ (Hunters Wars Hub).
-// A ogni login nel gioco manda al sito SOLO i tuoi mostri e le tue rune
+// A ogni login nel gioco manda al sito SOLO i tuoi mostri, rune e artefatti
 // (niente altro del profilo), così su ATK Deck "Dal mio account" è sempre
 // aggiornato.
 //
@@ -41,26 +41,34 @@ function compactAccount(d) {
     runes[r.rune_id] = { id: r.rune_id, set: r.set_id, slot: r.slot_no, cls: r.class, up: r.upgrade_curr,
       pri: r.pri_eff, pre: r.prefix_eff, sec: r.sec_eff, on: r.occupied_type === 1 ? r.occupied_id : null };
   };
+  const arts = {};
+  const addArt = (a) => { if (a && a.rid) arts[a.rid] = { id: a.rid, t: a.type, k: a.type === 1 ? a.attribute : a.unit_style, m: (a.pri_effect || [])[0], v: (a.pri_effect || [])[1],
+    s: arr(a.sec_effects).map((e) => [e[0], e[1]]), up: a.level, on: a.occupied_id || null }; };
   const units = [];
   for (const u of arr(d.unit_list)) {
     const ur = arr(u.runes);
     for (const r of ur) addRune(r);
-    units.push({ id: u.unit_id, mid: u.unit_master_id, lvl: u.unit_level, cls: u.class,
+    for (const a of arr(u.artifacts)) addArt(a);
+    units.push({ id: u.unit_id, mid: u.unit_master_id, el: u.attribute, arts: arr(u.artifacts).map((a) => a.rid), lvl: u.unit_level, cls: u.class,
       con: u.con, atk: u.atk, def: u.def, spd: u.spd, res: u.resist, acc: u.accuracy, cr: u.critical_rate, cd: u.critical_damage,
       runes: ur.map((r) => r.rune_id),
       artifacts: arr(u.artifacts).map((a) => ({ pri_effect: a.pri_effect })),
       relics: arr(u.relics).map((a) => ({ pri_effect: a.pri_effect })) });
   }
   for (const r of arr(d.runes)) addRune(r);
-  const siegeDef = {};
-  for (const deck of arr(d.guildsiege_defense_deck_equip_list)) for (const eq of arr(deck && deck.equip)) for (const rid of arr(eq.rune_id_list)) siegeDef[rid] = eq.unit_id;
+  for (const a of arr(d.artifacts)) addArt(a);
+  const siegeDef = {}, siegeArt = {};
+  for (const deck of arr(d.guildsiege_defense_deck_equip_list)) for (const eq of arr(deck && deck.equip)) {
+    for (const rid of arr(eq.rune_id_list)) siegeDef[rid] = eq.unit_id;
+    for (const rid of arr(eq.artifact_id_list)) siegeArt[rid] = eq.unit_id;
+  }
   const used = {};
   const mark = (equip) => { for (const eq of arr(equip)) for (const rid of arr(eq && eq.rune_id_list)) used[rid] = (used[rid] || 0) + 1; };
   for (const dk of arr(d.deck_list)) mark(dk && dk.equip);
   for (const deck of arr(d.guildsiege_defense_deck_equip_list)) mark(deck && deck.equip);
   mark(d.defense_deck_info && d.defense_deck_info.equip);
   mark(d.server_arena_defense_deck_info && d.server_arena_defense_deck_info.equip);
-  return { v: 1, wizard: (d.wizard_info && d.wizard_info.wizard_name) || null, at: Date.now(), units, runes, siegeDef, used };
+  return { v: 1, wizard: (d.wizard_info && d.wizard_info.wizard_name) || null, at: Date.now(), units, runes, siegeDef, used, arts, siegeArt };
 }
 
 function post(body) {

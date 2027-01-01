@@ -9,8 +9,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const lib = join(dirname(fileURLToPath(import.meta.url)), "../lib");
 const tmp = mkdtempSync(join(tmpdir(), "to-"));
 for (const f of readdirSync(lib).filter((x) => x.endsWith(".js"))) {
-  writeFileSync(join(tmp, f.replace(/\.js$/, ".mjs")), readFileSync(join(lib, f), "utf8").replace(/from\s+"\.\/([\w-]+)"/g, 'from "./$1.mjs"'));
+  writeFileSync(join(tmp, f.replace(/\.js$/, ".mjs")), readFileSync(join(lib, f), "utf8").replace(/from\s+"\.\/([\w-]+)"/g, 'from "./$1.mjs"').replace('"../data/monsterArts"', '"./monsterArts.mjs"'));
 }
+writeFileSync(join(tmp, "monsterArts.mjs"), readFileSync(join(lib, "../data/monsterArts.js"), "utf8"));
 const L = (n) => import(pathToFileURL(join(tmp, n + ".mjs")).href);
 const { optimizeTeam, whoHas, hasSets } = await L("teamOptimizer");
 const { setTurn, orderOf, cleanTeam } = await L("teamModel");
@@ -121,5 +122,30 @@ const capped = await one({ mins: { spd: 150 }, stop: { spd: true }, then: { hp: 
 ok("SPD col CAP e ↑ HP: tutto il resto in HP", capped.spd >= 150 && capped.hp > bonus.hp);
 const swift = await one({ setsOpt: ["Swift"], mins: { spd: 120 } });
 ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${plain.spd} / ${swift.spd}`);
+// artefatti: elemento e tipo giusti, mai lo stesso su due, bloccati fuori, scelta a logica e scelta scritta
+{
+  const { autoFx, mainAuto, pickArtifacts, MAX_FX } = await L("artifacts"), { readProfile, artProfile } = await L("artProfile");
+  const P = [readProfile("4;S;;56AS|51Ae|x"), readProfile("1;;;36Ae|48Axe|90Ax"), readProfile("3;;;30H|20h|")]; // dà SPD, picchia con la 3, cura con la 2
+  const W = [wish({ mins: { spd: 250 } }), wish({ mins: { atk: 2000, critDmg: 150 } }), wish({ mins: { hp: 30000 } })];
+  ok("a logica: SPD UP a chi corre", mainAuto(autoFx(W[0], 0, P))[0] === 206, mainAuto(autoFx(W[0], 0, P)));
+  ok("a logica: CRIT DMG della skill che picchia", [402, 410].includes(mainAuto(autoFx(W[1], 1, P))[0]), mainAuto(autoFx(W[1], 1, P)));
+  ok("a logica: cura sulla skill giusta", mainAuto(autoFx(W[2], 2, P)).includes(405));
+  ok("senza buff di SPD niente SPD UP", !autoFx(W[1], 1, [readProfile("4;;;"), P[1], P[2]]).some(([c]) => c === 206));
+  const arts = {}, fxAll = [206, 226, 214, 219, 222, 300, 402, 405, 410, 218];
+  for (let k = 1; k <= 400; k++) { const t = 1 + (k % 2), fx = fxAll.filter((c) => (t === 1 ? c < 400 : c < 300 || c >= 400)).sort(() => rnd() - 0.5).slice(0, 4); arts[k] = { id: k, t, k: k % 23 ? int(1, t === 1 ? 5 : 4) : 98, m: pick([100, 101, 102]), v: 0, s: fx.map((c) => [c, int(4, 25)]), up: 15, on: null }; arts[k].v = arts[k].m === 100 ? 1500 : 100; }
+  const own = [1, 3, 5].map((el, i) => ({ ...unit(i), el, arts: [] })), ac = { arts, units: own };
+  const fits = (r) => r.every((l, i) => l.every((a, k) => a && a.t === k + 1 && (a.k === 98 || a.k === (k ? P[i].style : own[i].el))));
+  const r1 = pickArtifacts({ units: W, owned: own, profiles: P, acct: ac, gain: () => 0 }), ids1 = r1.flat().map((a) => a.id);
+  ok("artefatti adatti e tutti diversi", fits(r1) && new Set(ids1).size === 6);
+  const r2 = pickArtifacts({ units: W, owned: own, profiles: P, acct: ac, banned: new Set(ids1), gain: () => 0 });
+  ok("artefatti bloccati non usati", fits(r2) && !r2.flat().some((a) => ids1.includes(a.id)));
+  const r3 = pickArtifacts({ units: W.map((w, i) => (i ? w : { ...w, art: { left: "ATK", right: null, fx: [218] } })), owned: own, profiles: P, acct: ac, gain: () => 0 });
+  const top = Math.max(...Object.values(arts).filter((a) => a.t === 1 && a.m === 101 && (a.k === 1 || a.k === 98)).map((a) => a.s.find((e) => e[0] === 218)?.[1] || 0));
+  ok("effetto e main scritti comandano", r3[0][0].m === 101 && (r3[0][0].s.find((e) => e[0] === 218)?.[1] || 0) >= top * 0.8, JSON.stringify(r3[0][0]));
+  const c = cleanTeam({ units: [{ name: "A", art: { left: "HP", right: "boh", fx: [206, 206, 999, "226"] } }, {}, {}] }).units[0].art;
+  ok("artefatti puliti al salvataggio", c.left === "HP" && c.right === null && c.fx.join() === "206,226" && MAX_FX === 6);
+  ok("carta del mostro dalle skill", artProfile("Attack", [{ slot: 2, description: "Increases the Attack Speed of all allies.", effects: [{ effect: { name: "Increase ATK SPD", type: "Buff" }, aoe: true }], aoe: true }, { slot: 1, description: "Attacks.", multiplier_formula: "{ATK}*(8 - 2*{Target Current HP %})", hits: 1, effects: [] }]) === "1;S;;66A|x", artProfile("Attack", []));
+}
+
 console.log(`ottimizzatore team: ${n - bad} ok, ${bad} errori (massimo esatto ${exact}/${cases})`);
 if (bad) process.exit(1);

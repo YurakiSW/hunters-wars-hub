@@ -1,6 +1,6 @@
 "use client";
 // Parte 3 del brief: il miglior runaggio con le rune del proprio account.
-// Il JSON di SWEX si riduce nel browser (solo mostri e rune) e si salva sul
+// Il JSON di SWEX si riduce nel browser (solo mostri, rune e artefatti) e si salva sul
 // sito nel proprio account: si carica una volta e resta finché non lo si
 // aggiorna. Con il plugin personale di SWEX si aggiorna da solo a ogni login
 // (Flora, 29/12/2026).
@@ -88,7 +88,7 @@ export function AccountPanel({ acct, meta, onSaved }) {
     <div>
       <div style={{ fontSize: 12.5, color: "var(--text-muted)", lineHeight: 1.5 }}>
         {acct
-          ? <>Account{acct.wizard ? <> <b style={{ color: "var(--text)" }}>{acct.wizard}</b></> : ""} · {Object.keys(acct.runes).length} rune · aggiornato il {new Date(meta?.at || acct.at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{meta?.source === "swex" ? " da SWEX (automatico)" : ""}</>
+          ? <>Account{acct.wizard ? <> <b style={{ color: "var(--text)" }}>{acct.wizard}</b></> : ""} · {Object.keys(acct.runes).length} rune{acct.arts ? ` · ${Object.keys(acct.arts).length} artefatti` : ""} · aggiornato il {new Date(meta?.at || acct.at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{meta?.source === "swex" ? " da SWEX (automatico)" : ""}</>
           : <>Carica <b>una volta</b> il file <b>.json</b> che crea SWEX (quello col tuo nome, tipo Nome-123456.json). Resta salvato nel tuo profilo e lo aggiorni quando vuoi.</>}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
@@ -100,12 +100,12 @@ export function AccountPanel({ acct, meta, onSaved }) {
         <button onClick={() => setShowAuto((v) => !v)} style={{ background: "none", border: "none", color: C.gold, fontSize: 12.5, fontWeight: 700, padding: 0, cursor: "pointer" }}>{showAuto ? "▾" : "▸"} Aggiornamento automatico con SWEX</button>
         {showAuto && (
           <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6, lineHeight: 1.5 }}>
-            Se usi SWEX sul PC, scarica il <b>tuo</b> plugin e mettilo nella cartella <b>plugins</b> di SWEX, poi riavvia SWEX. Da lì, ogni volta che entri nel gioco con SWEX acceso, mostri e rune qui si aggiornano da soli.
+            Se usi SWEX sul PC, scarica il <b>tuo</b> plugin e mettilo nella cartella <b>plugins</b> di SWEX, poi riavvia SWEX. Da lì, ogni volta che entri nel gioco con SWEX acceso, mostri, rune e artefatti qui si aggiornano da soli.
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
               <a className="btn btn-gold" href="/api/account-json/plugin" download="HuntersWarsAccount.js" style={{ textDecoration: "none" }}>⬇ Scarica il mio plugin SWEX</a>
               <button className="btn btn-ghost" onClick={async () => { if (!confirm("Creare una chiave nuova? Il plugin già installato smette di funzionare finché non scarichi e metti quello nuovo.")) return; await fetch("/api/account-json/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ renew: true }) }); alert("Chiave cambiata: riscarica il plugin."); }}>Cambia chiave</button>
             </div>
-            <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>Il plugin manda solo mostri e rune, nient'altro del profilo. Dentro c'è una chiave personale: non passarlo ad altri.</div>
+            <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>Il plugin manda solo mostri, rune e artefatti, nient'altro del profilo. Se l'hai scaricato prima dell'1/1/2027 riscaricalo: quello vecchio non manda gli artefatti. Dentro c'è una chiave personale: non passarlo ad altri.</div>
           </div>
         )}
       </div>

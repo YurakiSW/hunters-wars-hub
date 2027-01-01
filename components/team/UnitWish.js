@@ -10,11 +10,12 @@ import { STAT_KEYS, STAT_LABEL, STAT_PCT, MAIN_OPTIONS, DEFAULT_BASE } from "../
 import { newUnit, CAPPED, countsBuffs, buffsOf, maxBuffs, headSpd } from "../../lib/teamModel";
 import { normalizeMonsterName } from "../../lib/textUtils";
 import { fmt, Panel, TurnPicks } from "./TeamBits";
+import ArtWish from "./ArtWish";
 
 const SHORT = { critRate: "CRI R", critDmg: "CRI D", resistance: "RES", accuracy: "ACC" };
 const small = { background: "none", border: "1px solid var(--border)", color: "var(--text-muted)", borderRadius: 8, minWidth: 34, height: 32, fontSize: 14, padding: "0 8px" };
 
-export default function UnitWish({ u, i, team, idx, phone, onChange, onLead, onTurn }) {
+export default function UnitWish({ u, i, team, idx, phone, profiles, onChange, onLead, onTurn }) {
   const [typing, setTyping] = useState("");
   const base = monsterOf(idx, u.name)?.maxStats || {};
   const baseOf = (k) => base[k] ?? DEFAULT_BASE[k] ?? null;
@@ -106,6 +107,7 @@ export default function UnitWish({ u, i, team, idx, phone, onChange, onLead, onT
           );
         })}
       </div>
+      <ArtWish u={u} i={i} profiles={profiles} onChange={onChange} />
       {countsBuffs(u.name) && (
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 12, color: "var(--text-muted)" }} title="La sua passiva: più SPD per ogni buff. Conta per l'ordine dei turni.">
           Buff a inizio battaglia

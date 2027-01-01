@@ -7,10 +7,38 @@ import { RuneCard } from "../deck/JsonOptimizer";
 import { STAT_CODE_LABEL, STAT_KEYS, STAT_LABEL } from "../../lib/presetReq";
 import { whoHas, hasSets } from "../../lib/teamOptimizer";
 import { orderOf } from "../../lib/teamModel";
+import { fxTotals, fxName, fxShort, fxText, autoFx, mainAuto, ART_MAIN_NAME, SIDES } from "../../lib/artifacts";
 import { fmt, UnitStrip } from "./TeamBits";
 
+// Gli effetti utili, sommati sui due artefatti; rosso = scritto dal giocatore ma non trovato.
+function ArtTotals({ mine, fx, arts }) {
+  const list = fxTotals(fx, arts).filter(([c, v]) => v || mine.includes(c));
+  if (!list.length) return null;
+  return (
+    <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 7 }}>
+      {list.map(([c, v]) => <span key={c} style={{ fontSize: 11.5, fontWeight: 700, borderRadius: 6, padding: "2px 7px", background: "rgba(0,0,0,.25)", border: `1px solid ${v ? "rgba(211,169,79,.35)" : "rgba(255,120,120,.4)"}`, color: v ? C.green : "#ffb3b5" }}>{v ? fxShort(c) + fxText(c, Math.round(v * 10) / 10).slice(fxName(c).length) : `${fxShort(c)}: non trovato`}</span>)}
+    </div>
+  );
+}
+// Un artefatto, come le carte delle rune: main, effetti (verdi quelli voluti), dove sta.
+function ArtCard({ a, label, fx, idx }) {
+  const owner = a?.onMid != null ? idx?.byComId?.get(a.onMid)?.name : null;
+  return (
+    <div style={{ background: "rgba(0,0,0,.25)", border: "1px solid rgba(211,169,79,.35)", borderRadius: 8, padding: "6px 8px", fontSize: 11.5, minWidth: 0 }}>
+      <b style={{ fontSize: 12 }}>Artefatto {label}</b>{a && <span style={{ color: "var(--text-faint)" }}> +{a.up}</span>}
+      {!a ? <div style={{ color: "var(--text-faint)" }}>Nessuno adatto libero</div> : (
+        <>
+          <div style={{ fontWeight: 800, color: C.gold, marginTop: 2 }}>{ART_MAIN_NAME[a.m]} +{a.v}</div>
+          {a.s.map(([c, v], k) => <div key={k} style={{ color: fx.includes(c) ? C.green : "var(--text-muted)", fontWeight: fx.includes(c) ? 700 : 400 }}>{fxText(c, v)}</div>)}
+          <div style={{ color: "var(--text-faint)", marginTop: 3, fontSize: 10.5 }}>{a.already ? "Già su questo mostro" : owner ? `Ora su: ${owner}` : "Nell'inventario"}{a.siege ? " · usato in difesa" : ""}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
 const spd = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
-export default function TeamResultView({ team, units, idx, orderOk, phone, sel, onSel }) {
+export default function TeamResultView({ team, units, profiles, idx, orderOk, phone, sel, onSel }) {
   const [open, setOpen] = useState({});
   // Manca SPD perché chi gioca prima è al suo massimo e fa da tetto: detto chiaro.
   const brake = (u) => {
@@ -18,6 +46,7 @@ export default function TeamResultView({ team, units, idx, orderOk, phone, sel, 
     return prev && u.short.some((s) => s.k === "spd") && prev.combat - u.combat < 3 ? `. Lo frena ${prev.name}, che gioca prima e arriva a ${spd(prev.combat)}.` : "";
   };
   const move = units.reduce((a, u) => a + u.runes.filter((r) => !r.already).length, 0);
+  const moveArt = units.reduce((a, u) => a + (u.arts || []).filter((x) => x && !x.already).length, 0);
   const short = units.some((u) => u.short.length);
   const ord = orderOf(team) || units.map((_, i) => i);
   const team3 = whoHas(team.teamSets, units);
@@ -37,7 +66,7 @@ export default function TeamResultView({ team, units, idx, orderOk, phone, sel, 
         ))}
         {team3.map((x, i) => <div key={i} style={{ fontSize: 12.5, color: x.i < 0 ? "#ffb3b5" : "var(--text)", marginTop: 4 }}>{x.set} su chiunque: {x.i < 0 ? "manca, ricalcola" : <>ce l'ha <b>{units[x.i].name}</b>{gave.some((g) => g.set === x.set && g.i === x.i) ? `, il team rende di più che su ${units[gave.find((g) => g.set === x.set && g.i === x.i).from].name}` : ""}</>}</div>)}
         {other.map((u) => <div key={u.name} style={{ fontSize: 12.5, color: C.yellow, marginTop: 4 }}>{u.name}: {team.units[units.indexOf(u)].flex ? `con ${team.units[units.indexOf(u)].setsOpt.join(" + ")} non arrivavi alle stats, ho usato altri set.` : "hai cambiato i set, ricalcola."}</div>)}
-        <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6 }}>{move ? `${move} rune da spostare in gioco${move < 18 ? `, ${18 - move} già al loro posto` : ""}.` : "Hai già addosso tutte le rune giuste."}</div>
+        <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 6 }}>{move || moveArt ? `Da spostare in gioco: ${[move && `${move} rune`, moveArt && `${moveArt} artefatt${moveArt > 1 ? "i" : "o"}`].filter(Boolean).join(" e ")}${move && move < 18 ? `, ${18 - move} rune già al loro posto` : ""}.` : `Hai già addosso tutt${units[0].arts ? "o" : "e le rune giuste"}.`}</div>
         {!phone && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
           {ord.map((j, i) => [units[j], j, i]).map(([u, j, i]) => (
             <span key={j} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -57,7 +86,7 @@ export default function TeamResultView({ team, units, idx, orderOk, phone, sel, 
         const w = team.units[i];
         // verde = minimo raggiunto, rosso = sotto; le statistiche senza minimo restano neutre
         const reqUnit = { stats: Object.fromEntries(STAT_KEYS.filter((k) => w.mins[k]).map((k) => [k, { lvl: "range", opt: w.mins[k], acc: w.mins[k] }])) };
-        const mv = u.runes.filter((r) => !r.already).length;
+        const mv = [...u.runes, ...(u.arts || [])].filter((r) => r && !r.already).length, mine = w.art?.fx || [], fx = [...new Set([...mine, ...mainAuto(autoFx(w, i, profiles))])];
         return (
           <GamePanel key={i}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
@@ -69,12 +98,14 @@ export default function TeamResultView({ team, units, idx, orderOk, phone, sel, 
               <StatPanel reqUnit={reqUnit} base={u.base} values={u.stats} plainColor="var(--text)" compact />
               <RuneHex size={118} runes={u.runes.map((r) => ({ slot: r.slot, set: r.set, main: [2, 4, 6].includes(r.slot) ? STAT_CODE_LABEL[r.pri?.[0]] : null }))} />
             </div>
+            {u.arts && <ArtTotals mine={mine} fx={fx} arts={u.arts} />}
             <button onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))} style={{ background: "none", border: "none", color: "var(--violet)", fontSize: 12.5, padding: "8px 0 0" }}>
-              {open[i] ? "▾ Nascondi le rune" : `▸ Vedi le 6 rune${mv ? ` (${mv} da spostare)` : " (già addosso)"}`}
+              {open[i] ? "▾ Nascondi" : `▸ Vedi ${u.arts ? "rune e artefatti" : "le 6 rune"}${mv ? ` (${mv} da spostare)` : " (già addosso)"}`}
             </button>
             {open[i] && (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 6, marginTop: 6 }}>
                 {u.runes.map((r) => <RuneCard key={r.id} r={r} idx={idx} />)}
+                {u.arts && SIDES.map((s, k) => <ArtCard key={s.key} a={u.arts[k]} label={s.label} fx={fx} idx={idx} />)}
               </div>
             )}
           </GamePanel>
