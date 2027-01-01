@@ -29,6 +29,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Barre di scorrimento scure e sottili ovunque: quelle bianche del browser stonano (Flora, 1/1/2027). */
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 
 body {
   margin: 0;
@@ -120,15 +122,6 @@ a.btn { text-decoration: none; }
 .btn-danger { background: transparent; color: var(--red); border-color: var(--red-soft); }
 .btn-green { background: transparent; color: var(--green); border-color: var(--green-soft); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-
-/* Admin: tre gruppi in alto, sotto le schede del gruppo aperto. */
-.admin-nav { margin: 16px 0 20px; }
-.admin-groups { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; max-width: 460px; padding: 4px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; }
-.admin-groups button { padding: 10px 6px; border: none; border-radius: 9px; background: none; color: var(--text-muted); font-size: 14px; font-weight: 700; }
-.admin-groups button[aria-current] { background: var(--violet); color: #fff; }
-.admin-tabs { display: flex; gap: 22px; margin-top: 10px; border-bottom: 1px solid var(--border); overflow-x: auto; }
-.admin-tabs button { padding: 9px 0; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--text-muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.admin-tabs button[aria-current] { color: var(--text); border-bottom-color: var(--violet); }
 
 .card {
   background: var(--surface);

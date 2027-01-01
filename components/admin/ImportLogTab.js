@@ -62,7 +62,7 @@ export default function ImportLogTab() {
     setProgress(null);
     setLog(null);
     setResult(stats.entriesFound
-      ? { ok: true, text: `Trovati ${stats.entriesFound} attacchi, ${stats.crossPlayerNewBattles} nuovi. Le proposte sono in Counter → Da approvare.` }
+      ? { ok: true, text: `Trovati ${stats.entriesFound} attacchi, ${stats.crossPlayerNewBattles} nuovi. Le proposte sono in Approvazioni.` }
       : { ok: false, text: "In questo file non ci sono attacchi di Siege." });
     loadHistory();
   }

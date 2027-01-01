@@ -21,23 +21,18 @@ const DiagnosticaTab = tab(() => import("../../components/admin/DiagnosticaTab")
 // Chi vede cosa. "manager" = Admin e Revisori; "roster" = Admin e chi ha il
 // permesso di caricare il roster (di solito i Vice), anche senza essere manager.
 // Le API controllano comunque i permessi per conto loro.
-// Tre gruppi (Flora, 31/12/2026): i counter, le persone, il sito.
-const GROUPS = [
-  { label: "Counter", tabs: [
-    { id: "siegeStats", label: "Da approvare", need: "manager", Tab: ApproveTab },
-    { id: "content", label: "Tutti", need: "manager", Tab: ContentTab },
-    { id: "import", label: "Importa log", need: "admin", Tab: ImportLogTab },
-  ] },
-  { label: "Gilda", tabs: [
-    { id: "roster", label: "Roster", need: "roster", Tab: RosterTab },
-    { id: "users", label: "Utenti e ruoli", need: "admin", Tab: UsersTab },
-    { id: "usage", label: "Utilizzo", need: "admin", Tab: UsageTab },
-  ] },
-  { label: "Sito", tabs: [
-    { id: "monsters", label: "Mostri", need: "manager", Tab: MonstersTab },
-    { id: "season", label: "Stagioni e backup", need: "admin", Tab: SeasonBackupTab },
-    { id: "status", label: "Diagnostica", need: "admin", Tab: DiagnosticaTab },
-  ] },
+// Una fila di pulsanti, nell'ordine di sempre: i gruppi con le sottoschede provati il
+// 31/12/2026 non piacevano (Flora, 1/1/2027).
+const TABS = [
+  { id: "roster", label: "Roster gilda", need: "roster", Tab: RosterTab },
+  { id: "users", label: "Utenti & ruoli", need: "admin", Tab: UsersTab },
+  { id: "monsters", label: "Mostri", need: "manager", Tab: MonstersTab },
+  { id: "import", label: "Import Log ATK Siege", need: "admin", Tab: ImportLogTab },
+  { id: "content", label: "Gestione def/counter", need: "manager", Tab: ContentTab },
+  { id: "siegeStats", label: "Approvazioni", need: "manager", Tab: ApproveTab },
+  { id: "season", label: "Stagioni e backup", need: "admin", Tab: SeasonBackupTab },
+  { id: "status", label: "Diagnostica", need: "admin", Tab: DiagnosticaTab },
+  { id: "usage", label: "Utilizzo", need: "admin", Tab: UsageTab },
 ];
 
 // useSearchParams() vuole un confine <Suspense> attorno, altrimenti la build
@@ -67,28 +62,19 @@ function AdminPageContent() {
   if (!user) return <LoadingScreen />;
   const isAdmin = user.role === "admin";
   const can = { admin: isAdmin, manager: isAdmin || user.role === "reviewer", roster: isAdmin || user.canUploadRoster };
-  const groups = GROUPS.map((g) => ({ ...g, tabs: g.tabs.filter((t) => can[t.need]) })).filter((g) => g.tabs.length);
+  const tabs = TABS.filter((t) => can[t.need]);
   // La scheda aperta sta nell'indirizzo (?tab=...): ricaricando si resta lì.
-  const current = groups.flatMap((g) => g.tabs).find((t) => t.id === searchParams.get("tab")) || groups[0].tabs[0];
-  const group = groups.find((g) => g.tabs.includes(current));
-  const open = (t) => window.history.replaceState(null, "", `/admin?tab=${t.id}`);
+  const current = tabs.find((t) => t.id === searchParams.get("tab")) || tabs.find((t) => t.id === "content") || tabs[0];
 
   return (
     <div>
       <Header user={user} />
       <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px 20px 60px" }}>
         <h1 className="f-display" style={{ fontSize: 24 }}>{isAdmin ? "Pannello Admin" : "Pannello Gestione"}</h1>
-        <nav className="admin-nav">
-          {groups.length > 1 && (
-            <div className="admin-groups">
-              {groups.map((g) => <button key={g.label} aria-current={g === group ? "page" : undefined} onClick={() => open(g.tabs[0])}>{g.label}</button>)}
-            </div>
-          )}
-          {group.tabs.length > 1 && (
-            <div className="admin-tabs">
-              {group.tabs.map((t) => <button key={t.id} aria-current={t === current ? "page" : undefined} onClick={() => open(t)}>{t.label}</button>)}
-            </div>
-          )}
+        <nav style={{ display: "flex", gap: 8, margin: "18px 0", flexWrap: "wrap" }}>
+          {tabs.map((t) => (
+            <button key={t.id} aria-current={t === current ? "page" : undefined} className={`btn ${t === current ? "btn-primary" : "btn-ghost"}`} onClick={() => window.history.replaceState(null, "", `/admin?tab=${t.id}`)}>{t.label}</button>
+          ))}
         </nav>
         <current.Tab key={current.id} isAdmin={isAdmin} />
       </div>
