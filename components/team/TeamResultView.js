@@ -6,7 +6,7 @@ import GearView from "../deck/GearView";
 import { toGrind } from "../../lib/grinds";
 import { STAT_KEYS, STAT_LABEL } from "../../lib/presetReq";
 import { whoHas, hasSets } from "../../lib/teamOptimizer";
-import { orderOf } from "../../lib/teamModel";
+import { orderOf, siegeSpd } from "../../lib/teamModel";
 import { critBonus } from "../../lib/teamTurns";
 import { fxTotals, fxShort, autoFx, mainAuto } from "../../lib/artifacts";
 import { fmt, UnitStrip } from "./TeamBits";
@@ -32,6 +32,9 @@ function TurnLine({ turns, order, units }) {
 const spd = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
 export default function TeamResultView({ team, units, profiles, idx, turns, order, phone, sel, onSel }) {
   const orderOk = !turns || turns.ok;
+  // In grande la SPD che si vede in siege; sotto quella della scheda e, per chi li conta, coi buff.
+  const shown = units.map((u, i) => siegeSpd(team.units[i], u.combat, u.base.spd));
+  const under = units.map((u, i) => [`${Math.round(u.stats.spd)} scheda`, Math.round(u.combat) !== shown[i] && `${spd(u.combat)} coi buff`].filter(Boolean));
   // Manca SPD perché chi gioca prima è al suo massimo e fa da tetto: detto chiaro.
   const brake = (u) => {
     const o = orderOf(team), p = o ? o.indexOf(units.indexOf(u)) : 0, prev = p > 0 ? units[o[p - 1]] : null;
@@ -67,14 +70,14 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
             <span key={j} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               {i > 0 && <span style={{ color: "var(--text-faint)" }}>{team.turns ? "›" : "·"}</span>}
               <GameMonster name={u.name} lead={team.units[j].lead} idx={idx} size={30} />
-              <span style={{ lineHeight: 1.15 }}><b style={{ display: "block" }}>{Math.round(u.stats.spd)}</b><span style={{ fontSize: 11, color: "var(--text-faint)" }}>{spd(u.combat)} in batt.</span></span>
+              <span style={{ lineHeight: 1.15 }}><b style={{ display: "block" }}>{shown[j]}</b><span style={{ fontSize: 11, color: "var(--text-faint)" }}>{under[j].join(" · ")}</span></span>
             </span>
           ))}
-          <span style={{ fontSize: 11, color: "var(--text-faint)" }}>SPD totale; sotto, quella in battaglia con torre 15%, leader e buff di partenza</span>
+          <span style={{ fontSize: 11, color: "var(--text-faint)" }}>SPD che leggi in siege, con torre 15% e leader</span>
         </div>}
-        {phone && <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>SPD totale di ogni mostro; sotto, quella in battaglia con torre 15%, leader e buff di partenza.</div>}
+        {phone && <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>Sotto ogni mostro: la SPD che leggi in siege, con torre 15% e leader.</div>}
       </GamePanel>
-      {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} notes={units.map((u) => ({ text: `SPD ${Math.round(u.stats.spd)}`, sub: `${spd(u.combat)} in batt.`, color: u.short.length ? C.red : C.green }))} />}
+      {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} notes={units.map((u, i) => ({ text: `SPD ${shown[i]}`, sub: under[i].join("\n"), color: u.short.length ? C.red : C.green }))} />}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
       {units.map((u, i) => {
         if (phone && i !== sel) return null;

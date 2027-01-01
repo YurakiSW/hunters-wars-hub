@@ -5,7 +5,8 @@ import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
 import Modal from "../../components/Modal";
 import Sticker from "../../components/Sticker";
-import { useMonsterIndex } from "../../components/deck/GameBits";
+import { useMonsterIndex, monsterOf } from "../../components/deck/GameBits";
+import { siegeSpd } from "../../lib/teamModel";
 import { callApi } from "../../components/admin/shared";
 import { TeamTile, StatusBadge, KindBadge } from "../../components/team/TeamBits";
 import { AccountPanel, useAccount } from "../../components/deck/JsonOptimizer";
@@ -55,7 +56,7 @@ export default function MyTeamsPage() {
             <TeamTile key={t.id} units={t.units} idx={idx} onOpen={() => router.push(`/miei-team/${t.id}`)}>
               <KindBadge kind={t.kind} /><StatusBadge team={t} />
               <div style={{ flex: 1 }} />
-              <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{t.result ? `SPD ${t.result.units.map((u) => Math.round(u.stats?.spd ?? u.combat)).join(" · ")}` : "rune da calcolare"}</span>
+              <span style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{t.result ? `SPD ${t.result.units.map((u, i) => siegeSpd(t.units[i], u.combat, monsterOf(idx, t.units[i].name)?.maxStats?.spd)).join(" · ")}` : "rune da calcolare"}</span>
             </TeamTile>
           ))}
         </div>
