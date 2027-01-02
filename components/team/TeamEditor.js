@@ -13,7 +13,7 @@ import { profileOf, autoFx, mainAuto, ART_MAIN_NAME } from "../../lib/artifacts"
 import { farmGear } from "../../lib/runeOptimizer";
 import { orderOf, setTurn } from "../../lib/teamModel";
 import { SetIcon } from "../deck/GameBits";
-import { STAT_CODE_LABEL, SET_NAMES } from "../../lib/presetReq";
+import { STAT_CODE_LABEL } from "../../lib/presetReq";
 import { callApi } from "../admin/shared";
 import { useNarrow } from "../NumStep";
 import UnitWish from "./UnitWish";
@@ -338,7 +338,8 @@ function NoAccount({ onSaved }) {
   );
 }
 
-// Prima i set che danno qualcosa a tutta la squadra, poi gli altri.
+// Solo i set che valgono per tutta la squadra: gli altri (Will, Swift…) servono solo a chi li
+// indossa e si scrivono sul mostro (Flora, 2/1/2027). Uno già salvato si vede e si può togliere.
 const FOR_ALL = ["Shield", "Fight", "Determination", "Enhance", "Accuracy", "Tolerance"];
 function TeamSets({ value = [], onChange }) {
   const set = (i, v) => onChange((v ? Object.assign([...value], { [i]: v }) : value.filter((_, j) => j !== i)).filter(Boolean));
@@ -349,8 +350,7 @@ function TeamSets({ value = [], onChange }) {
           {value[i] && <SetIcon name={value[i]} size={18} />}
           <select value={value[i] || ""} onChange={(e) => set(i, e.target.value)} style={{ fontSize: 12.5, width: 118, padding: "4px 5px" }} aria-label={`Set su chiunque ${i + 1}`}>
             <option value="">{i ? "+ altro" : "Nessuno"}</option>
-            <optgroup label="Per tutta la squadra">{FOR_ALL.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>
-            <optgroup label="Altri">{SET_NAMES.filter((x) => !FOR_ALL.includes(x) && x !== "Intangible").map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>
+            {[...FOR_ALL, ...(value[i] && !FOR_ALL.includes(value[i]) ? [value[i]] : [])].map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
         </span>
       ))}

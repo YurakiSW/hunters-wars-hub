@@ -15,6 +15,14 @@ function damage(w, s, i, profiles, order) {
   const on = buffsOn(i, { profiles, ord: order });
   return s[k] * (1 + (Math.min(100, s.critRate + (on.C?.pct || 0) + on.own) * s.critDmg) / 10000);
 }
+// Oltre quanto una stat non serve più: il CAP scritto, e per il CRI Rate anche il 100% coi buff
+// che ha già quando gioca.
+function enough(w, u, k, i, profiles, order) {
+  const cap = w.stop?.[k] && w.mins?.[k] ? u.mins?.[k] || w.mins[k] : Infinity;
+  if (k !== "critRate") return cap;
+  const on = buffsOn(i, { profiles, ord: order });
+  return Math.min(cap, 100 - (on.C && !on.C.late ? on.C.pct : 0) - on.own);
+}
 const from = (t) => (t ? Math.min(...t.cuts.map((c) => c.from), Infinity) : null);
 const arrow = (a, b, good = b > a) => <b style={{ color: a === b ? "var(--text)" : good ? C.green : C.red }}>{b}</b>;
 
@@ -30,6 +38,8 @@ export default function TeamCompare({ before, after, profiles, order, idx, look,
         {after.units.map((u, i) => {
           const w = after.team.units[i], o = before.units[i], same = before.team.units[i].name === u.name;
           const keys = same ? STAT_KEYS.filter((k) => (k === "spd" || w.mins?.[k] || w.then?.[k]) && Math.round(o.stats[k]) !== Math.round(u.stats[k])) : []; // solo quello che ha chiesto
+          // in grigio quello che non cambia niente (Flora, 2/1/2027): oltre il CAP, o SPD non scritta che non sposta i turni
+          const idle = (k) => { const top = enough(w, u, k, i, profiles, order); return Math.min(o.stats[k], top) === Math.min(u.stats[k], top) || (k === "spd" && !w.mins?.spd && !w.then?.spd && a === b); };
           const d0 = same && damage(w, o.stats, i, profiles, order), d1 = same && damage(w, u.stats, i, profiles, order), d = d0 && d1 ? Math.round((d1 / d0 - 1) * 100) : null;
           return (
             <div key={i} style={{ display: "flex", gap: 9, alignItems: "flex-start", fontSize: 12.5, lineHeight: 1.5 }}>
@@ -38,7 +48,7 @@ export default function TeamCompare({ before, after, profiles, order, idx, look,
                 <b>{u.name}</b>
                 {!same && <div style={{ color: C.yellow }}>Prima qui c'era {before.team.units[i].name}.</div>}
                 {d ? <div>Danno {arrow(0, `${d > 0 ? "+" : ""}${d}%`, d > 0)}</div> : null}
-                {keys.map((k) => <div key={k}>{STAT_LABEL[k]} {fmt(k, o.stats[k])} → {arrow(0, fmt(k, u.stats[k]), u.stats[k] > o.stats[k])}</div>)}
+                {keys.map((k) => <div key={k} style={idle(k) ? { color: "var(--text-faint)" } : undefined}>{STAT_LABEL[k]} {fmt(k, o.stats[k])} → {idle(k) ? fmt(k, u.stats[k]) : arrow(0, fmt(k, u.stats[k]), u.stats[k] > o.stats[k])}</div>)}
                 {same && !keys.length && <div style={{ color: "var(--text-faint)" }}>Stesse stats.</div>}
               </div>
             </div>
