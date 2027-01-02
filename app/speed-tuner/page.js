@@ -1109,6 +1109,12 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
   const rb = r && buffedMe != null ? defIgnore(buffedMe, target, u.defFullAt) : null;
   const defMap = useContext(DefCtx);
   const turns = u.defIgnoreSpd ? defMap.get(u.key) : null;
+  // Chi si mette lo speed buff dopo aver attaccato: il 2° turno si legge subito, senza
+  // aprire niente (Roberto, 2/1/2027). Se dopo resta uguale basta una riga sola.
+  const next = buffedMe != null ? turns?.[1] : null;
+  const same = next && turns.slice(2, 4).every((x) => fmt(x.pct) === fmt(next.pct) && x.foe === next.foe);
+  const from = next ? 2 : 1;
+  const later = same ? [] : turns?.slice(from, 4) || [];
   return (
     <div style={{ marginTop: 5, fontSize: 10, color: "var(--violet)", lineHeight: 1.35 }}>
       <div style={{ fontWeight: 700, marginBottom: 2 }} title="Più sei veloce del nemico, più DEF ignori. Scegli il nemico dal Red team oppure scrivi a mano la sua speed.">
@@ -1124,11 +1130,12 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
       {turns?.length ? (
         <div title="Al primo turno di questo mostro nella timeline, con la speed del bersaglio in quel momento (buffato o no).">
           <div>1° turno: <strong>{fmt(turns[0].pct)}%</strong> <span style={{ color: "var(--text-faint)" }}>({turns[0].foeName ? `${turns[0].foeName} ` : ""}{fmt(turns[0].foe)}{turns[0].foeBuffed ? " buffata" : ""}) · 100% con {turns[0].needed}</span></div>
-          {turns.length > 1 && (
+          {next && <div>{same ? "Dal 2° turno" : "2° turno"}: <strong>{fmt(next.pct)}%</strong> <span style={{ color: "var(--text-faint)" }}>(si mette lo speed buff: {fmt(next.me)}{next.foe !== turns[0].foe ? ` contro ${fmt(next.foe)}` : ""})</span></div>}
+          {later.length > 0 && (
             <details style={{ marginTop: 1 }}>
               <summary style={{ cursor: "pointer", color: "var(--text-faint)", fontSize: 9 }}>turni dopo</summary>
-              {turns.slice(1, 4).map((x, i) => (
-                <div key={i}>{i + 2}° turno: <strong>{fmt(x.pct)}%</strong> <span style={{ color: "var(--text-faint)" }}>({x.foeName ? `${x.foeName} ` : ""}{fmt(x.foe)}{x.foeBuffed ? " buffata" : ""})</span></div>
+              {later.map((x, i) => (
+                <div key={i}>{i + from + 1}° turno: <strong>{fmt(x.pct)}%</strong> <span style={{ color: "var(--text-faint)" }}>({x.foeName ? `${x.foeName} ` : ""}{fmt(x.foe)}{x.foeBuffed ? " buffata" : ""})</span></div>
               ))}
             </details>
           )}
@@ -1136,7 +1143,7 @@ function DefIgnoreRow({ u, mySpeed, enemies, onUnit }) {
       ) : r && (
         <>
           <div>{u.selfBuff ? "1° turno: " : ""}Ignori il <strong>{fmt(r.pct)}%</strong> della DEF · 100% con {r.needed}</div>
-          {rb && <div title="Si mette da solo lo speed buff dopo il suo turno: dal 2° turno attacca buffato.">Dal 2° turno (speed buff a sé, {fmt(buffedMe)}): <strong>{fmt(rb.pct)}%</strong></div>}
+          {rb && <div>Dal 2° turno: <strong>{fmt(rb.pct)}%</strong> <span style={{ color: "var(--text-faint)" }}>(si mette lo speed buff: {fmt(buffedMe)})</span></div>}
         </>
       )}
       {dmg && <div title="Stima della community: +50% di danno ogni 25 di speed in più del nemico. Da verificare in gioco.">Danno <strong>+{fmt(dmg.pct)}%</strong> · massimo (+{dmg.max}%) con {dmg.needed} <span style={{ color: "var(--text-faint)" }}>(stima)</span></div>}
