@@ -281,5 +281,30 @@ function check(name, cond, info = "") { if (cond) { ok++; console.log("  ok   " 
   check("Miles: contano anche gli speed buff dei nemici (2 = +10,5)", Math.abs(step - 260.5 * 0.07) < 0.11, String(step));
 }
 
+// Coppie collab (Flora, 2/1/2027: Legolas e Tekken non si trovavano): comunque siano
+// salvate, ogni nome si trova e la coppia è una voce sola.
+{
+  const { readFileSync, writeFileSync } = await import("node:fs");
+  copyFileSync(join(here, "../lib/textUtils.js"), join(tmp, "textUtils.mjs"));
+  writeFileSync(join(tmp, "collab.mjs"), readFileSync(join(here, "../lib/collabDetect.js"), "utf8").replace('"./textUtils"', '"./textUtils.mjs"'));
+  const { mergeTwins, cleanTwins } = await import(pathToFileURL(join(tmp, "collab.mjs")).href);
+  const list = () => ["Fire Legolas", "Fire Elder Horn", "Bayek", "Shahat", "Shahat (ID 9)"].map((n) => ({ n, e: "Fire", i: n }));
+  const go = {
+    "collab -> normale": [{ "fire legolas": "Fire Elder Horn" }, 4],
+    "normale -> collab": [{ "fire elder horn": "Fire Legolas" }, 4],
+    "tutti e due i versi": [{ "fire legolas": "Fire Elder Horn", "fire elder horn": "Fire Legolas" }, 4],
+    "a catena": [{ "fire legolas": "Fire Elder Horn", "fire elder horn": "Bayek" }, 3],
+    "in cerchio": [{ "fire legolas": "Fire Elder Horn", "fire elder horn": "Bayek", bayek: "Fire Legolas" }, 5],
+    "verso un doppione (ID)": [{ bayek: "Shahat (ID 9)" }, 5],
+    "nome che non esiste": [{ bayek: "Nessuno" }, 5],
+  };
+  for (const [name, [tw, n]] of Object.entries(go)) {
+    const out = mergeTwins(list(), tw), names = out.flatMap((m) => [m.n, ...(m.alt || [])]);
+    check(`coppie collab ${name}: nessun nome perso`, out.length === n && list().every((m) => names.filter((x) => x === m.n).length === 1), JSON.stringify(out.map((m) => [m.n, m.alt])));
+  }
+  const c = cleanTwins({ "fire legolas": "Fire Elder Horn", "fire elder horn": "Fire Legolas" });
+  check("coppia in due versi: resta l'ultima salvata", Object.keys(c).join() === "fire elder horn", JSON.stringify(c));
+}
+
 console.log(`\n${ok} ok, ${ko} falliti`);
 process.exit(ko ? 1 : 0);
