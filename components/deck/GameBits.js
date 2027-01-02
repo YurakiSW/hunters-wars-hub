@@ -211,9 +211,10 @@ export function Legend({ compact = false }) {
   );
 }
 
-export function GamePanel({ title, titleColor, children, style }) {
+// gold: bordo dorato. Sui mostri è solo del leader (Flora, 2/1/2027).
+export function GamePanel({ title, titleColor, children, style, gold = true }) {
   return (
-    <div style={{ background: C.panel, border: `1.5px solid ${C.gold}`, borderRadius: 12, padding: "10px 12px 12px", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06), 0 4px 14px rgba(0,0,0,.35)", ...style }}>
+    <div style={{ background: C.panel, border: `1.5px solid ${gold ? C.gold : "var(--border)"}`, borderRadius: 12, padding: "10px 12px 12px", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06), 0 4px 14px rgba(0,0,0,.35)", ...style }}>
       {title && <div style={{ textAlign: "center", fontWeight: 800, fontSize: 13.5, color: titleColor || C.gold, marginBottom: 8, letterSpacing: 0.3 }}>{title}</div>}
       {children}
     </div>

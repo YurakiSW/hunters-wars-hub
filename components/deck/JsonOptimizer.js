@@ -196,7 +196,7 @@ export default function JsonOptimizer({ deck, idx }) {
             const ru = deck.req.units?.[i];
             const ev = res.team.units[i];
             return (
-              <GamePanel key={i}>
+              <GamePanel key={i} gold={!!deck.units[i].lead}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
                   <GameMonster name={u.name} lead={deck.units[i].lead} idx={idx} size={42} />
                   <div style={{ flex: 1, minWidth: 140 }}>

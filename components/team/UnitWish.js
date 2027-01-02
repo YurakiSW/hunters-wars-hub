@@ -55,7 +55,7 @@ export default function UnitWish({ u, i, team, idx, phone, profiles, order, onCh
   const toggle = (k) => { const stop = { ...u.stop }; if (stop[k]) delete stop[k]; else stop[k] = true; onChange({ ...u, stop }); };
 
   return (
-    <Panel style={{ padding: 10 }}>
+    <Panel style={{ padding: 10, ...(u.lead ? { border: `1px solid ${C.gold}` } : {}) }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
         {!phone && <GameMonster name={u.name} lead={u.lead} idx={idx} size={38} />}
         <div style={{ flex: 1, minWidth: 0 }}>

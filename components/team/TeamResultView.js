@@ -54,7 +54,7 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
   const other = units.filter((u, i) => !hasSets(team.units[i].setsOpt.filter((s) => !gave.some((g) => g.from === i && g.set === s)), u.sets));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: phone ? 8 : 12 }}>
-      <GamePanel>
+      <GamePanel gold={false}>
         <div style={{ fontWeight: 800, fontSize: 14, color: short || !orderOk ? C.yellow : C.green }}>
           {short ? "Con queste rune non arrivi a tutti i minimi" : !orderOk ? "Minimi raggiunti, ma l'ordine dei turni non torna" : "Tutti i minimi raggiunti ✓"}
         </div>
@@ -81,7 +81,7 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
         {phone && <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>Sotto ogni mostro: la SPD che leggi in siege, con torre 15% e leader.</div>}
       </GamePanel>
       {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} notes={units.map((u, i) => ({ text: `SPD ${shown[i]}`, sub: under[i], color: u.short.length ? C.red : C.green }))} />}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12 }}>
       {units.map((u, i) => {
         if (phone && i !== sel) return null;
         const w = team.units[i];
@@ -89,11 +89,13 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
         const reqUnit = { stats: Object.fromEntries(STAT_KEYS.filter((k) => u.mins[k]).map((k) => [k, { lvl: "range", opt: u.mins[k], acc: u.mins[k] }])) };
         const mine = w.art?.fx || [], fx = [...new Set([...mine, ...mainAuto(autoFx(w, i, profiles))])];
         return (
-          <GamePanel key={i}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
+          <GamePanel key={i} gold={!!w.lead}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
               <GameMonster name={u.name} lead={w.lead} idx={idx} size={42} />
-              <div className="f-display" style={{ flex: 1, minWidth: 110, fontSize: 15 }}>{u.name}</div>
-              <SetChip sets={u.sets} size={18} />
+              <div style={{ minWidth: 0 }}>
+                <div className="f-display" style={{ fontSize: 15, marginBottom: 3 }}>{u.name}</div>
+                <SetChip sets={u.sets} size={17} />
+              </div>
             </div>
             <GearView key={u.runes.map((r) => r.id).join()} u={u} idx={idx} fx={fx} stats={<StatPanel reqUnit={reqUnit} base={u.base} values={u.stats} plainColor="var(--text)" compact totals={["spd"]} />} between={<>
               <BuffLine u={u} units={units} on={buffsOn(i, { profiles, ord: order, fx: (codes) => (u.arts ? fxTotals(codes, u.arts).reduce((a, [, v]) => a + v, 0) : 0) })} />

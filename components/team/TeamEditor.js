@@ -18,6 +18,7 @@ import { callApi } from "../admin/shared";
 import { useNarrow } from "../NumStep";
 import UnitWish from "./UnitWish";
 import TeamResultView from "./TeamResultView";
+import TeamCompare from "./TeamCompare";
 import StartFrom from "./StartFrom";
 import { Panel, StatusBadge, UnitStrip, teamTitle, chatText, copyText, teamLink } from "./TeamBits";
 
@@ -35,7 +36,8 @@ export default function TeamEditor({ initial, user, idx }) {
   const [pairs, setPairs] = useState(null);
   const [tab, setTab] = useState(initial.result ? "runes" : "wish");
   const [busy, setBusy] = useState(null);   // { pct } mentre cerca
-  const [found, setFound] = useState(null); // ultimo calcolo: { status, units, key }
+  const [found, setFound] = useState(null); // ultimo calcolo: { status, units, key }; draft = risultato non ancora salvato
+  const [look, setLook] = useState("new"); // nel confronto: quale dei due si guarda
   const [msg, setMsg] = useState(null);     // { ok, text }
   const [share, setShare] = useState(false);
   const [update, setUpdate] = useState(false); // riquadro per ricaricare il JSON
@@ -110,6 +112,14 @@ export default function TeamEditor({ initial, user, idx }) {
     return readSaved({ units: team.units, owned, acct, runeIds: team.result.runes, artIds: team.result.arts, relics: team.result.units.map((u) => u.relic), leadSpd: speed, grind: team.grind, order: orderOf(team), profiles });
   }, [fresh, team, acct, owned, speed, profiles]);
   const order = orderOf(team);
+  // Ricalcolato un team che aveva già un risultato: il vecchio resta salvato finché non si sceglie.
+  const before = useMemo(() => {
+    if (!fresh?.draft) return null;
+    const old = JSON.parse(saved), ord = orderOf(old), same = old.units.every((u, i) => u.name === team.units[i].name);
+    const units = same && readSaved({ units: old.units, owned, acct, runeIds: old.result.runes, artIds: old.result.arts, relics: old.result.units.map((u) => u.relic), leadSpd: speed, grind: old.grind, order: ord, profiles });
+    // rune vendute o mostri cambiati: restano le statistiche salvate allora
+    return { team: old, full: !!units, units: units || old.units.map((u, i) => ({ name: u.name, stats: old.result.units[i].stats })), turns: units ? turnsOf({ units: old.units, owned, view: units, order: ord, shapes, profiles }) : null };
+  }, [fresh, saved]);
 
   async function save(t = team) {
     const r = await callApi(t.id ? `/api/my-teams/${t.id}` : "/api/my-teams", t.id ? "PUT" : "POST", { team: t });
@@ -131,14 +141,21 @@ export default function TeamEditor({ initial, user, idx }) {
     try {
       const off = sources.filter((s) => s.on), banned = new Set(off.flatMap((s) => s.ids)), bannedArts = new Set(off.flatMap((s) => s.arts));
       const out = await optimizeTeam({ units: team.units, owned, acct, order, leadSpd: speed, banned, profiles, shapes, grind: team.grind, prev: team.result?.runes || null, bannedArts, teamSets: team.teamSets, pause });
-      setFound({ ...out, wish });
-      if (out.status === "ok") {
+      if (out.status !== "ok") setFound({ ...out, wish });
+      else {
         const result = { at: Date.now(), grind: team.grind, runes: out.units.map((u) => u.runes.map((r) => r.id)), arts: acct.arts ? out.units.map((u) => u.arts.map((a) => a?.id ?? null)) : null, units: out.units.map((u, i) => ({ sets: u.sets, main: mainsOf(u.runes), stats: u.stats, combat: u.combat, relic: u.relic, art: u.arts ? { ...artOf(u.arts), want: mainAuto(autoFx(team.units[i], i, profiles)) } : null })) };
-        await save({ ...team, result });
+        const old = team.id ? JSON.parse(saved).result : null, key = (r) => JSON.stringify([r.grind, r.runes, r.arts, r.units.map((u) => [u.relic?.main, u.relic?.v])]), equal = old && key(old) === key(result);
+        setLook("new");
+        setFound({ ...out, wish, draft: old && !equal ? result : null });
+        if (!old || equal) await save({ ...team, result });
+        if (equal) setMsg({ ok: true, text: "Niente di meglio: le rune che avevi sono già le migliori ✓" });
       }
     } catch (e) { setMsg({ ok: false, text: `Errore nel calcolo: ${e?.message || e}` }); }
     setBusy(null);
   }
+
+  async function onKeep() { const { draft } = found; if (await save({ ...team, result: draft })) { setFound((f) => ({ ...f, draft: null })); setMsg({ ok: true, text: "Salvato il nuovo ✓" }); } }
+  function onDrop() { setTeam(JSON.parse(saved)); setFound(null); setMsg({ ok: true, text: "Resta il vecchio ✓" }); }
 
   async function act(action, okText) {
     setMsg(null);
@@ -175,7 +192,7 @@ export default function TeamEditor({ initial, user, idx }) {
   const actions = (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       <button className="btn btn-gold" onClick={optimize} disabled={!ready || !!busy} style={{ flex: "1 1 170px", fontSize: 14, padding: phone ? "11px 8px" : "12px 14px" }}>{busy ? `Cerco… ${busy.pct}%` : view ? "⚡ Ricalcola" : phone ? "⚡ Ottimizza" : "⚡ Ottimizza con le mie rune"}</button>
-      <button className="btn btn-primary" onClick={onSave} disabled={!!busy || (!dirty && !isNew) || !team.units.some((u) => u.name)} style={{ flex: "1 1 110px" }}>{dirty || isNew ? "Salva" : "Salvato ✓"}</button>
+      {!before && <button className="btn btn-primary" onClick={onSave} disabled={!!busy || (!dirty && !isNew) || !team.units.some((u) => u.name)} style={{ flex: "1 1 110px" }}>{dirty || isNew ? "Salva" : "Salvato ✓"}</button>}
     </div>
   );
 
@@ -210,7 +227,7 @@ export default function TeamEditor({ initial, user, idx }) {
           <div style={{ fontSize: phone ? 11.5 : 12.5, color: "var(--text-muted)", lineHeight: 1.4 }}>
             Scrivi il <b style={{ color: C.green }}>numero verde</b> minimo: la porta più in alto che può. <b>Vuota</b> = ignorata{team.turns ? " (SPD vuota = gioca attaccato a quello prima)" : ""}. <b style={{ color: C.gold }}>CAP</b> = oltre non serve. <b style={{ color: "var(--violet)" }}>↑</b> = dopo quelle col numero, alza anche questa. <b style={{ color: "var(--violet)" }}>1 2 3</b> = turni, ritocca per spegnerli.
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, alignItems: "start" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12 }}>
             {team.units.map((u, i) => (phone && i !== sel ? null : <UnitWish key={i} u={u} i={i} team={team} idx={idx} phone={phone} profiles={profiles} order={order} onChange={(x) => pickUnit(i, x)} onLead={() => setLead(i)} onTurn={onTurn} />))}
           </div>
           <Panel style={{ padding: 10 }}>
@@ -274,7 +291,10 @@ export default function TeamEditor({ initial, user, idx }) {
             <Panel><b style={{ color: C.red }}>{found.tooMany ? `I set di ${found.name} chiedono più di 6 rune.` : found.name ? `Non hai abbastanza rune${found.sets.length ? ` ${found.sets.join(" + ")}` : ""} libere per ${found.name}.` : "Con le rune libere non esce un team completo."}</b>
               <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4 }}>Cambia set o main stat, o sblocca qualche runa da "Rune da non toccare".</div></Panel>
           )}
-          {!busy && view && <TeamResultView team={team} units={view} profiles={profiles} idx={idx} turns={turnsOf({ units: team.units, owned, view, order, shapes, profiles })} order={order} phone={phone} sel={sel} onSel={setSel} />}
+          {!busy && before && <TeamCompare before={before} after={{ team, units: view, turns: turnsOf({ units: team.units, owned, view, order, shapes, profiles }) }} profiles={profiles} order={order} idx={idx} look={look} onLook={setLook} onKeep={onKeep} onDrop={onDrop} />}
+          {!busy && before?.full && look === "old" && <TeamResultView team={before.team} units={before.units} profiles={profiles} idx={idx} turns={before.turns} order={orderOf(before.team)} phone={phone} sel={sel} onSel={setSel} />}
+          {!busy && before && !before.full && look === "old" && <Panel><div style={{ fontSize: 13, color: "var(--text-muted)" }}>Le rune del vecchio non si possono più rileggere: qualcuna non c'è più, o hai cambiato mostro.</div></Panel>}
+          {!busy && view && !(before && look === "old") && <TeamResultView team={team} units={view} profiles={profiles} idx={idx} turns={turnsOf({ units: team.units, owned, view, order, shapes, profiles })} order={order} phone={phone} sel={sel} onSel={setSel} />}
           {!busy && !view && !["norunes", "nospace"].includes(found?.status) && (
             loaded && !acct ? <NoAccount onSaved={(c, m) => { setAcct(c); setMeta(m); }} />
               : <Panel><div style={{ fontSize: 13, color: "var(--text-muted)" }}>{team.result ? "Le rune o i requisiti sono cambiati dall'ultima volta: ricalcola." : !full ? "Scegli prima i 3 mostri in \"Cosa voglio\"." : missing.length ? `${missing.join(", ")} non è nel JSON che hai caricato il ${acctDate}: aggiornalo qui sotto.` : "Premi Ottimizza: sceglie rune e artefatti migliori per ogni mostro fra tutti i tuoi."}</div></Panel>
@@ -285,7 +305,7 @@ export default function TeamEditor({ initial, user, idx }) {
         </>
       )}
 
-      {full && !busy && (
+      {full && !busy && !before && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", borderTop: "1px solid var(--border-soft)", paddingTop: phone ? 8 : 12 }}>
           <button className="btn btn-ghost" style={foot} onClick={onShare}>🔗 Condividi</button>
           {st !== "pending" && <button className="btn btn-ghost" style={foot} onClick={onPropose}>{direct ? (st === "approved" ? "📣 Aggiorna" : "📣 Pubblica") : st === "approved" ? "📣 Riproponi" : phone ? "📣 Proponi" : "📣 Proponi come pubblico"}</button>}

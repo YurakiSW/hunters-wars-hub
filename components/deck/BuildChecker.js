@@ -126,7 +126,7 @@ export default function BuildChecker({ deck, idx }) {
           const base = monsterOf(idx, u.name)?.maxStats || null;
           const ev = team?.units?.[i];
           return (
-            <GamePanel key={i} style={{ minWidth: 0 }}>
+            <GamePanel key={i} gold={!!u.lead} style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                 <GameMonster name={u.name} lead={u.lead} idx={idx} size={38} />
                 <div style={{ minWidth: 0, flex: 1 }}>

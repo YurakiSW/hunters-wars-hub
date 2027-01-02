@@ -64,7 +64,7 @@ export function UnitStrip({ units, sel, onSel, idx, turns, onTurn, notes = [] })
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
       {units.map((u, i) => (
-        <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 0, paddingBottom: 7, borderRadius: 11, border: `1.5px solid ${sel === i ? C.gold : "var(--border)"}`, background: sel === i ? "rgba(211,169,79,.13)" : "var(--surface)" }}>
+        <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 0, paddingBottom: 7, borderRadius: 11, border: `1.5px solid ${sel === i ? "var(--violet)" : "var(--border)"}`, background: sel === i ? "var(--violet-soft)" : "var(--surface)" }}>
           <button onClick={() => onSel(i)} aria-pressed={sel === i} aria-label={u.name || `Mostro ${i + 1}`}
             style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, width: "100%", minWidth: 0, padding: "9px 4px 5px", border: "none", background: "none", color: "var(--text)" }}>
             {u.name ? <GameMonster name={u.name} lead={u.lead} idx={idx} size={40} /> : <EmptySlot size={46} />}
