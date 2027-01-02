@@ -70,9 +70,10 @@ export function GameMonster({ name, size = 64, lead = false, showName = false, d
   );
 }
 
+// Simboli arancioni su pietra grigia, come in gioco (Nicola/Flora, 2/1/2027): il colore è nei file di public/runes.
 export function SetIcon({ name, size = 18 }) {
   if (!name) return null;
-  return <img src={setIcon(name)} alt={name} title={name} style={{ width: size, height: size, filter: "drop-shadow(0 0 2px rgba(255,255,255,.35))" }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
+  return <img src={setIcon(name)} alt={name} title={name} style={{ width: size, height: size, filter: "drop-shadow(0 1px 1px rgba(0,0,0,.5))" }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
 }
 export function SetChip({ sets, size = 16, color, label = true }) {
   const list = sets || [];
