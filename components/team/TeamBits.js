@@ -60,16 +60,17 @@ export function TurnPicks({ turns, i, name, onTurn }) {
   );
 }
 // Telefono: i 3 mostri in fila, si tocca quello da vedere (Flora, 1/1/2027).
-export function UnitStrip({ units, sel, onSel, idx, turns, onTurn, notes = [] }) {
+// ord: in che ordine metterli (i turni), se no quello del team.
+export function UnitStrip({ units, sel, onSel, idx, turns, onTurn, notes = [], ord = null }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
-      {units.map((u, i) => (
+      {(ord || units.map((_, i) => i)).map((i) => [units[i], i]).map(([u, i]) => (
         <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 0, paddingBottom: 7, borderRadius: 11, border: `1.5px solid ${sel === i ? "var(--violet)" : "var(--border)"}`, background: sel === i ? "var(--violet-soft)" : "var(--surface)" }}>
           <button onClick={() => onSel(i)} aria-pressed={sel === i} aria-label={u.name || `Mostro ${i + 1}`}
             style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, width: "100%", minWidth: 0, padding: "9px 4px 5px", border: "none", background: "none", color: "var(--text)" }}>
             {u.name ? <GameMonster name={u.name} lead={u.lead} idx={idx} size={40} /> : <EmptySlot size={46} />}
             <span style={{ fontSize: 11, fontWeight: 700, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name || "Scegli"}</span>
-            {notes[i] && <span className="f-mono" style={{ fontSize: 10.5, color: notes[i].color, fontWeight: 700 }}>{notes[i].text}</span>}
+            {notes[i] && <span className="f-mono" style={{ fontSize: 14, lineHeight: 1.1, color: notes[i].color, fontWeight: 700 }}>{notes[i].text}</span>}
             {notes[i]?.sub && <span style={{ fontSize: 10, lineHeight: 1.3, color: "var(--text-faint)", whiteSpace: "pre" }}>{notes[i].sub}</span>}
           </button>
           {onTurn && <TurnPicks turns={turns} i={i} name={u.name || `Mostro ${i + 1}`} onTurn={onTurn} />}

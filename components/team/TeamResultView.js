@@ -26,9 +26,8 @@ function BuffLine({ u, on, units }) {
 }
 export default function TeamResultView({ team, units, profiles, idx, turns, order, phone, sel, onSel }) {
   const orderOk = !turns || turns.ok;
-  // In grande la SPD che si vede in siege; sotto quella della scheda.
+  // La SPD che si vede in siege, con torre e leader.
   const shown = units.map((u, i) => siegeSpd(team.units[i], u.combat, u.base.spd));
-  const under = units.map((u) => `${Math.round(u.stats.spd)} scheda`);
   const grinds = units.reduce((a, u) => a + u.runes.reduce((x, r) => x + toGrind(r), 0), 0);
   const short = units.some((u) => u.short.length);
   const ord = orderOf(team) || units.map((_, i) => i);
@@ -49,19 +48,19 @@ export default function TeamResultView({ team, units, profiles, idx, turns, orde
   ].filter(Boolean);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: phone ? 8 : 12 }}>
-      <GamePanel gold={false}>
-        <div title="In grande la SPD che leggi in siege, con torre 15% e leader" style={{ display: "flex", alignItems: "center", gap: phone ? 5 : 8 }}>
+      {(!phone || lines.length > 0) && <GamePanel gold={false} style={phone ? { padding: "8px 12px" } : undefined}>
+        {!phone && <div title="In grande la SPD che leggi in siege, con torre 15% e leader" style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {ord.map((j, i) => [units[j], j, i]).map(([u, j, i]) => (
-            <span key={j} style={{ display: "inline-flex", alignItems: "center", gap: phone ? 5 : 6 }}>
+            <span key={j} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               {i > 0 && <span style={{ color: "var(--text-faint)" }}>{team.turns ? "›" : "·"}</span>}
-              <GameMonster name={u.name} lead={team.units[j].lead} idx={idx} size={phone ? 27 : 30} />
-              <span style={{ lineHeight: 1.15, whiteSpace: "nowrap" }}><b style={{ display: "block" }}>{shown[j]}</b><span style={{ fontSize: phone ? 10 : 11, color: "var(--text-faint)" }}>{under[j]}</span></span>
+              <GameMonster name={u.name} lead={team.units[j].lead} idx={idx} size={30} />
+              <span style={{ lineHeight: 1.15, whiteSpace: "nowrap" }}><b style={{ display: "block" }}>{shown[j]}</b><span style={{ fontSize: 11, color: "var(--text-faint)" }}>{Math.round(u.stats.spd)} scheda</span></span>
             </span>
           ))}
-        </div>
-        {lines.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", columnGap: 14, fontSize: 12.5, lineHeight: 1.5, marginTop: 8 }}>{lines.map(([text, color]) => <div key={text} style={{ color }}>{text}</div>)}</div>}
-      </GamePanel>
-      {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} />}
+        </div>}
+        {lines.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", columnGap: 14, fontSize: 12.5, lineHeight: 1.5, marginTop: phone ? 0 : 8 }}>{lines.map(([text, color]) => <div key={text} style={{ color }}>{text}</div>)}</div>}
+      </GamePanel>}
+      {phone && <UnitStrip units={team.units} sel={sel} onSel={onSel} idx={idx} ord={ord} notes={units.map((u, i) => ({ text: shown[i], sub: "SPD totale", color: u.short.some((s) => s.k === "spd") ? C.red : C.green }))} />}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12 }}>
       {units.map((u, i) => {
         if (phone && i !== sel) return null;
