@@ -7,6 +7,7 @@ import MonsterCrest from "../MonsterCrest";
 import { CounterTagPicker } from "../CounterTag";
 import { Spinner, Loading, Result, callApi } from "./shared";
 
+const NEW_TAG = "alternative"; // un counter nuovo parte sempre da ALTERNATIVA (Flora, 2/1/2027)
 const keyOf = (p) => `${p.defK}::${p.counterK}`;
 
 // Da decidere: si mostrano solo i gruppi che hanno qualcosa dentro.
@@ -114,7 +115,7 @@ export default function ProposalsTab({ isAdmin }) {
     setBusyKey(key);
     const r = await callApi("/api/admin/siege-stats/proposals", "POST", {
       defK: p.defK, counterK: p.counterK, action,
-      ...(action === "approve" ? { tag: tagByKey[key] ?? p.counterTag ?? "main" } : {}),
+      ...(action === "approve" ? { tag: tagByKey[key] ?? p.counterTag ?? NEW_TAG } : {}),
     });
     setBusyKey(null);
     setError(r.error || "");
@@ -328,7 +329,7 @@ export default function ProposalsTab({ isAdmin }) {
                 <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Tag:</span>
                   <CounterTagPicker
-                    value={tagByKey[keyOf(p)] ?? p.counterTag ?? "main"}
+                    value={tagByKey[keyOf(p)] ?? p.counterTag ?? NEW_TAG}
                     onChange={(t) => setTagByKey((m) => ({ ...m, [keyOf(p)]: t }))}
                   />
                 </div>
@@ -413,7 +414,7 @@ export default function ProposalsTab({ isAdmin }) {
               }}
               onSubmit={approveWithOverride}
               onCancel={() => setEditingProposal(null)}
-              initialTag={tagByKey[keyOf(editingProposal)] ?? editingProposal.counterTag ?? "main"}
+              initialTag={tagByKey[keyOf(editingProposal)] ?? editingProposal.counterTag ?? NEW_TAG}
             />
           </Modal>
         );
