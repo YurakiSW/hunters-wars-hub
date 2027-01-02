@@ -29,7 +29,7 @@ export function StatusBadge({ team }) {
   return s ? <span className="badge" style={{ background: s.bg, color: s.color }}>{s.label}</span> : null;
 }
 
-// Stesso riquadro della galleria di ATK Deck.
+// Stesso riquadro della galleria di ATK Deck. setsOpt null = solo i mostri, senza set.
 export function TeamTile({ units, idx, onOpen, children }) {
   return (
     <div onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }} className="deck-tile" style={{ cursor: "pointer" }}>
@@ -37,7 +37,7 @@ export function TeamTile({ units, idx, onOpen, children }) {
         {units.map((u, i) => (
           <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, width: 78 }}>
             {u.name ? <GameMonster name={u.name} lead={u.lead} idx={idx} size={56} showName /> : <EmptySlot size={62} />}
-            {u.name && <SetChip sets={u.setsOpt} size={14} label={false} />}
+            {u.name && u.setsOpt !== null && <SetChip sets={u.setsOpt} size={14} label={false} />}
           </div>
         ))}
       </div>

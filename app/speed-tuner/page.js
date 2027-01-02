@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Header from "../../components/Header";
 import LoadingScreen from "../../components/LoadingScreen";
 import NumStep, { useNarrow, useTouch } from "../../components/NumStep";
@@ -14,6 +15,8 @@ import {
 // Le formule e le loro fonti sono in lib/speedTunerCalc.js.
 // Visibile a tutti i membri e al rank Accademia (che vede SOLO questo).
 
+// Si scarica solo quando serve: la pagina è pubblica e chi è fuori non lo vede.
+const TeamLoader = dynamic(() => import("../../components/TeamLoader"), { ssr: false });
 const STORE_KEY = "hwh_speed_tuner_v1";
 const TEAMS = [
   { id: "green", label: "Green team", color: "var(--green)", soft: "var(--green-soft)" },
@@ -31,6 +34,7 @@ const MODES = [
   { id: "dungeon", label: "Dungeon", max: 5 },
 ];
 const maxFor = (mode) => MODES.find((m) => m.id === mode)?.max ?? 3;
+const blankUnit = (name) => ({ key: newKey(), name, plus: "", eff: "", swift: false, receivesBuff: true, chillBuffs: 2, baseManual: "" });
 const emptyTeam = () => ({ units: [], leadOverride: "", tower: "" });
 const num = (v) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : 0; };
 const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
@@ -57,6 +61,7 @@ export default function SpeedTunerPage() {
   const phone = useNarrow(640), touch = useTouch(), land = touch && !phone;
   const [state, setState] = useState(() => ({ mode: "siege", green: emptyTeam(), red: emptyTeam(), ticks: "" }));
   const loaded = useRef(false);
+  const [loader, setLoader] = useState(null); // "green" | "red": dove va il team preso da un altro tool
 
   useEffect(() => {
     // Pagina pubblica: chi non ha un account la usa lo stesso (senza menu del sito).
@@ -281,9 +286,8 @@ export default function SpeedTunerPage() {
     setState((s) => {
       const team = s[tid];
       if (team.units.length >= maxFor(s.mode)) return s;
-      const u = { key: newKey(), name, plus: "", eff: "", swift: false, receivesBuff: true, chillBuffs: 2, baseManual: "" };
       // Cambia la squadra: il lead scritto a mano si azzera e torna automatico.
-      return { ...s, [tid]: { ...team, units: [...team.units, u], leadOverride: "" } };
+      return { ...s, [tid]: { ...team, units: [...team.units, blankUnit(name)], leadOverride: "" } };
     });
   }
   // Modalità Dungeon: il Red team si riempie con un'ondata vera del piano.
@@ -298,6 +302,14 @@ export default function SpeedTunerPage() {
         }),
       },
     }));
+  }
+
+  // Team preso da un altro tool: solo i mostri, leader per primo, tutto il resto vuoto.
+  // La torre resta quella già scritta: è della gilda, non del team.
+  function loadTeam(tid, names) {
+    if (state[tid].units.length && !confirm(`Sostituire il ${tid === "red" ? "Red" : "Green"} team?`)) return;
+    setState((s) => ({ ...s, [tid]: { ...emptyTeam(), tower: s[tid].tower, units: names.slice(0, maxFor(s.mode)).map(blankUnit) } }));
+    setLoader(null);
   }
 
   // Copia un team nell'altro (Flora, 21/12/2026): stessi mostri, +SPD, Swift,
@@ -329,6 +341,7 @@ export default function SpeedTunerPage() {
 
   if (user === null || !db) return <LoadingScreen />;
   const enemyOf = (tid) => (tid === "green" ? "red" : "green");
+  const act = { padding: phone ? "2px 6px" : "2px 7px", fontSize: 11 }; // tasti in alto di ogni team: una riga sola anche su telefono
 
   return (
     <FxCtx.Provider value={db?.fx || null}><DefCtx.Provider value={defTurns}>
@@ -428,19 +441,23 @@ export default function SpeedTunerPage() {
             <div key={t.id} style={{ display: "grid", minWidth: 0 }}>
             <TeamPanel pair={state.mode !== "dungeon" && !!state.redOpen}
               actions={<>
+                {/* Solo chi vede gli altri tool: non gli esterni né l'Accademia. */}
+                {user && user.role !== "academy" && (t.id === "green" || state.mode !== "dungeon") && (
+                  <button className="btn btn-ghost" style={act} onClick={() => setLoader(t.id)}>{phone ? "Carica" : "Carica team"}</button>
+                )}
                 {state[t.id].units.length > 0 && (
-                  <button className="btn btn-ghost" style={{ padding: "2px 7px", fontSize: 11 }}
+                  <button className="btn btn-ghost" style={act}
                     onClick={() => { if (confirm(`Svuotare solo il ${t.label}?`)) setState((s) => ({ ...s, [t.id]: emptyTeam() })); }}
                     title="Toglie tutti i mostri solo da questo team">Svuota</button>
                 )}
                 {state.mode !== "dungeon" && state[t.id].units.length > 0 && (
-                  <button className="btn btn-ghost" style={{ padding: "2px 7px", fontSize: 11 }}
+                  <button className="btn btn-ghost" style={act}
                     onClick={() => copyTeam(t.id, enemyOf(t.id))}
                     title="Copia mostri e impostazioni nell'altro team">⧉ Copia nel {t.id === "green" ? "Red" : "Green"}</button>
                 )}
                 {t.id === "red" && state.mode !== "dungeon" && (
-                  <button className="btn btn-ghost" style={{ padding: "2px 7px", fontSize: 11, marginLeft: "auto" }}
-                    onClick={() => setState((s) => ({ ...s, redOpen: false }))} title="Chiudi avversario: la timeline torna solo al tuo team">✕ Chiudi</button>
+                  <button className="btn btn-ghost" style={{ ...act, marginLeft: "auto" }}
+                    onClick={() => setState((s) => ({ ...s, redOpen: false }))} title="Chiudi avversario: la timeline torna solo al tuo team" aria-label="Chiudi avversario">{phone ? "✕" : "✕ Chiudi"}</button>
                 )}
               </>}
               key={t.id} max={maxFor(state.mode)}
@@ -454,6 +471,7 @@ export default function SpeedTunerPage() {
           ))}
         </div>
 
+        {loader && <TeamLoader title={`Carica nel ${loader === "red" ? "Red" : "Green"} team`} monsters={db.monsters} onClose={() => setLoader(null)} onPick={(names) => loadTeam(loader, names)} />}
         <Timeline sim={sim} ticks={state.ticks} onTicks={(v) => setState((s) => ({ ...s, ticks: v }))} />
       </div>
     </div>
