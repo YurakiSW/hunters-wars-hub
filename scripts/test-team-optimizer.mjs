@@ -230,6 +230,19 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   ok("relic: chi non ne ha, niente", (await optimizeTeam({ units: [wish({})], owned: [own[0]], acct })).units[0].relic === null);
 }
 
+// la regola dei turni: sempre in ordine e attaccati; veloci solo se una SPD è scritta, anche su uno solo
+{
+  const { EVEN } = await L("teamTurns"), hit = { then: { atk: true, critDmg: true } }, hp = { then: { hp: true } }, go = (units, order = [0, 1, 2]) => optimizeTeam({ units: units.map(wish), owned: own, acct, order });
+  const near = (r) => r.turns.ok && !r.turns.cuts.some((c) => c.from < r.units[0].combat - EVEN);
+  const slow = await go([hp, hp, hit]), fast = await go([{ ...hp, mins: { spd: 190 }, stop: { spd: true } }, hp, hit]), third = await go([hp, hp, { ...hit, mins: { spd: 170 }, stop: { spd: true } }]), off = await go([hp, hp, hit], null);
+  const say = (r) => JSON.stringify([r.units.map((u) => u.stats.spd), r.turns]);
+  ok("turni: nessuna SPD scritta = attaccati ma non di corsa", near(slow) && slow.units[0].stats.spd < fast.units[0].stats.spd, say(slow));
+  ok("turni: SPD solo sul primo, gli altri si accordano", near(fast) && fast.units[0].stats.spd >= 190, say(fast));
+  ok("turni: SPD solo sul terzo, gli altri si accordano", near(third) && third.units[2].stats.spd >= 170, say(third));
+  ok("turni spenti: la SPD non conta", !off.turns && off.units[0].stats.hp >= slow.units[0].stats.hp, `${off.units[0].stats.hp} ${slow.units[0].stats.hp}`);
+  ok("turni: nessuna stat compra SPD che serve", near(await go([{ mins: { spd: 190 }, stop: { spd: true } }, { mins: { atk: 1 } }, { mins: { hp: 1 } }])));
+}
+
 // buff del team: su tutti e tre, anche su chi gioca prima di chi lo dà
 {
   const { buffsOn } = await L("teamTurns"), { readProfile } = await L("artProfile"), P = ["2;;;30D|", "3;SC;;|", "1;;A;40A|;20"].map(readProfile), see = (i, ord) => buffsOn(i, { profiles: P, ord, fx: (c) => (c.includes(206) && i === 0 ? 22 : 0) });
