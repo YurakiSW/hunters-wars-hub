@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Modal from "./Modal";
 import { callApi } from "./admin/shared";
+import { getMonsterList } from "./MonsterCrest";
 import { TeamTile } from "./team/TeamBits";
 import { normalizeMonsterName } from "../lib/textUtils";
 
@@ -20,6 +21,7 @@ const TOOLS = [
   { id: "gilda", label: "Difese Gilda", reads: [["/api/guild-defenses", (d) => (d.teams || []).map((t) => ({ names: t.monsterNames }))]] },
   { id: "def", label: "DEF Builds", reads: [["/api/def-teams", (d) => unitsOf(d.teams)], ["/api/def-builds", (d) => unitsOf(d.cards)]] },
 ];
+const chip = (on) => ({ padding: "6px 11px", fontSize: 12.5, fontWeight: 700, borderRadius: 8, border: `1px solid ${on ? "var(--gold)" : "var(--border)"}`, background: on ? "rgba(211,169,79,.14)" : "transparent", color: on ? "var(--gold)" : "var(--text-muted)" });
 const PAGE = 24;
 // Riaprendo il pannello non si rilegge tutto: le risposte valgono 2 minuti.
 const cache = new Map();
@@ -36,6 +38,9 @@ export default function TeamLoader({ title, monsters, onPick, onClose }) {
   const [tool, setTool] = useState("all");
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(PAGE);
+  const [star, setStar] = useState(null); // 4 | 5 | null
+  const [natural, setNatural] = useState(new Map());
+  useEffect(() => { getMonsterList().then((l) => setNatural(new Map((l || []).filter((m) => m.naturalStars != null).map((m) => [normalizeMonsterName(m.name), m.naturalStars])))); }, []);
   useEffect(() => {
     let alive = true;
     for (const t of TOOLS) {
@@ -68,7 +73,9 @@ export default function TeamLoader({ title, monsters, onPick, onClose }) {
   }, [got, find]);
 
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const inTool = teams.filter((t) => tool === "all" || t.from[tool]);
+  // Come in ATK Deck: basta un 5★ naturale e il team vale solo sulle torri 5★.
+  const isFive = (t) => t.names.some((n) => natural.get(normalizeMonsterName(n)) === 5);
+  const inTool = teams.filter((t) => (tool === "all" || t.from[tool]) && (!star || isFive(t) === (star === 5)));
   const own = inTool.filter((t) => words.every((w) => t.words.includes(w)));
   // In fondo i counter CONTRO il mostro cercato.
   const against = words.length ? inTool.filter((t) => !own.includes(t) && (tool === "all" || tool === "counters") && t.vs.some((v) => words.every((w) => v.toLowerCase().includes(w)))) : [];
@@ -85,12 +92,15 @@ export default function TeamLoader({ title, monsters, onPick, onClose }) {
   return (
     <Modal title={title} onClose={onClose} wide>
       <div style={{ position: "sticky", top: -24, zIndex: 2, background: "var(--surface)", padding: "4px 0 10px" }}>
-        <input placeholder="Cerca per mostro..." value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} style={{ fontSize: 16 }} />
+        <div style={{ display: "flex", gap: 6 }}>
+          <input placeholder="Cerca per mostro..." value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} style={{ fontSize: 16, flex: 1, minWidth: 0 }} />
+          {[4, 5].map((n) => <button key={n} aria-pressed={star === n} aria-label={`Solo team ${n} stelle`} onClick={() => { setStar(star === n ? null : n); setShown(PAGE); }} style={{ ...chip(star === n), flexShrink: 0, fontSize: 14 }}>{n}★</button>)}
+        </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
           {[{ id: "all", label: "Tutti" }, ...TOOLS].map((t) => {
             const on = tool === t.id;
             return <button key={t.id} aria-pressed={on} onClick={() => { setTool(t.id); setShown(PAGE); }}
-              style={{ padding: "6px 11px", fontSize: 12.5, fontWeight: 700, borderRadius: 8, border: `1px solid ${on ? "var(--gold)" : "var(--border)"}`, background: on ? "rgba(211,169,79,.14)" : "transparent", color: on ? "var(--gold)" : "var(--text-muted)" }}>{t.label}</button>;
+              style={chip(on)}>{t.label}</button>;
           })}
         </div>
       </div>
@@ -105,7 +115,7 @@ export default function TeamLoader({ title, monsters, onPick, onClose }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: list.length ? 10 : 0 }}>
         {waiting.length > 0 && <p style={faint}>Caricamento...</p>}
         {broken.length > 0 && <p style={{ ...faint, color: "var(--red)" }}>Non si è caricato: {broken.map((t) => t.label).join(", ")}. Chiudi e riapri per riprovare.</p>}
-        {!list.length && !waiting.length && !broken.length && <p style={faint}>{words.length ? "Nessun team con questi mostri." : "Qui non ci sono ancora team."}</p>}
+        {!list.length && !waiting.length && !broken.length && <p style={faint}>{words.length || star ? "Nessun team trovato." : "Qui non ci sono ancora team."}</p>}
       </div>
     </Modal>
   );
