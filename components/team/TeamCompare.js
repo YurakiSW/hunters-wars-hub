@@ -45,7 +45,7 @@ export default function TeamCompare({ before, after, profiles, order, idx, look,
           );
         })}
       </div>
-      {a != null && b != null && <div style={{ fontSize: 12.5, marginTop: 9 }}>Nemico che si infila da: {cut(a)} → {arrow(0, cut(b), b >= a)}</div>}
+      {a != null && b != null && a !== b && <div style={{ fontSize: 12.5, marginTop: 9 }}>Nemico che si infila da: {cut(a)} → {arrow(0, cut(b), b > a)}</div>}
       <div style={{ display: "flex", gap: 6, marginTop: 11 }}>{pill("new", "Guarda il nuovo")}{pill("old", "Guarda il vecchio")}</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
         <button className="btn btn-gold" style={{ flex: "1 1 130px" }} disabled={busy} onClick={onKeep}>Tieni il nuovo</button>
