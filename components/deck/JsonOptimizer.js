@@ -5,11 +5,14 @@
 // aggiorna. Con il plugin personale di SWEX si aggiorna da solo a ogni login
 // (Flora, 29/12/2026).
 import { useEffect, useRef, useState } from "react";
-import { GameMonster, GamePanel, SetChip, StatPanel, comIdsOf, C, deckSpeedContext } from "./GameBits";
+import { GameMonster, GamePanel, SetChip, StatPanel, comIdsOf, monsterOf, C, deckSpeedContext } from "./GameBits";
 import GearView from "./GearView";
 import { getTwinPairs } from "../MonsterCrest";
 import { TeamResult, STATUS_COLOR } from "./BuildChecker";
-import { compactAccount, optimizeDeck } from "../../lib/runeOptimizer";
+import { compactAccount, optimizeDeck, ownedUnit } from "../../lib/runeOptimizer";
+import { makeTurns } from "../../lib/teamTurns";
+import { newUnit, headSpd } from "../../lib/teamModel";
+import { profileOf, fxTotals } from "../../lib/artifacts";
 import { evaluateTeam, STATUS_LABEL } from "../../lib/presetReq";
 import { normalizeMonsterName } from "../../lib/textUtils";
 
@@ -17,6 +20,17 @@ const KEY = "hwh_account_v1";
 
 function loadAccount() {
   try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+
+// I turni veri del deck (buff, barre, SPD UP degli artefatti addosso), come in "I miei team".
+// Se i dati dello Speed Tuner non arrivano si va senza: resta l'ordine.
+async function deckTurns({ three, order, idx, acct, idsByName }) {
+  const mons = three.map((u) => monsterOf(idx, u.name)), owned = three.map((u) => ownedUnit(acct, idsByName.get(normalizeMonsterName(u.name)) || []));
+  if (!order || owned.some((u) => !u)) return null;
+  const d = await fetch(`/api/speed-tuner/monsters?ids=${mons.map((m) => m?.com2usId).filter(Boolean).join()}`).then((r) => r.json()).catch(() => null), by = new Map((d?.monsters || []).map((m) => [m.c, m]));
+  const units = three.map((u) => newUnit(u.name)), arts = owned.map((u) => (u.arts || []).map((id) => acct.arts?.[id]).filter(Boolean));
+  const turns = makeTurns({ units, ord: order, shapes: mons.map((m) => by.get(m?.com2usId) || null), profiles: owned.map((u, i) => profileOf(u.mid, u.mid === mons[i]?.com2usId ? mons[i].arts : null, u, acct)), effs: arts.map((l) => fxTotals([206], l)[0][1]), bases: owned.map((u) => u.spd) });
+  return { ...turns, head: units.map((u, i) => headSpd(u, owned[i].spd)) };
 }
 
 // Caricamento dell'account (file o plugin SWEX). Usato sia nella pagina ATK
@@ -116,7 +130,8 @@ export default function JsonOptimizer({ deck, idx }) {
       }
       const three = deck.units.slice(0, 3);
       const { order, leadSpd } = deckSpeedContext(deck, idx, normalizeMonsterName);
-      const out = optimizeDeck({ deckUnits: three, req: deck.req, acct, idsByName, normalize: normalizeMonsterName, turnOrder: order, leadSpd });
+      const turns = await deckTurns({ three, order, idx, acct, idsByName });
+      const out = optimizeDeck({ turns, deckUnits: three, req: deck.req, acct, idsByName, normalize: normalizeMonsterName, turnOrder: order, leadSpd });
       if (out.status === "ok") {
         const team = evaluateTeam(deck.req, out.units.map((u) => ({ sets: u.sets, stats: u.stats || {} })), out.units.map((u) => u.name));
         setRes({ ...out, team });

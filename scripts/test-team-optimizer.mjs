@@ -243,6 +243,17 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   ok("turni: nessuna stat compra SPD che serve", near(await go([{ mins: { spd: 190 }, stop: { spd: true } }, { mins: { atk: 1 } }, { mins: { hp: 1 } }])));
 }
 
+// deck pubblici: stessa regola, con i turni veri
+{
+  const { optimizeDeck } = await L("runeOptimizer"), { makeTurns } = await L("teamTurns"), names = ["A", "B", "C"], U = names.map((name) => wish({ name }));
+  const T = { ...makeTurns({ units: U, ord: [0, 1, 2], bases: own.map((u) => u.spd) }), head: [0, 0, 0] }, lvl = (acc, opt) => ({ lvl: "range", acc, opt });
+  const req = { units: [{ setsOpt: [], stats: { spd: { lvl: "red", min: 180 } } }, { setsOpt: [], stats: { hp: lvl(11000, 30000) } }, { setsOpt: [], stats: { atk: lvl(900, 4000) } }] };
+  const go = (turns) => optimizeDeck({ deckUnits: U, req, acct, idsByName: new Map(names.map((x, i) => [x, [own[i].mid]])), normalize: (x) => x, turnOrder: [0, 1, 2], leadSpd: [0, 0, 0], turns });
+  const cut = (r) => Math.min(...T.report(r.units.map((u) => u.combat)).cuts.map((c) => c.from), r.units[0].combat), a = go(null), b = go(T);
+  ok("deck pubblici: turni più attaccati, ordine giusto", cut(b) > cut(a) && b.orderInfo.ok && T.report(b.units.map((u) => u.combat)).ok, `${cut(a)} ${cut(b)}`);
+  ok("deck pubblici: le stats restano almeno accettabili", b.units[1].stats.hp >= 11000 && b.units[2].stats.atk >= 900 && b.units[0].stats.spd >= 180, JSON.stringify(b.units.map((u) => u.stats)));
+}
+
 // buff del team: su tutti e tre, anche su chi gioca prima di chi lo dà
 {
   const { buffsOn } = await L("teamTurns"), { readProfile } = await L("artProfile"), P = ["2;;;30D|", "3;SC;;|", "1;;A;40A|;20"].map(readProfile), see = (i, ord) => buffsOn(i, { profiles: P, ord, fx: (c) => (c.includes(206) && i === 0 ? 22 : 0) });
