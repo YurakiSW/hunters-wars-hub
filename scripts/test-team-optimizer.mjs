@@ -240,7 +240,9 @@ ok("set libero: trova almeno la SPD di Swift", plain.spd >= swift.spd - 1, `${pl
   ok("turni: SPD solo sul primo, gli altri si accordano", near(fast) && fast.units[0].stats.spd >= 190, say(fast));
   ok("turni: SPD solo sul terzo, gli altri si accordano", near(third) && third.units[2].stats.spd >= 170, say(third));
   ok("turni spenti: la SPD non conta", !off.turns && off.units[0].stats.hp >= slow.units[0].stats.hp, `${off.units[0].stats.hp} ${slow.units[0].stats.hp}`);
-  ok("turni: nessuna stat compra SPD che serve", near(await go([{ mins: { spd: 190 }, stop: { spd: true } }, { mins: { atk: 1 } }, { mins: { hp: 1 } }])));
+  // un punto di SPD vale circa il 4% delle stats chieste: col minimo di SPD scritto più alto non si deve poter fare molto meglio
+  const r = await go([{ mins: { spd: 190 }, stop: { spd: true } }, hp, hit]), dmg = (u) => u.stats.atk * (1 + u.stats.critDmg * Math.min(100, u.stats.critRate) / 1e4), hard = await go([{ mins: { spd: 190 }, stop: { spd: true } }, hp, { ...hit, mins: { spd: r.units[2].stats.spd + 3 } }]);
+  ok("turni: si cede SPD solo per un guadagno vero", near(r) || dmg(r.units[2]) >= dmg(hard.units[2]) * 1.04, say(r));
 }
 
 // deck pubblici: stessa regola, con i turni veri
